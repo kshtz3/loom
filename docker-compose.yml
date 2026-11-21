@@ -1,0 +1,76 @@
+# Conductor - local AI engineering command center
+# conductor-db: PostgreSQL state store
+# conductor-api: REST API, event stream, scheduler, orchestrator, console
+# conductor-mcp: MCP server for IDE agents
+
+name: conductor
+
+services:
+  conductor-db:
+    container_name: conductor-db
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: conductor
+      POSTGRES_USER: conductor
+      POSTGRES_PASSWORD: ${CONDUCTOR_DB_PASSWORD:?set CONDUCTOR_DB_PASSWORD in .env}
+    volumes:
+      - conductor_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U conductor -d conductor"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  conductor-api:
+    container_name: conductor-api
+    build:
+      context: .
+      dockerfile: conductor-api/docker/Dockerfile
+    env_file: .env
+    environment:
+      CONDUCTOR_DATABASE_URL: postgresql+psycopg://conductor:${CONDUCTOR_DB_PASSWORD}@conductor-db:5432/conductor
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./conductor-api/src:/app/src:ro
+      - ./conductor-api/migrations:/app/migrations:ro
+      - ./conductor-api/tests:/app/tests:ro
+      - ./conductor-console:/app/console:ro
+      - ./config:/app/config:ro
+      - ./VERSION:/app/VERSION:ro
+      - ${CONDUCTOR_HOST_PROJECTS_DIR:-./backups}:/projects:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:7050:8000"
+    depends_on:
+      conductor-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped
+
+  conductor-mcp:
+    container_name: conductor-mcp
+    build:
+      context: .
+      dockerfile: conductor-mcp/docker/Dockerfile
+    environment:
+      CONDUCTOR_API_URL: http://conductor-api:8000
+      CONDUCTOR_API_TOKEN: ${CONDUCTOR_API_TOKEN}
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - ./conductor-mcp/src:/app/src:ro
+    ports:
+      - "127.0.0.1:7051:8001"
+    depends_on:
+      conductor-api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  conductor_pgdata:

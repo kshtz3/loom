@@ -1,0 +1,10 @@
+.env
+backups/
+config/seed.json
+__pycache__/
+*.pyc
+.pytest_cache/
+.hypothesis/
+coverage.xml
+.coverage
+runner-logs/

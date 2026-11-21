@@ -1,0 +1,43 @@
+{
+  "projects": [
+    {
+      "id": "content-factory",
+      "name": "Content Factory",
+      "description": "Autonomous AI media production platform (cf-* microservices).",
+      "root_path": "C:\\MyProjects\\Zion\\content-factory",
+      "mount_path": "/projects/content-factory",
+      "status": "active",
+      "autonomous": false,
+      "quality_rules": [
+        "No em-dash (U+2014) or en-dash (U+2013) characters anywhere; use the ASCII hyphen only",
+        "Complete type hints on every Python function and method",
+        "Structured logging via logging.getLogger(__name__); no print() in backend code",
+        "Configuration only through the cf_core config settings object; never os.environ or os.getenv in domain code",
+        "Context-managed database sessions and parameterized SQL only",
+        "New API routes go in a router module under cf-api/src/routers, never in main.py",
+        "Files under 300 lines and functions under 50 lines; no commented-out or dead code",
+        "Update the component README.md and DIRECTORY_MAP.md when structure or behavior changes"
+      ],
+      "context_files": ["README.md", "DIRECTORY_MAP.md", ".agents/RULES.md", ".agents/ORCHESTRATION_PLAN.md", "CHANGELOG.md"],
+      "agent_ids": ["kiro", "vscode-cline", "antigravity-cline", "cline-fleet"]
+    },
+    {
+      "id": "conductor",
+      "name": "Conductor",
+      "description": "This command center.",
+      "root_path": "C:\\MyProjects\\ai-engineering-control-plane",
+      "mount_path": "",
+      "status": "active",
+      "autonomous": false,
+      "quality_rules": [],
+      "context_files": [],
+      "agent_ids": ["kiro"]
+    }
+  ],
+  "agents": [
+    {"id": "kiro", "display_name": "Kiro", "runtime": "ide_panel", "ide": "kiro", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "state": "offline", "max_concurrency": 1},
+    {"id": "vscode-cline", "display_name": "VS Code Cline", "runtime": "ide_panel", "ide": "vscode", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "state": "offline", "max_concurrency": 1},
+    {"id": "antigravity-cline", "display_name": "Antigravity Cline", "runtime": "ide_panel", "ide": "antigravity", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "state": "offline", "max_concurrency": 1},
+    {"id": "cline-fleet", "display_name": "Cline Fleet", "runtime": "cline_cli", "ide": "cli", "model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "state": "offline", "max_concurrency": 6}
+  ]
+}

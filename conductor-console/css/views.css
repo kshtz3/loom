@@ -1,0 +1,165 @@
+/*
+  views.css: view layouts on top of tokens.css, base.css and components.css.
+  Reuse .card, .item, .kv, .badge, .pill, .dot, .log, .btn, .field, .row from components.css.
+
+  Page:     .stack (vertical column), .split (main 2fr + side 1fr), .card-grid (auto-fill cards),
+            .filters (filter bar; wrap each control in .field), .notice .notice.warn .notice.bad (in-view banner)
+  Kanban:   .board (only this element scrolls sideways) > .board-col > .board-col-head (h3 + .badge count)
+            + .board-col-body > .task-card (button) with .title, .meta, .task-card-foot
+  Chat:     .chat > .chat-log > .chat-msg.user | .chat-msg.assistant | .chat-msg.error (.who label inside);
+            .chat-pending (add .dot.pulse plus text), .chat-form (textarea + .btn)
+  Mission:  .mission-layout (list + detail), button.item / .item.active, .stats > .stat (.label, .value),
+            .round (.rejected), .blockers, .run-panel (.run-panel-head + .log)
+  Entities: .agent-card / .project-card (with .card), .entity-head, .entity-name, .entity-id, .entity-meta (with .kv),
+            .entity-actions, .runtime-note, .path, .checklist, .group-title,
+            .factors > .factor (.limiting adds a border; also show a text badge, color is never the only signal)
+  Feed:     .feed > .feed-item (.new highlights) with .feed-time, .feed-kind, .feed-text; .attention (list wrapper)
+  Pills:    .pill.good | .pill.warn | .pill.bad (border tint, keep the .dot and the text label), button.pill
+  Drawer:   .drawer-backdrop, .drawer-head, .drawer-section (h3 title), .bullets
+  States:   .loading (with .spinner + text), .error-state, .empty .how
+  Messages: .body-preview (one line), .body-full (wrapped), tr.expand-row
+  Fallback: opaque panels when backdrop-filter is unsupported or reduced transparency is preferred.
+*/
+
+main > * { min-width: 0; max-width: 100%; }
+pre { max-width: 100%; overflow-x: auto; }
+.stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 16px; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.filters .field { flex: 1 1 160px; min-width: 140px; max-width: 260px; }
+.filters .field.grow { max-width: none; flex-basis: 240px; }
+.notice { padding: 10px 14px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--accent-soft); color: var(--text); }
+.notice.warn { background: var(--warn-soft); border-color: rgba(251, 191, 36, 0.5); color: #fde68a; }
+.notice.bad { background: var(--bad-soft); border-color: rgba(248, 113, 113, 0.5); color: #fecaca; }
+
+/* Kanban board: horizontal scroll stays inside .board */
+.board { display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 10px; scroll-snap-type: x proximity; }
+.board-col { flex: 0 0 272px; display: flex; flex-direction: column; max-height: calc(100vh - 230px); min-height: 220px; background: var(--glass); border: 1px solid var(--line); border-radius: var(--radius); scroll-snap-align: start; }
+.board-col-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.board-col-head h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-2); }
+.board-col-body { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.board-col-body .empty { padding: 16px 10px; font-size: 12px; }
+.task-card { display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--glass-strong); border: 1px solid var(--line); color: var(--text); font: inherit; cursor: pointer; }
+.task-card:hover { border-color: var(--accent); }
+.task-card .title { font-weight: 600; overflow-wrap: anywhere; }
+.task-card .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--muted); font-size: 12px; }
+.task-card-foot { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+/* Orchestrator chat */
+.chat { display: flex; flex-direction: column; gap: 12px; min-height: 420px; max-height: calc(100vh - 200px); }
+.chat-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 8px; }
+.chat-msg { max-width: min(78ch, 88%); padding: 10px 13px; border-radius: var(--radius); border: 1px solid var(--line); background: rgba(6, 12, 26, 0.55); white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-msg.user { align-self: flex-end; background: var(--accent-soft); border-color: rgba(79, 140, 255, 0.35); }
+.chat-msg.assistant { align-self: flex-start; }
+.chat-msg.error { align-self: flex-start; background: var(--bad-soft); border-color: rgba(248, 113, 113, 0.5); }
+.chat-msg .who { display: block; margin-bottom: 4px; font-size: 11.5px; font-weight: 600; color: var(--text-2); white-space: normal; }
+.chat-pending { display: inline-flex; align-items: center; gap: 8px; color: var(--text-2); font-size: 12.5px; }
+.chat-form { display: flex; gap: 10px; align-items: flex-end; padding-top: 12px; border-top: 1px solid var(--line); }
+.chat-form textarea { flex: 1; min-height: 64px; }
+
+/* Mission monitor */
+.mission-layout { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 16px; align-items: start; }
+button.item { width: 100%; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.item.active { border-color: var(--accent); background: var(--accent-soft); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+.stat { padding: 10px 12px; border-radius: var(--radius-sm); background: rgba(6, 12, 26, 0.45); border: 1px solid var(--line); min-width: 0; }
+.stat .label { display: block; color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; }
+.stat .value { display: block; font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
+.round { padding: 4px 0 4px 12px; border-left: 2px solid var(--line-strong); }
+.round + .round { margin-top: 12px; }
+.round .rejected { color: var(--bad); }
+.blockers .item { border-color: rgba(248, 113, 113, 0.35); }
+.run-panel { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.run-panel + .run-panel { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.run-panel-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.run-panel .log { max-height: 320px; }
+
+/* Agent and project cards */
+.agent-card, .project-card { display: flex; flex-direction: column; gap: 12px; }
+.entity-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.entity-name { font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
+.entity-id { font-family: var(--mono); font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.entity-meta { grid-template-columns: 120px minmax(0, 1fr); font-size: 12.5px; }
+.entity-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 10px; border-top: 1px solid var(--line); }
+.entity-actions input[type="number"] { width: 84px; }
+.runtime-note { padding: 6px 10px; border-radius: var(--radius-sm); background: var(--violet-soft); color: var(--text-2); font-size: 12px; }
+.path { font-family: var(--mono); font-size: 12px; color: var(--text-2); overflow-wrap: anywhere; }
+.checklist { display: grid; gap: 6px; max-height: 220px; overflow-y: auto; padding: 2px; }
+.checklist label { display: flex; gap: 8px; align-items: center; min-height: 28px; }
+.group-title { margin: 6px 0 4px; color: var(--muted); font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.factors { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.factor { padding: 9px 11px; border-radius: var(--radius-sm); background: rgba(6, 12, 26, 0.45); border: 1px solid var(--line); min-width: 0; }
+.factor.limiting { border-color: var(--warn); box-shadow: 0 0 0 1px var(--warn-soft); }
+
+/* Live feed and attention */
+.feed { display: flex; flex-direction: column; max-height: 460px; overflow-y: auto; }
+.feed-item { display: grid; grid-template-columns: 72px minmax(0, 160px) minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 7px 4px; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+.feed-item:last-child { border-bottom: 0; }
+.feed-item.new { animation: feed-in 1.2s ease-out; }
+@keyframes feed-in { from { background: var(--accent-soft); } }
+.feed-time { color: var(--muted); font-family: var(--mono); font-size: 11.5px; white-space: nowrap; }
+.feed-kind { color: #93b8ff; font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.feed-text { color: var(--text-2); overflow-wrap: anywhere; }
+.attention .item { border-left: 3px solid var(--warn); }
+.attention a { color: inherit; text-decoration: none; }
+.attention a:hover .title { text-decoration: underline; }
+
+/* Health pills */
+.pill.good { border-color: rgba(52, 211, 153, 0.4); }
+.pill.warn { border-color: rgba(251, 191, 36, 0.45); }
+.pill.bad { border-color: rgba(248, 113, 113, 0.5); }
+.pill strong { color: var(--text); font-weight: 600; }
+button.pill { font: inherit; font-size: 12px; cursor: pointer; }
+
+/* Drawer content */
+.drawer-backdrop { position: fixed; inset: 0; z-index: 139; background: rgba(1, 3, 8, 0.5); }
+.drawer { border-width: 0 0 0 1px; }
+.drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+.drawer-head h2 { overflow-wrap: anywhere; }
+.drawer-section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.drawer-section + .drawer-section { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.drawer-section > h3 { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+.bullets { margin: 0; padding-left: 18px; }
+.bullets li { overflow-wrap: anywhere; }
+.bullets li + li { margin-top: 3px; }
+
+/* Loading, error and empty states */
+.loading { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 22px; color: var(--text-2); }
+.spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--accent-2); animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.error-state { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 18px; border-radius: var(--radius-sm); border: 1px solid rgba(248, 113, 113, 0.45); background: var(--bad-soft); color: #fecaca; }
+.empty .how { display: block; margin-top: 6px; font-size: 12px; color: var(--text-2); }
+
+/* Messages table */
+.body-preview { max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.body-full { white-space: pre-wrap; overflow-wrap: anywhere; }
+tr.expand-row td { background: rgba(2, 5, 12, 0.6); }
+
+/* Narrower screens: no page-level horizontal scroll down to 768 px */
+@media (max-width: 1100px) {
+  .split, .mission-layout { grid-template-columns: minmax(0, 1fr); }
+  .topbar { flex-wrap: wrap; row-gap: 8px; }
+}
+@media (max-width: 900px) {
+  main { padding: 16px; }
+  .board-col { flex-basis: 240px; }
+  .feed-item { grid-template-columns: 64px minmax(0, 1fr); }
+  .feed-text { grid-column: 1 / -1; }
+  .kv, .entity-meta { grid-template-columns: 110px minmax(0, 1fr); }
+  .chat-msg { max-width: 100%; }
+}
+
+/* Opaque panels: same contrast as the glass theme (muted text on --bg-2 is about 6:1) */
+@supports not (backdrop-filter: blur(1px)) {
+  :root { --glass: var(--bg-2); --glass-strong: var(--bg-2); --glass-hover: #15264a; --blur: none; }
+  .modal-backdrop { background: rgba(1, 3, 8, 0.92); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .drawer-backdrop { background: rgba(1, 3, 8, 0.85); }
+  .board-col, .item, .stat, .factor, .pill, .chat-msg.assistant { background: var(--bg-1); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass: var(--bg-2); --glass-strong: var(--bg-2); --glass-hover: #15264a; --blur: none; }
+  .modal-backdrop { background: rgba(1, 3, 8, 0.92); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .drawer-backdrop { background: rgba(1, 3, 8, 0.85); }
+  .board-col, .item, .stat, .factor, .pill, .chat-msg.assistant { background: var(--bg-1); }
+}
