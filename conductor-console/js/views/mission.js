@@ -87,7 +87,8 @@ export async function render(root, params) {
                 h("span", { class: "value" }, relTime(mission.updated_at)))),
             h("div", { class: "stack" },
               h("h3", { class: "group-title" }, "Plan"),
-              h("pre", { class: "mono" }, mission.plan || "No plan recorded."))));
+              h("pre", { class: "mono" },
+                mission.plan ? JSON.stringify(mission.plan, null, 2) : "No plan recorded."))));
       } catch (err) {
         mount(root, errorState(`Could not load mission ${id}: ${err.message || err}`));
       }
