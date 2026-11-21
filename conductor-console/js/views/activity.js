@@ -107,7 +107,7 @@ export async function render(root, params) {
             ? h("button", { class: "btn small", type: "button", onClick: loadOlder }, "Load older")
             : null,
           h("button", { class: "btn small", type: "button", onClick: exportCsv }, "Export CSV"),
-          navLink("#/command", "Command Center"))));
+          navLink("#/command", "Command Center")));
   }
 
   async function exportCsv() {

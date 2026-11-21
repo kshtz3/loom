@@ -26,7 +26,7 @@ export async function render(root, params) {
           h("div", { class: "card" },
             Object.keys(values).length
               ? h("div", { class: "list" }, Object.entries(values).map(([key]) => settingRow(key, values[key], ranges[key])))
-              : emptyState("No settings yet.", "Settings appear once the orchestrator writes them."))),
+              : emptyState("No settings yet.", "Settings appear once the orchestrator writes them.")),
           navLink("#/command", "Command Center")));
     } catch (err) {
       mount(root, errorState(`Could not load settings: ${err.message || err}`));
