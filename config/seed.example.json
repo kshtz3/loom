@@ -22,8 +22,8 @@
       "agent_ids": ["kiro", "vscode-cline", "antigravity-cline", "cline-fleet"]
     },
     {
-      "id": "conductor",
-      "name": "Conductor",
+      "id": "loom",
+      "name": "Loom",
       "description": "This command center.",
       "root_path": "C:\\MyProjects\\ai-engineering-control-plane",
       "mount_path": "",

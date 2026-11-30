@@ -1,0 +1,63 @@
+# Loom static analysis profile (Requirement 52). SonarQube Community Build with its own Postgres.
+# Start: docker compose -f docker-compose.sonar.yml up -d
+# Own project name, own containers, own volumes. Never references loom_pg_data, loom_valkey_data,
+# legacy volumes or the Content Factory sonar containers. Never run `docker compose down -v` here.
+name: loom-sonar
+
+services:
+  sonar-db:
+    image: postgres:16-alpine
+    container_name: loom-sonar-db
+    environment:
+      POSTGRES_DB: sonar
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: ${LOOM_SONAR_DB_PASSWORD:?set LOOM_SONAR_DB_PASSWORD in .env}
+    volumes:
+      - sonar_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sonar -d sonar"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [sonar-net]
+    restart: unless-stopped
+
+  sonarqube:
+    image: sonarqube:26.11.0.134175-community
+    container_name: loom-sonarqube
+    depends_on:
+      sonar-db:
+        condition: service_healthy
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://sonar-db:5432/sonar
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: ${LOOM_SONAR_DB_PASSWORD:?set LOOM_SONAR_DB_PASSWORD in .env}
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+    volumes:
+      - sonar_data:/opt/sonarqube/data
+      - sonar_extensions:/opt/sonarqube/extensions
+      - sonar_logs:/opt/sonarqube/logs
+    ports:
+      - "127.0.0.1:${LOOM_SONAR_PORT:-9100}:9000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:9000/api/system/status | grep -q '\"status\":\"UP\"'"]
+      interval: 15s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+    networks: [sonar-net]
+    restart: unless-stopped
+
+networks:
+  sonar-net:
+    name: loom_sonar_net
+
+volumes:
+  sonar_db_data:
+    name: loom_sonar_db_data
+  sonar_data:
+    name: loom_sonar_data
+  sonar_extensions:
+    name: loom_sonar_extensions
+  sonar_logs:
+    name: loom_sonar_logs

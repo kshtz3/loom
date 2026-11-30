@@ -1,0 +1,172 @@
+"""The native agent loop: model call, one action, observation, report. It ends on finish, budget or stop."""
+from __future__ import annotations
+
+import json
+import logging
+from dataclasses import dataclass
+from typing import Any
+
+from config import Settings
+from gateway_client import GatewayClient, GatewayError
+from mcp_client import McpClient, McpError
+from prompting.actions import Action, ActionError, parse_action
+from prompting.skills_loader import format_activations
+from prompting.system import build_system_prompt
+from prompting.untrusted import clip, untrusted_message
+from runtime.stop import (EXIT_AUTH, EXIT_CONFIG_INVALID, EXIT_DONE, EXIT_FAILED, EXIT_STOPPED, EXIT_TEMPORARY,
+                          AuthRejected, StopFlag, StopRequested)
+from tools.permissions import Permissions
+from tools.runner import ToolRunner
+
+log = logging.getLogger("loom_agent.loop")
+
+KEEP_RECENT_MESSAGES = 30
+UNKNOWN_TOOL = "unknown tool"
+ATTRIBUTION_FIELDS = ("project_id", "mission_id", "task_id", "attempt_id", "agent_id")
+
+
+def _is_platform_fault(err: GatewayError | McpError) -> bool:
+    return err.platform_fault if isinstance(err, McpError) else err.retryable
+
+
+@dataclass
+class Outcome:
+    success: bool
+    summary: str
+
+
+class AgentLoop:
+    def __init__(self, settings: Settings, mcp: McpClient, gateway: GatewayClient, stop: StopFlag,
+                 runner: ToolRunner | None = None) -> None:
+        self._settings = settings
+        self._mcp = mcp
+        self._gateway = gateway
+        self._stop = stop
+        self._runner = runner
+        self._step = 0
+
+    def run(self) -> int:
+        """Run to the end and return the process exit code."""
+        try:
+            return self._finish(self._work())
+        except StopRequested as err:
+            log.warning("stopped: %s", err)
+            self._best_effort(lambda: self._mcp.report_failure("stopped by the platform"))
+            return EXIT_STOPPED
+        except AuthRejected as err:
+            log.error("the platform refused the Session_Token: %s", err)
+            return EXIT_AUTH
+        except (GatewayError, McpError) as err:
+            return self._on_error(err)
+
+    def _on_error(self, err: GatewayError | McpError) -> int:
+        """Platform faults never report a task failure: a wrong endpoint exits 78, an outage exits 75."""
+        if err.misconfigured:
+            log.error("platform misconfigured: %s", err)
+            return EXIT_CONFIG_INVALID
+        if _is_platform_fault(err):
+            log.error("platform unavailable: %s", err)
+            return EXIT_TEMPORARY
+        log.error("run failed: %s", err)
+        self._best_effort(lambda: self._mcp.report_failure(f"agent error: {err}"))
+        return EXIT_FAILED
+
+    def _work(self) -> Outcome:
+        identity = self._identity()
+        permissions = Permissions(self._settings.allowed_tools)
+        if isinstance(identity.get("allowed_tools"), list):
+            permissions = permissions.restrict_to(str(name).split("(")[0] for name in identity["allowed_tools"])
+        runner = self._runner or ToolRunner(self._settings, permissions, self._stop.is_set)
+        self._runner = runner
+        self._gateway.attribution.update({k: str(identity[k]) for k in ATTRIBUTION_FIELDS if identity.get(k)})
+        messages = self._opening(identity, permissions)
+        for step in range(1, self._settings.max_steps + 1):
+            self._step = step
+            self._stop.raise_if_set()
+            self._progress(f"step {step}")
+            outcome = self._turn(messages, runner)
+            if outcome is not None:
+                return outcome
+            del messages[2:-KEEP_RECENT_MESSAGES]
+        return Outcome(False, f"step budget of {self._settings.max_steps} exhausted")
+
+    def _identity(self) -> dict[str, Any]:
+        """Bootstrap is the platform's job, so any refusal here is a platform fault, never a task failure."""
+        try:
+            return self._mcp.whoami()
+        except McpError as err:
+            if err.platform_fault or err.misconfigured:
+                raise
+            code = "misconfigured" if UNKNOWN_TOOL in str(err).lower() else "bad_reply"
+            raise McpError(f"identity bootstrap failed: {err}", code) from None
+
+    def _opening(self, identity: dict[str, Any], permissions: Permissions) -> list[dict[str, str]]:
+        system = build_system_prompt(self._settings.workdir, permissions.tool_names)
+        task = identity.get("task")
+        text = json.dumps(task, indent=2) if task else "No task text was provided. Finish with success false."
+        msgs = [
+            {"role": "system", "content": system},
+            untrusted_message("task", text, self._settings.output_limit),
+        ]
+        skills_note = format_activations(identity.get("skill_activations"))
+        if skills_note:
+            msgs.append(untrusted_message("skill_activations", skills_note, self._settings.output_limit))
+        return msgs
+
+    def _turn(self, messages: list[dict[str, str]], runner: ToolRunner) -> Outcome | None:
+        reply = self._gateway.complete(messages).content
+        messages.append({"role": "assistant", "content": clip(reply, self._settings.output_limit)})
+        try:
+            action = parse_action(reply)
+        except ActionError as err:
+            messages.append(untrusted_message("harness", f"invalid reply: {err}"))
+            return None
+        if action.name == "finish":
+            return Outcome(action.args.get("success", True) is not False, str(action.args.get("summary", "")))
+        observation = runner.execute(action)
+        self._stop.raise_if_set()
+        self._evidence(action, observation.ok, observation.text)
+        messages.append(untrusted_message(action.name, observation.text, self._settings.output_limit))
+        return None
+
+    def _progress(self, note: str) -> None:
+        try:
+            result = self._mcp.report_progress(note, self._step)
+        except McpError as err:
+            log.warning("progress report failed: %s", err)
+            return
+        if result.get("stop") is True:
+            raise StopRequested("stop requested by the platform")
+
+    def _evidence(self, action: Action, ok: bool, text: str) -> None:
+        if action.name not in ("shell", "git", "file_write"):
+            return
+        target = action.args.get("command") or " ".join(action.args.get("args", [])) or action.args.get("path", "")
+        self._best_effort(lambda: self._mcp.report_evidence(
+            action.name, clip(str(target), 300), {"ok": ok, "output": clip(text, 2000), "step": self._step}))
+
+    def _finish(self, outcome: Outcome) -> int:
+        snapshot = self._runner.snapshot() if self._runner else {}
+        self._best_effort(lambda: self._mcp.report_evidence("worktree", "final worktree state", snapshot))
+        try:
+            if outcome.success:
+                self._mcp.report_completion(outcome.summary or "work finished")
+            else:
+                self._mcp.report_failure(outcome.summary or "agent could not complete the task")
+        except McpError as err:
+            log.error("final report failed: %s", err)
+            if err.misconfigured:
+                return EXIT_CONFIG_INVALID
+            return EXIT_TEMPORARY if err.platform_fault else EXIT_FAILED
+        return EXIT_DONE if outcome.success else EXIT_FAILED
+
+    def _best_effort(self, action) -> None:
+        """Run a report whose failure must not change the outcome. A stop still wins."""
+        try:
+            action()
+        except McpError as err:
+            log.warning("report failed: %s", err)
+        except StopRequested:
+            self._stop.set("stop requested by the platform")
+        except AuthRejected as err:
+            log.warning("report refused, token not accepted: %s", err)

@@ -1,0 +1,2413 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Implement verified backup and restore-check tooling": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796681752
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796694386
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796843066
+      }
+    ],
+    "1.2 Implement Hygiene_CI checks and the single limits file": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796681802
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796694672
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796843283
+      }
+    ],
+    "1.3 Create the `.agents/` Rulebook and supply-chain policy files": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796681859
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796695236
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796843396
+      }
+    ],
+    "1.4 Wire Hygiene_CI into a pull-request workflow": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796681896
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796853533
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795797329238
+      }
+    ],
+    "1.6 Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796681933
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795797338491
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795797375580
+      }
+    ],
+    "2.1 Create the documentation index and link checker": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796681967
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795797381534
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795798589918
+      }
+    ],
+    "2.2 Implement the traceability matrix generator and check": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682003
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795797381619
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795798590013
+      }
+    ],
+    "2.3 Create the defect regression test skeletons D-01 to D-13": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682042
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795797382557
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795798590113
+      }
+    ],
+    "2.4 Implement the acceptance evidence recorder": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682096
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795797382709
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795798590195
+      }
+    ],
+    "2.5 Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682131
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795798594750
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795798653162
+      }
+    ],
+    "3.1 Write ADR-001 to ADR-007 and the ADR presence check": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682166
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795798658755
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795798769258
+      }
+    ],
+    "3.2 Populate the dependency register from the design": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682200
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795798659412
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795798769376
+      }
+    ],
+    "3.3 Implement route and MCP tool documentation checks": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682233
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795798659742
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795798769875
+      }
+    ],
+    "3.4 Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682268
+      },
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795798774748
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799504040
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799516811
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799582729
+      }
+    ],
+    "4.1 Rename to Loom and build the Docker base": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682303
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799504151
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799589880
+      },
+      {
+        "executionId": "31010f2a-c925-4713-b310-480669fa3fb7",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799797277
+      },
+      {
+        "executionId": "e8dbfd9f-43d5-4929-9181-1d406d8e0943",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795800465222
+      }
+    ],
+    "4.2 Implement the config module with startup validation": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682353
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799504230
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801769780
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795802332983
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795802600399
+      }
+    ],
+    "4.3 Implement the error envelope, structured logging and redaction": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682388
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799504306
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801769891
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795802333489
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795802600591
+      }
+    ],
+    "4.4 Create the baseline Alembic migration and model/migration diff check": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682424
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799504389
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801769975
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795802606955
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795803161065
+      }
+    ],
+    "4.6 Implement the legacy Conductor to Loom migration tool": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682464
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799504461
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801770031
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795803169212
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795803423970
+      }
+    ],
+    "4.7 Implement authentication, sessions and RBAC middleware": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682518
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799504531
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801770078
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795803431856
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795809445490
+      }
+    ],
+    "4.8 Implement the append-only audit module": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682550
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799504597
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801770131
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795803168977
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795803424526
+      }
+    ],
+    "4.9 Implement the credentials module": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682582
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799504675
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801770182
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795803431308
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795809447019
+      }
+    ],
+    "4.11 Implement the Valkey event bus and SSE endpoint": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682619
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799504739
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801770243
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795803430311
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795809446444
+      }
+    ],
+    "4.12 Implement project CRUD with isolation": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682656
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799504809
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801770285
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795809452920
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795810127805
+      }
+    ],
+    "4.14 Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682691
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799504882
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801770339
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795810133593
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795810412505
+      }
+    ],
+    "5.1 Create the registry and coordination schema": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682725
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799504946
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801770723
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795837856031
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795838860908
+      }
+    ],
+    "5.2 Implement the evidence-gated transition service": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682759
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799505028
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801770771
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795838866719
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795839775065
+      }
+    ],
+    "5.4 Implement Valkey leases and owner-checked locks": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682795
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799505097
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801770817
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795837856236
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795838861053
+      }
+    ],
+    "5.6 Implement the claim service": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682831
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799505175
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801770861
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795839786126
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795840341568
+      }
+    ],
+    "5.8 Implement file-scope dependency graph construction": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682868
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799505247
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801770909
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795838867432
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795839774072
+      }
+    ],
+    "5.10 Implement durable workflow checkpoints": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682901
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799505314
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801770956
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795842132822
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795842767639
+      }
+    ],
+    "5.12 Implement the kill switch": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682933
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799505401
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801771005
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795840341932
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795841441514
+      }
+    ],
+    "5.13 Implement approvals and risk classification": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796682967
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799505478
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801771049
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795841441814
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795842126827
+      }
+    ],
+    "5.14 Implement the independent scheduler process": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683001
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799505551
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801771094
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795842773510
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795843628783
+      }
+    ],
+    "5.15 Implement task routers and event publishing": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683035
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799505628
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801771142
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795843629141
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795844293968
+      }
+    ],
+    "5.17 Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683069
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799505701
+      }
+    ],
+    "6.1 Create the gateway skeleton, Provider protocol and model registry": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683106
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799505762
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801771232
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795846540167
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795846900696
+      }
+    ],
+    "6.2 Implement OpenAI-style provider adapters": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683142
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799505828
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801771280
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795846917514
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795847475662
+      }
+    ],
+    "6.3 Implement Anthropic and Gemini adapters": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683178
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799505897
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801771329
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795846917683
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795847476133
+      }
+    ],
+    "6.4 Implement the Ollama adapter": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683213
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799505974
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801771375
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795846917811
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795847477607
+      }
+    ],
+    "6.5 Implement the SSRF guard in loom-common": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683247
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799506045
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801771423
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795846540481
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795846901691
+      }
+    ],
+    "6.7 Implement the model router": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683281
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799506127
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801771467
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795847483746
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795847967723
+      }
+    ],
+    "6.8 Implement usage, cost metering and budgets": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683317
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799506198
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801771514
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795847484165
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795847968118
+      }
+    ],
+    "6.10 Implement failover and server-side credential resolution": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683350
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799506262
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801771559
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795847979762
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795848510666
+      }
+    ],
+    "6.12 Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683446
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799506328
+      }
+    ],
+    "7.1 Implement workspace path validation and repository clone": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683486
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799506614
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801771795
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795850401324
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795850782444
+      }
+    ],
+    "7.3 Implement execution profiles and versioned workspace config": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683522
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799506687
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801771842
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795850401577
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795850782867
+      }
+    ],
+    "7.4 Implement the worktree manager": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683563
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799506745
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801771892
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795850788881
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795851967662
+      }
+    ],
+    "7.5 Implement the container manager": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683599
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799506812
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801771939
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795850789275
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795851968076
+      }
+    ],
+    "7.6 Implement sandbox hardening": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683633
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799506898
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801771987
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795851974240
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795852851021
+      }
+    ],
+    "7.7 Build the sandbox image and the native loom-agent harness": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683669
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799506977
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801772033
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795851975251
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795852851457
+      }
+    ],
+    "7.8 Wire the dispatcher": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683707
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799507048
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801772082
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795852856975
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795856064511
+      }
+    ],
+    "7.10 Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683749
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799507126
+      }
+    ],
+    "8.1 Create the agent, mission, role and message schema and role registry": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683783
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799507195
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801772168
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795858658450
+      }
+    ],
+    "8.2 Implement Session_Token issuance and revocation": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683820
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799507278
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801772212
+      }
+    ],
+    "8.3 Build the loom-mcp server skeleton": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683855
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799507358
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801772261
+      }
+    ],
+    "8.4 Enforce token-derived identity and project scope": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683891
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799507431
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801772327
+      }
+    ],
+    "8.6 Implement typed agent messages and the messages tool group": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683927
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799507494
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801772375
+      }
+    ],
+    "8.7 Implement tasks, board and files tool groups": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796683975
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799507562
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801772423
+      }
+    ],
+    "8.8 Implement the shared spawn guard and sub-agents": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684013
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799507629
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801772465
+      }
+    ],
+    "8.10 Wire credential-segregated pools into dispatch": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684050
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799507698
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801772515
+      }
+    ],
+    "8.11 Implement dynamic swarm sizing": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684084
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799507781
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801772561
+      }
+    ],
+    "8.12 Implement the hierarchical orchestrator and missions": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684118
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799507848
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801772616
+      }
+    ],
+    "8.13 Implement independent verification and quality gates": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684154
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799508001
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801772664
+      }
+    ],
+    "8.14 Implement the prompt-injection test suite": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684189
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799508096
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801772709
+      }
+    ],
+    "8.16 Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684224
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799508164
+      }
+    ],
+    "9.1 Build the console shell": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684262
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799508514
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801773176
+      }
+    ],
+    "9.2 Implement the Git backend and git tool group": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684299
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799508592
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801773222
+      }
+    ],
+    "9.3 Build the global dashboard view": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684335
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799508658
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801773267
+      }
+    ],
+    "9.4 Build the project workspace shell and container views": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684368
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799508730
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801773326
+      }
+    ],
+    "9.5 Build the Kanban board view": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684405
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799508799
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801773448
+      }
+    ],
+    "9.6 Build the agent control center, approvals and kill switch views": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684442
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799508861
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801773491
+      }
+    ],
+    "9.7 Build the Git views": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684480
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799508957
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801773540
+      }
+    ],
+    "9.8 Implement terminal sessions and the file browser": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684515
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799509025
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801773583
+      }
+    ],
+    "9.9 Implement screenshot intelligence": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684550
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799509093
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801773638
+      }
+    ],
+    "9.10 Build provider, credential, cost and audit views": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684586
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799509161
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801773681
+      }
+    ],
+    "9.12 Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684626
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799509243
+      }
+    ],
+    "10.1 Implement the Knowledge_Store": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684670
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799509478
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801774175
+      }
+    ],
+    "10.3 Implement indexing, task findings and consolidation": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684706
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799509545
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801774217
+      }
+    ],
+    "10.4 Wire knowledge into MCP and the orchestrator": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684744
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799509629
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801774262
+      }
+    ],
+    "10.5 Implement the autonomous loop engine": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684778
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799509698
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801774313
+      }
+    ],
+    "10.6 Wire the loop to the orchestrator, approvals and console": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684863
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799509762
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801774363
+      }
+    ],
+    "10.8 Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684902
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799509829
+      }
+    ],
+    "11.1 Implement observability": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684938
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799510044
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801774560
+      }
+    ],
+    "11.2 Write the security hardening test suite": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796684971
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799510113
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801774608
+      }
+    ],
+    "11.3 Implement scheduled backup, encryption and restore": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796685004
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799510182
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801774662
+      }
+    ],
+    "11.4 Write performance and reliability tests": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796685038
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799510264
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801774720
+      }
+    ],
+    "11.5 Finalize generated documentation": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796685072
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799510348
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801774765
+      }
+    ],
+    "11.6 Implement the live end-to-end acceptance suite": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796685109
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799510427
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801774810
+      }
+    ],
+    "11.7 Implement failure scenarios and the D-01 to D-13 regression tests": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796685147
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799510504
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801774857
+      }
+    ],
+    "11.8 Generate the final acceptance report and recommendation": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796685181
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799510581
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801774905
+      }
+    ],
+    "11.9 Final checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795796685215
+      },
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799510665
+      }
+    ],
+    "1. M0: Governance and safety net": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795797375621
+      }
+    ],
+    "2. M1: Product definition": [
+      {
+        "executionId": "716f9a64-4523-496a-a99e-f9846354d010",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795798653205
+      }
+    ],
+    "6.13 Implement the Skill_Registry, validator and Model_Preset store": [
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799506395
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801771646
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795846917998
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795847477850
+      }
+    ],
+    "6.16 Implement the Skill_Router and swarm-plan integration": [
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799506466
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801771694
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795847980693
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795848510812
+      }
+    ],
+    "6.19 Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799506541
+      }
+    ],
+    "8.17 Implement the skills MCP tool group and scope-checked resource loading": [
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799508242
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801772801
+      }
+    ],
+    "8.19 Implement progressive-disclosure skill loading in loom-agent": [
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799508304
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801772849
+      }
+    ],
+    "8.20 Write the in-house starter skills": [
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799508377
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801772899
+      }
+    ],
+    "8.22 Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799508444
+      }
+    ],
+    "9.13 Build the skills, presets and skill-activations dashboard views": [
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799509328
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801773775
+      }
+    ],
+    "9.15 Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799509403
+      }
+    ],
+    "10.9 Implement skill outcome tracking and the meta-skill proposal workflow": [
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799509900
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801774465
+      }
+    ],
+    "10.11 Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799509976
+      }
+    ],
+    "3. M2: Technical definition and ADRs": [
+      {
+        "executionId": "bc156b09-bec0-4c41-b39a-768db5c04b4d",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795799582882
+      }
+    ],
+    "4.1 Flatten the doubled component folders, finish the compose stack, fix the console": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801769714
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801781560
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795802321129
+      }
+    ],
+    "4.15 Implement the folder-structure hygiene check": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801770391
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795810418437
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795810770712
+      }
+    ],
+    "4.16 Update the Rulebook with the folder-structure rules": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801770438
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795810776619
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795810894887
+      }
+    ],
+    "4.17 Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801770489
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795810900588
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795811078664
+      }
+    ],
+    "4.18 Implement the SonarQube Compose profile and per-component configuration": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801770543
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795811085535
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795834224870
+      }
+    ],
+    "4.19 Implement the scan entrypoint and coverage wiring": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801770584
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795834230422
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795835312958
+      }
+    ],
+    "4.20 Wire the Sonar quality gate into CI and the Definition of Done": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801770629
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795835323404
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795836025675
+      }
+    ],
+    "4.21 Checkpoint - Ensure all tests pass and the Sonar quality gate passes": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801770678
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795836031283
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795837848836
+      }
+    ],
+    "5.17 Checkpoint - Ensure all tests pass and the Sonar quality gate passes": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801771189
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795844299965
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795846532600
+      }
+    ],
+    "6.12 Checkpoint - Ensure all tests pass and the Sonar quality gate passes": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801771601
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795848519853
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795849841153
+      }
+    ],
+    "6.19 Checkpoint - Ensure all tests pass and the Sonar quality gate passes": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801771744
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795849858943
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795850394029
+      }
+    ],
+    "7.10 Checkpoint - Ensure all tests pass and the Sonar quality gate passes": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801772125
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795856070859
+      },
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795858650817
+      }
+    ],
+    "8.16 Checkpoint - Ensure all tests pass and the Sonar quality gate passes": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801772757
+      }
+    ],
+    "8.22 Checkpoint - Ensure all tests pass and the Sonar quality gate passes": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801772943
+      }
+    ],
+    "8.23 Seed the specialist role registry for the IDE and project-manager roles": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801772993
+      }
+    ],
+    "8.24 Implement the IDE-facing MCP tool groups not already covered": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801773038
+      }
+    ],
+    "8.26 Wire orchestrator role allocation for the IDE roles": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801773083
+      }
+    ],
+    "8.28 Checkpoint - Ensure all tests pass and the Sonar quality gate passes": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801773129
+      }
+    ],
+    "9.12 Checkpoint - Ensure all tests pass and the Sonar quality gate passes": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801773729
+      }
+    ],
+    "9.15 Checkpoint - Ensure all tests pass and the Sonar quality gate passes": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801773828
+      }
+    ],
+    "9.16 Build the IDE editor, file tree and search views": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801773876
+      }
+    ],
+    "9.17 Build the IDE diff view, problems panel and Sonar findings panel": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801773922
+      }
+    ],
+    "9.18 Build the IDE multi-tab terminal and test runner views": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801773971
+      }
+    ],
+    "9.19 Build the IDE browser preview, screenshot capture and command palette": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801774017
+      }
+    ],
+    "9.20 Build the orchestrator chat (project-manager) view": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801774065
+      }
+    ],
+    "9.22 Checkpoint - Ensure all tests pass and the Sonar quality gate passes": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801774110
+      }
+    ],
+    "10.8 Checkpoint - Ensure all tests pass and the Sonar quality gate passes": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801774417
+      }
+    ],
+    "10.11 Checkpoint - Ensure all tests pass and the Sonar quality gate passes": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801774510
+      }
+    ],
+    "11.9 Final checkpoint - Ensure all tests pass and the Sonar quality gate passes": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795801774951
+      }
+    ],
+    "4. M3: Platform foundation": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795837848966
+      }
+    ],
+    "5. M4: Task registry, scheduler, leases, checkpoints, kill switch, approvals": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795846532672
+      }
+    ],
+    "6. M5: AI provider layer, cost, Nemotron-first router with Ollama fallback": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795850394178
+      }
+    ],
+    "7. M6: Execution sandbox, worktrees, container manager, native agent harness": [
+      {
+        "executionId": "a2c68373-b940-4eeb-98de-922f0c2d8cc2",
+        "chatSessionId": "sess_aabb78f2-a873-463a-b380-262c2c7c7d63",
+        "timestamp": 1795858650903
+      }
+    ]
+  }
+}

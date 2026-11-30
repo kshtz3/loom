@@ -1,5 +1,5 @@
 """Randomized property test for the host runner result composition (Requirements 20.2, 30.2)."""
-# Feature: conductor-rebuild, Property 8: Runner result text has no duplicates of the final report
+# Feature: legacy-rebuild, Property 8: Runner result text has no duplicates of the final report
 import random
 import sys
 import unittest
@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from conductor_runner import compose_result, result_parts  # noqa: E402
+from loom_runner import compose_result, result_parts  # noqa: E402
 
 WORDS = ["done", "step", "one", "two", "tests", "pass", "fixed", "bug", "note", "ok"]
 PADDING = ["", " ", "\n", "\t", "  \n"]

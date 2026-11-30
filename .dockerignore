@@ -1,7 +1,30 @@
+# Secrets and local state
 .env
+.env.*
+!.env.example
 backups/
-**/__pycache__
-**/.pytest_cache
-**/.hypothesis
 runner-logs/
+acceptance-evidence/
+**/*.db
+# Source control and tooling
+.git/
+.github/
 .kiro/
+.agents/*
+!.agents/approved_licenses.txt
+.pytest_cache/
+.hypothesis/
+**/__pycache__
+**/*.pyc
+**/node_modules
+# Not needed inside any image
+docs/
+hygiene/
+scripts/*
+!scripts/require_verified_backup.py
+prompt.md
+docker-compose.yml
+**/.scannerwork
+# Console tests and coverage run in a throwaway Node container; nginx must not serve them
+loom-console/tests/
+loom-console/coverage/

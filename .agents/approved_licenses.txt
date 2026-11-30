@@ -1,0 +1,23 @@
+# Approved licenses for Loom dependencies, one SPDX identifier per line.
+# Lines starting with # and blank lines are ignored.
+# The license scan in Hygiene_CI fails on any dependency whose license is not listed here.
+# Adding a line is a policy decision. Record the reason in the pull request.
+
+MIT
+MIT-0
+Apache-2.0
+BSD-2-Clause
+BSD-3-Clause
+ISC
+0BSD
+Zlib
+Unlicense
+CC0-1.0
+PSF-2.0
+Python-2.0
+PostgreSQL
+HPND
+MPL-2.0
+# LGPL is accepted only for unmodified libraries used through normal dynamic import (for example psycopg).
+LGPL-3.0-only
+LGPL-3.0-or-later

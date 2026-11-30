@@ -1,7 +1,7 @@
-"""Read-only smoke test against the running Conductor stack.
+"""Read-only smoke test against the running Loom stack.
 
-Reads CONDUCTOR_API_TOKEN and CONDUCTOR_URL from the repository .env file
-(environment variables with the CONDUCTOR_ prefix override it). Sends only GET
+Reads LOOM_API_TOKEN and LOOM_URL from the repository .env file
+(environment variables with the LOOM_ prefix override it). Sends only GET
 requests, prints one PASS or FAIL line per check and exits 1 on any failure.
 The token is never printed.
 """
@@ -17,7 +17,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-DEFAULT_URL = "http://127.0.0.1:7050"
+DEFAULT_URL = "http://127.0.0.1:7060"
 MCP_PORT = 7051
 TIMEOUT = 10.0
 LIST_PATHS = (
@@ -38,7 +38,7 @@ class Response:
 
 
 def load_env() -> dict[str, str]:
-    """Read KEY=VALUE pairs from .env, then apply CONDUCTOR_ environment overrides."""
+    """Read KEY=VALUE pairs from .env, then apply LOOM_ environment overrides."""
     values: dict[str, str] = {}
     env_file = REPO / ".env"
     if env_file.is_file():
@@ -47,7 +47,11 @@ def load_env() -> dict[str, str]:
             if line and not line.startswith("#") and "=" in line:
                 key, _, value = line.partition("=")
                 values[key.strip()] = value.strip().strip('"').strip("'")
-    values.update({k: v for k, v in os.environ.items() if k.startswith("CONDUCTOR_")})
+    # Legacy keys already in .env keep working until the owner renames them. The old URL
+    # points at the legacy stack, so it is not carried over.
+    for key in [k for k in values if k.startswith("CONDUCTOR_") and k != "CONDUCTOR_URL"]:
+        values.setdefault("LOOM_" + key[len("CONDUCTOR_"):], values[key])
+    values.update({k: v for k, v in os.environ.items() if k.startswith("LOOM_")})
     return values
 
 
@@ -55,7 +59,7 @@ def fetch(url: str, token: str | None) -> Response:
     """GET url and return its response; HTTP error statuses are returned, not raised."""
     request = urllib.request.Request(url, method="GET")
     if token:
-        request.add_header("X-Conductor-Token", token)
+        request.add_header("X-Loom-Token", token)
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as resp:
             return Response(resp.status, resp.read())
@@ -138,7 +142,7 @@ def check_not_found(smoke: Smoke) -> str | None:
 
 def console_paths() -> list[str]:
     """Return '/' plus the URL path of every file under the console js and css folders."""
-    console = REPO / "conductor-console"
+    console = REPO / "loom-console"
     paths = ["/"]
     for folder in ("js", "css"):
         root = console / folder
@@ -187,10 +191,10 @@ def run_checks(smoke: Smoke) -> None:
 
 def main() -> int:
     env = load_env()
-    token = env.get("CONDUCTOR_API_TOKEN", "")
-    base = env.get("CONDUCTOR_URL") or DEFAULT_URL
+    token = env.get("LOOM_API_TOKEN", "")
+    base = env.get("LOOM_URL") or DEFAULT_URL
     if not token:
-        print("FAIL CONDUCTOR_API_TOKEN is not set (see .env.example)")
+        print("FAIL LOOM_API_TOKEN is not set (see .env.example)")
         return 1
     print(f"Smoke testing {base}")
     smoke = Smoke(base, token)

@@ -1,0 +1,60 @@
+"""Run one parsed action under the permission set. Every failure becomes an observation, never a crash."""
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from config import Settings
+from prompting.actions import Action
+from tools.files import ToolError, list_dir, read_file, write_file
+from tools.gitops import run_git, run_git_action
+from tools.permissions import PermissionDenied, Permissions
+from tools.shell import run_shell
+from tools.workspace import OutsideWorkspace, Workspace
+
+
+@dataclass(frozen=True)
+class Observation:
+    ok: bool
+    text: str
+
+
+class ToolRunner:
+    def __init__(self, settings: Settings, permissions: Permissions, should_stop: Callable[[], bool]) -> None:
+        self.settings = settings
+        self.permissions = permissions
+        self.workspace = Workspace(settings.workdir)
+        self._should_stop = should_stop
+
+    def execute(self, action: Action) -> Observation:
+        try:
+            return Observation(*self._run(action))
+        except PermissionDenied as err:
+            return Observation(False, f"denied: {err}")
+        except OutsideWorkspace as err:
+            return Observation(False, f"denied: {err}")
+        except (ToolError, OSError) as err:
+            return Observation(False, f"error: {err}")
+
+    def _run(self, action: Action) -> tuple[bool, str]:
+        args, limit = action.args, self.settings.output_limit
+        if action.name == "shell":
+            return run_shell(args["command"], self.settings, self.workspace, self.permissions, self._should_stop)
+        if action.name == "git":
+            return run_git_action(args["args"], self.settings, self.workspace, self.permissions, self._should_stop)
+        if action.name == "file_read":
+            self.permissions.check("file_read")
+            return True, read_file(self.workspace, args["path"], limit)
+        if action.name == "file_list":
+            self.permissions.check("file_list")
+            return True, list_dir(self.workspace, str(args.get("path", ".")))
+        if action.name == "file_write":
+            self.permissions.check("file_write")
+            return True, write_file(self.workspace, args["path"], args["content"])
+        raise ToolError(f"unknown action {action.name}")
+
+    def snapshot(self) -> dict[str, str]:
+        """Evidence of the worktree state. Read-only git calls the harness itself makes, not the model."""
+        status = run_git(["status", "--short"], self.settings, self.workspace, self._should_stop)[1]
+        stat = run_git(["diff", "--stat", "HEAD"], self.settings, self.workspace, self._should_stop)[1]
+        return {"status": status, "diff_stat": stat}

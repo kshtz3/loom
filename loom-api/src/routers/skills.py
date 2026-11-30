@@ -1,0 +1,113 @@
+"""Skill registry routes for loom-console: list, import, enable and disable, version history."""
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy.orm import Session
+
+from config import settings
+from lib.db import get_db
+from lib.exceptions import ValidationFailed
+from skills import registry
+from skills.validator import SkillValidationError
+
+router = APIRouter(tags=["skills"])
+
+_DIRECTORY_NAME = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+
+
+class SkillOut(BaseModel):
+    id: str
+    name: str
+    description: str
+    license: str | None
+    in_house: bool
+    source_url: str | None
+    enabled: bool
+    latest_version: int | None
+    created_at: str | None
+
+
+class SkillVersionOut(BaseModel):
+    id: str
+    skill_id: str
+    version: int
+    checksum: str
+    body_tokens_estimate: int
+    frontmatter: dict
+    imported_at: str | None
+
+
+class ImportIn(BaseModel):
+    directory: str = Field(pattern=_DIRECTORY_NAME, description="Skill folder name under the skills directory")
+    source_url: str | None = Field(default=None, max_length=500)
+    in_house: bool = False
+
+    @field_validator("source_url")
+    @classmethod
+    def _http_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        parts = urlsplit(value)
+        if parts.scheme not in ("http", "https") or not parts.netloc:
+            raise ValueError("source_url must be an http or https URL")
+        return value
+
+
+class ImportOut(BaseModel):
+    skill: SkillOut
+    version: SkillVersionOut
+    created: bool
+
+
+class EnabledIn(BaseModel):
+    enabled: bool
+
+
+def _actor(request: Request) -> str | None:
+    return getattr(request.state, "user_id", None)
+
+
+def _skill_directory(name: str) -> Path:
+    root = Path(settings.skills_dir).resolve()
+    candidate = root / name
+    if candidate.is_symlink() or candidate.resolve().parent != root:
+        raise ValidationFailed("directory must be a plain folder inside the skills directory",
+                               field="directory")
+    return candidate
+
+
+@router.get("/api/skills", response_model=list[SkillOut], summary="List imported Skills")
+def list_skills(db: Session = Depends(get_db)) -> list[dict]:
+    return registry.list_skills(db)
+
+
+@router.post("/api/skills/import", response_model=ImportOut, status_code=201,
+             summary="Import a Skill directory as a new immutable version")
+def import_skill(body: ImportIn, request: Request, db: Session = Depends(get_db)) -> dict:
+    try:
+        result = registry.import_skill(db, _skill_directory(body.directory), source_url=body.source_url,
+                                       in_house=body.in_house, actor=_actor(request))
+    except SkillValidationError as exc:
+        raise ValidationFailed(exc.message, field=exc.field) from exc
+    latest = registry.version_view(result.version)
+    return {"skill": registry.skill_view(result.skill, result.version), "version": latest,
+            "created": result.created}
+
+
+@router.get("/api/skills/{skill_id}", response_model=SkillOut, summary="Show one Skill")
+def show_skill(skill_id: str, db: Session = Depends(get_db)) -> dict:
+    return registry.skill_detail(db, skill_id)
+
+
+@router.get("/api/skills/{skill_id}/versions", response_model=list[SkillVersionOut],
+            summary="Version history of a Skill, newest first")
+def skill_versions(skill_id: str, db: Session = Depends(get_db)) -> list[dict]:
+    return registry.version_history(db, skill_id)
+
+
+@router.put("/api/skills/{skill_id}/enabled", response_model=SkillOut,
+            summary="Enable or disable a Skill; enabling is license gated")
+def set_enabled(skill_id: str, body: EnabledIn, request: Request, db: Session = Depends(get_db)) -> dict:
+    return registry.set_enabled(db, skill_id, body.enabled, _actor(request))

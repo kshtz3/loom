@@ -2,7 +2,7 @@
 
 Rules: source files under 300 lines, Python and JavaScript functions under
 50 lines, no print calls in service source, and no environment reads in
-conductor-api/src outside config.py. Prints ``path:line: rule`` for each
+loom-api/src outside config.py. Prints ``path:line: rule`` for each
 violation and exits 1 when any exist. Standard library only.
 """
 
@@ -25,8 +25,8 @@ SKIP_DIRS = {
 SOURCE_SUFFIXES = {".py", ".js", ".css", ".html"}
 MAX_FILE_LINES = 300
 MAX_FUNCTION_LINES = 50
-PRINT_ROOTS = ("conductor-api/src", "conductor-mcp/src")
-ENV_ROOT = "conductor-api/src"
+PRINT_ROOTS = ("loom-api/src", "loom-mcp/src")
+ENV_ROOT = "loom-api/src"
 ENV_ALLOWED = "config.py"
 ENV_NAMES = {"environ", "getenv"}
 

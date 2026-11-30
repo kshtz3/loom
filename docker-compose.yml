@@ -1,76 +1,308 @@
-# Conductor - local AI engineering command center
-# conductor-db: PostgreSQL state store
-# conductor-api: REST API, event stream, scheduler, orchestrator, console
-# conductor-mcp: MCP server for IDE agents
+# Loom - local AI engineering control plane.
+# Secrets come from LOOM_ values in .env and fall back to the legacy values already in .env.
+# Never run `docker compose down -v` here. Volumes are named so they cannot collide with the
+# legacy system volumes.
+name: loom
 
-name: conductor
+x-api-env: &api-env
+  LOOM_DATABASE_URL: postgresql+psycopg://loom:${LOOM_DB_PASSWORD:-${CONDUCTOR_DB_PASSWORD:?set LOOM_DB_PASSWORD in .env}}@loom-db:5432/loom
+  LOOM_API_TOKEN: ${LOOM_API_TOKEN:-${CONDUCTOR_API_TOKEN:?set LOOM_API_TOKEN in .env}}
+  LOOM_RUNNER_TOKEN: ${LOOM_RUNNER_TOKEN:-${CONDUCTOR_RUNNER_TOKEN:?set LOOM_RUNNER_TOKEN in .env}}
+  LOOM_ENCRYPTION_KEY: ${LOOM_ENCRYPTION_KEY:-}
+  LOOM_GATEWAY_TOKEN: ${LOOM_GATEWAY_TOKEN:-}
+  LOOM_OLLAMA_URL: ${LOOM_OLLAMA_URL:-http://ollama:11434}
+  LOOM_OLLAMA_MODEL: ${LOOM_OLLAMA_MODEL:-qwen2.5:7b}
+  LOOM_GATEWAY_URL: http://loom-gateway:8002
+  LOOM_PROJECTS_MOUNT: /projects
+  # The container manager reaches Docker only through loom-docker-proxy, never through the raw socket.
+  LOOM_DOCKER_HOST: tcp://loom-docker-proxy:2375
+  # Signs the egress tokens that loom-api issues and loom-egress-proxy checks. Falls back to the runner token.
+  LOOM_EGRESS_SECRET: ${LOOM_EGRESS_SECRET:-}
+  # Sandbox dispatch (task 7.8): the harness image, and the MCP endpoint handed to each sandbox.
+  LOOM_AGENT_IMAGE: loom-agent:local
+  LOOM_MCP_URL: ${LOOM_MCP_URL:-http://loom-mcp:8001/mcp/}
+  # Legacy host runner (Cline with --auto-approve on host repositories). Off unless the owner opts in.
+  LOOM_LEGACY_HOST_RUNNER_ENABLED: ${LOOM_LEGACY_HOST_RUNNER_ENABLED:-false}
+  PYTHONUNBUFFERED: "1"
 
 services:
-  conductor-db:
-    container_name: conductor-db
-    image: postgres:16-alpine
+  # Least-privilege Docker API proxy (ADR-009). The only service that mounts the Docker socket. It
+  # answers container, image, network, volume and exec requests and refuses everything else (swarm,
+  # secrets, build, commit, plugins, system, auth). It joins only the internal loom_docker_api network
+  # shared with loom-api and the scheduler, and publishes no host port.
+  loom-docker-proxy:
+    image: tecnativa/docker-socket-proxy:v0.4.2@sha256:1f3a6f303320723d199d2316a3e82b2e2685d86c275d5e3deeaf182573b47476
+    container_name: loom-docker-proxy
     environment:
-      POSTGRES_DB: conductor
-      POSTGRES_USER: conductor
-      POSTGRES_PASSWORD: ${CONDUCTOR_DB_PASSWORD:?set CONDUCTOR_DB_PASSWORD in .env}
+      CONTAINERS: 1
+      IMAGES: 1
+      NETWORKS: 1
+      VOLUMES: 1
+      EXEC: 1
+      POST: 1
+      ALLOW_START: 1
+      ALLOW_STOP: 1
+      ALLOW_RESTARTS: 1
+      ALLOW_PAUSE: 1
+      ALLOW_UNPAUSE: 1
+      EVENTS: 1
+      PING: 1
+      VERSION: 1
+      INFO: 0
+      AUTH: 0
+      SECRETS: 0
+      BUILD: 0
+      COMMIT: 0
+      CONFIGS: 0
+      DISTRIBUTION: 0
+      GRPC: 0
+      NODES: 0
+      PLUGINS: 0
+      SERVICES: 0
+      SESSION: 0
+      SWARM: 0
+      SYSTEM: 0
+      TASKS: 0
     volumes:
-      - conductor_pgdata:/var/lib/postgresql/data
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - loom_docker_api
+    restart: unless-stopped
+
+  loom-db:
+    image: pgvector/pgvector:pg16
+    container_name: loom-db
+    environment:
+      POSTGRES_DB: loom
+      POSTGRES_USER: loom
+      POSTGRES_PASSWORD: ${LOOM_DB_PASSWORD:-${CONDUCTOR_DB_PASSWORD:?set LOOM_DB_PASSWORD in .env}}
+    volumes:
+      - loom_pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U conductor -d conductor"]
+      test: ["CMD-SHELL", "pg_isready -U loom -d loom"]
       interval: 5s
       timeout: 5s
       retries: 20
     restart: unless-stopped
 
-  conductor-api:
-    container_name: conductor-api
+  loom-redis:
+    image: valkey/valkey:8-alpine
+    container_name: loom-redis
+    command: ["valkey-server", "--appendonly", "yes"]
+    volumes:
+      - loom_valkey_data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  loom-api:
+    image: loom-api:local
+    container_name: loom-api
     build:
       context: .
-      dockerfile: conductor-api/docker/Dockerfile
-    env_file: .env
-    environment:
-      CONDUCTOR_DATABASE_URL: postgresql+psycopg://conductor:${CONDUCTOR_DB_PASSWORD}@conductor-db:5432/conductor
-      PYTHONUNBUFFERED: "1"
+      dockerfile: loom-api/docker/Dockerfile
+    environment: *api-env
     volumes:
-      - ./conductor-api/src:/app/src:ro
-      - ./conductor-api/migrations:/app/migrations:ro
-      - ./conductor-api/tests:/app/tests:ro
-      - ./conductor-console:/app/console:ro
       - ./config:/app/config:ro
-      - ./VERSION:/app/VERSION:ro
-      - ${CONDUCTOR_HOST_PROJECTS_DIR:-./backups}:/projects:ro
+      - ${LOOM_HOST_PROJECTS_DIR:-${CONDUCTOR_HOST_PROJECTS_DIR:-./backups}}:/projects:ro
+      - loom_workspaces:/workspaces
+    networks:
+      - default
+      - loom_docker_api
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
-      - "127.0.0.1:7050:8000"
+      - "127.0.0.1:${LOOM_API_PORT:-7060}:8000"
     depends_on:
-      conductor-db:
+      loom-db:
+        condition: service_healthy
+      loom-redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
       interval: 10s
       timeout: 5s
       retries: 6
+      start_period: 30s
+    restart: unless-stopped
+
+  # Same image as loom-api, running `python -m scheduler`.
+  # The only scheduler. Replicas elect a leader through the Valkey lease, so extra copies are standbys.
+  loom-api-scheduler:
+    image: loom-api:local
+    container_name: loom-api-scheduler
+    command: ["python", "-m", "scheduler"]
+    environment: *api-env
+    networks:
+      - default
+      - loom_docker_api
+    volumes:
+      - ./config:/app/config:ro
+      - ${LOOM_HOST_PROJECTS_DIR:-${CONDUCTOR_HOST_PROJECTS_DIR:-./backups}}:/projects:ro
+      # Read and write: the dispatcher creates task worktrees and commits their changes, and the container
+      # watch measures worktree size against the profile disk limit. Sandboxes mount only their own subpath.
+      - loom_workspaces:/workspaces
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      loom-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,sys,time; sys.exit(0 if time.time()-os.path.getmtime('/app/run/scheduler.heartbeat')<30 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
       start_period: 20s
     restart: unless-stopped
 
-  conductor-mcp:
-    container_name: conductor-mcp
+  # Allowlisting forward proxy (ADR-006). The only way out for a sandbox: it joins the internal
+  # loom_sandbox network and the default network that has a route out, accepts only CONNECT and absolute
+  # http requests carrying a signed token, and reaches only the package mirrors named in that token.
+  # Original code (containers/egress_proxy.py) in the loom-api image, so there is no new third-party image.
+  loom-egress-proxy:
+    image: loom-api:local
+    container_name: loom-egress-proxy
+    command: ["python", "-m", "containers.egress_proxy"]
+    environment: *api-env
+    networks:
+      - default
+      - loom_sandbox
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      - loom-api
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:3128/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
+  loom-console:
+    image: loom-console:local
+    container_name: loom-console
     build:
       context: .
-      dockerfile: conductor-mcp/docker/Dockerfile
-    environment:
-      CONDUCTOR_API_URL: http://conductor-api:8000
-      CONDUCTOR_API_TOKEN: ${CONDUCTOR_API_TOKEN}
-      PYTHONUNBUFFERED: "1"
-    volumes:
-      - ./conductor-mcp/src:/app/src:ro
+      dockerfile: loom-console/docker/Dockerfile
     ports:
-      - "127.0.0.1:7051:8001"
+      - "127.0.0.1:${LOOM_CONSOLE_PORT:-7062}:8080"
     depends_on:
-      conductor-api:
+      loom-api:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
     restart: unless-stopped
 
+  loom-mcp:
+    image: loom-mcp:local
+    container_name: loom-mcp
+    build:
+      context: .
+      dockerfile: loom-mcp/docker/Dockerfile
+    environment:
+      LOOM_API_URL: http://loom-api:8000
+      LOOM_API_TOKEN: ${LOOM_API_TOKEN:-${CONDUCTOR_API_TOKEN:?set LOOM_API_TOKEN in .env}}
+      PYTHONUNBUFFERED: "1"
+    networks:
+      - default
+      - loom_sandbox
+    ports:
+      - "127.0.0.1:${LOOM_MCP_PORT:-7061}:8001"
+    depends_on:
+      loom-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8001), timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
+
+  # Holds provider credentials later, so it publishes no host port.
+  loom-gateway:
+    image: loom-gateway:local
+    container_name: loom-gateway
+    build:
+      context: .
+      dockerfile: loom-gateway/docker/Dockerfile
+    environment:
+      LOOM_API_URL: http://loom-api:8000
+      LOOM_GATEWAY_TOKEN: ${LOOM_GATEWAY_TOKEN:-}
+      LOOM_NVIDIA_MODEL: ${LOOM_NVIDIA_MODEL:-nvidia/nemotron-3.5-super-vl-120b-a12b}
+      LOOM_NVIDIA_VISION_MODEL: ${LOOM_NVIDIA_VISION_MODEL:-}
+      LOOM_OLLAMA_URL: ${LOOM_OLLAMA_URL:-http://ollama:11434}
+      LOOM_OLLAMA_MODEL: ${LOOM_OLLAMA_MODEL:-qwen2.5:7b}
+      LOOM_OLLAMA_VISION_MODEL: ${LOOM_OLLAMA_VISION_MODEL:-}
+    networks:
+      - default
+      - loom_sandbox
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      loom-api:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
+
+  # Sandbox image for per-task agent containers. Build only: `docker compose --profile sandbox build loom-agent`.
+  loom-agent:
+    image: loom-agent:local
+    profiles: ["sandbox"]
+    build:
+      context: .
+      dockerfile: loom-agent/docker/Dockerfile
+      target: runtime
+
+  # Local fallback model server, CPU only, no host port. Models live in the existing external volume
+  # `ollama_models` (shared with the legacy cf-ollama container). Never remove that volume.
+  ollama:
+    image: ollama/ollama:0.40.16
+    container_name: loom-ollama
+    volumes:
+      - ollama_models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/11434 && printf 'GET /api/tags HTTP/1.0\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200'"]
+      interval: 15s
+      timeout: 10s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped
+
+networks:
+  # Only loom-api, the scheduler and the socket proxy. No route to the outside, no host port.
+  loom_docker_api:
+    name: loom_docker_api
+    internal: true
+  # Sandbox network (ADR-006). Internal, so a sandbox has no route out. loom-gateway and loom-mcp join it
+  # and loom-egress-proxy are the only things a sandbox can reach. Mirrors are reached through the proxy.
+  loom_sandbox:
+    name: loom_sandbox
+    internal: true
+
 volumes:
-  conductor_pgdata:
+  loom_pg_data:
+    name: loom_pg_data
+  loom_valkey_data:
+    name: loom_valkey_data
+  # Project clones and task worktrees (/workspaces/{project_id}). Agent containers mount only their
+  # own worktree subdirectory from this volume, never the whole volume and never a host path.
+  loom_workspaces:
+    name: loom_workspaces
+  ollama_models:
+    name: ollama_models
+    external: true

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Runs every Conductor verification step and reports a summary.
+    Runs every Loom verification step and reports a summary.
 
 .DESCRIPTION
     Steps: dash scan, standards check, runner unit tests, container pytest
@@ -82,7 +82,7 @@ $steps = @(
     @{ Name = 'Runner unit tests'; Exe = $pyExe;
        Args = $pyArgs + @('-m', 'unittest', 'discover', '-s', $RunnerTestsDir, '-v') },
     @{ Name = 'Container pytest suite'; Exe = 'docker';
-       Args = @('exec', 'conductor-api', 'python', '-m', 'pytest', '/app/tests',
+       Args = @('exec', 'loom-api', 'python', '-m', 'pytest', '/app/tests',
                 '-p', 'no:cacheprovider', '-q') },
     @{ Name = 'Smoke test'; Exe = $pyExe;
        Args = $pyArgs + @((Join-Path $VerificationDir 'smoke_test.py')) }

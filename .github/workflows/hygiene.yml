@@ -1,0 +1,92 @@
+name: hygiene
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install test tooling and service dependencies
+        run: python -m pip install pytest -r loom-api/docker/requirements.txt
+
+      # Runs every check in hygiene/run_all.py: dashes, root files, file and function length,
+      # env access, routes, layering, folder layout, dependency register, license scan and legacy-name scan.
+      # The OpenAPI check imports the app, whose config module validates these (fake) values.
+      - name: Hygiene checks
+        run: python -m hygiene.run_all
+        env:
+          LOOM_DATABASE_URL: sqlite+pysqlite:///./hygiene-check.db
+          LOOM_API_TOKEN: hygiene-operator-token-0001
+          LOOM_RUNNER_TOKEN: hygiene-runner-token-0001
+
+      - name: Hygiene unit tests
+        run: python -m pytest hygiene/tests -q
+
+      # Reads .gitleaks.toml from the repository root.
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Sonar quality gate (Requirement 52.6). Starts a throwaway SonarQube from docker-compose.sonar.yml,
+  # runs the one-time bootstrap (gate, least-privilege loom-ci user, its token in .env) and then the scan.
+  # Required repository secrets (any strong random values; the Sonar instance is created fresh per run):
+  #   LOOM_SONAR_DB_PASSWORD     password of the Sonar Postgres
+  #   LOOM_SONAR_ADMIN_PASSWORD  admin password set on the fresh instance, used only by --bootstrap-ci-user
+  # No LOOM_SONAR_TOKEN secret is needed: the bootstrap issues the token inside the job.
+  sonar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Write .env for the Loom stack and Sonar
+        env:
+          SONAR_DB_PASSWORD: ${{ secrets.LOOM_SONAR_DB_PASSWORD }}
+          SONAR_ADMIN_PASSWORD: ${{ secrets.LOOM_SONAR_ADMIN_PASSWORD }}
+        run: |
+          {
+            echo "LOOM_DB_PASSWORD=$(openssl rand -hex 16)"
+            echo "LOOM_API_TOKEN=$(openssl rand -hex 16)"
+            echo "LOOM_RUNNER_TOKEN=$(openssl rand -hex 16)"
+            echo "LOOM_SONAR_DB_PASSWORD=${SONAR_DB_PASSWORD}"
+            echo "LOOM_SONAR_ADMIN_PASSWORD=${SONAR_ADMIN_PASSWORD}"
+          } > .env
+
+      - name: Raise vm.max_map_count for SonarQube
+        run: sudo sysctl -w vm.max_map_count=262144
+
+      - name: Start the Loom stack used for coverage
+        run: docker compose up -d --build loom-db loom-redis loom-api loom-console
+
+      - name: Bootstrap Sonar (gate, loom-ci user, token)
+        run: python scripts/verification/sonar_scan.py --bootstrap-ci-user
+
+      - name: Prompt-injection adversarial suite
+        run: docker exec loom-api python -m pytest /app/tests/test_prompt_injection.py -p no:cacheprovider -q
+
+      - name: Sonar quality gate
+        run: python scripts/verification/sonar_scan.py

@@ -1,0 +1,26 @@
+# Loom Documentation Index
+
+Every section below is owned by a milestone. A page is complete only when its live acceptance check has passed (Requirement 40.5). Run `python -m hygiene.check_docs_index` to verify links and coverage.
+
+| Section | Page | Owning milestone |
+|---|---|---|
+| Product vision | [vision.md](vision.md) | M1 |
+| Existing-system audit | [audit.md](audit.md) | M1 |
+| Research | [research.md](research.md) | M1 |
+| Requirements | [requirements.md](requirements.md) | M1 |
+| Architecture | [architecture.md](architecture.md) | M2 |
+| Data models | [data-models.md](data-models.md) | M3 |
+| API contracts | [api-contracts.md](api-contracts.md) | M3 |
+| Agent orchestration | [agent-orchestration.md](agent-orchestration.md) | M7 |
+| Workspace and containers | [workspace-containers.md](workspace-containers.md) | M6 |
+| AI infrastructure | [ai-infrastructure.md](ai-infrastructure.md) | M5 |
+| Dashboard | [dashboard.md](dashboard.md) | M8 |
+| Security | [security.md](security.md) | M10 |
+| Testing | [testing.md](testing.md) | M10 |
+| Deployment and operations | [operations.md](operations.md) | M10 |
+| Roadmap | [roadmap.md](roadmap.md) | M1 |
+| ADRs | [adr.md](adr.md) | M2 |
+| Risk register | [risk-register.md](risk-register.md) | M1 |
+| Acceptance | [acceptance.md](acceptance.md) | M10 |
+
+Generated pages: `TRACEABILITY.md` is produced by `scripts/gen_traceability.py` and is not edited by hand.

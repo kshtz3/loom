@@ -8,3 +8,6 @@ __pycache__/
 coverage.xml
 .coverage
 runner-logs/
+*.db
+.scannerwork/
+coverage/
