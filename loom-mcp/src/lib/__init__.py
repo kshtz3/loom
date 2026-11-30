@@ -1,0 +1,1 @@
+"""Loom MCP shared library: auth, errors, scope, spec and client helpers."""
