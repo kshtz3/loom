@@ -17,10 +17,10 @@ import {
   MessagesView,
   SchedulerView,
   ScreenshotsView,
-  SettingsView,
   SkillsView,
   TerminalView,
 } from "./views/platform-views.tsx";
+import { SettingsView } from "./views/settings-view.tsx";
 
 function renderRoute(path: string) {
   switch (path) {

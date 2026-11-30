@@ -184,6 +184,18 @@ tr.expand-row td { background: var(--surface-subtle); }
 .ide-terminal { flex: 1; padding: var(--space-2) var(--space-3); font-family: var(--mono); font-size: 12.5px; overflow-y: auto; color: var(--text); white-space: pre-wrap; }
 .section-gap { gap: var(--space-5); }
 
+/* Settings theme gallery */
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: var(--space-3); }
+.theme-preview { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius); border: 1px solid var(--line-strong); background: var(--bg-1); color: var(--text); text-align: left; cursor: pointer; transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease; }
+.theme-preview:hover { transform: translateY(-2px); border-color: var(--accent); }
+.theme-preview.active { border-color: var(--accent); box-shadow: var(--glow); }
+.theme-swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; height: 18px; }
+.theme-swatches span { border-radius: 4px; border: 1px solid var(--line); }
+.sw-bg0 { background: var(--bg-0); }
+.sw-bg2 { background: var(--bg-2); }
+.sw-acc { background: var(--accent); }
+.sw-txt { background: var(--text); }
+
 /* Opaque panels: same contrast as the glass theme */
 @supports not (backdrop-filter: blur(1px)) {
   :root, [data-theme] { --glass: var(--bg-2); --glass-strong: var(--bg-2); --glass-hover: var(--bg-1); --blur: none; }

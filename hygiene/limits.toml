@@ -20,7 +20,7 @@ text_suffixes = [
 # Only these entries may exist directly in the repository root.
 allow_files = [
     ".dockerignore", ".env", ".env.example", ".gitignore", ".gitleaks.toml",
-    "CHANGELOG.md", "README.md", "LICENSE", "VERSION", "docker-compose.yml",
+    "AGENTS.md", "CHANGELOG.md", "README.md", "LICENSE", "VERSION", "docker-compose.yml",
     "pyproject.toml", "docker-compose.sonar.yml",
     # Railway deployment configuration for the control plane services.
     "railway.toml",

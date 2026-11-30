@@ -1,7 +1,16 @@
 import { useSyncExternalStore } from "react";
 import { setApiToken } from "./api-client.ts";
 
-export type ThemeMode = "dark" | "medium" | "light";
+export type ThemeMode = "dark" | "medium" | "light" | "emerald" | "sapphire" | "champagne";
+
+export const THEME_OPTIONS: { id: ThemeMode; label: string; subtitle: string }[] = [
+  { id: "dark", label: "Amethyst Dark", subtitle: "Deep obsidian purple" },
+  { id: "medium", label: "Amethyst Velvet", subtitle: "Rich royal amethyst" },
+  { id: "light", label: "Amethyst Lilac", subtitle: "Crisp daylight lavender" },
+  { id: "emerald", label: "Midnight Emerald", subtitle: "Obsidian emerald green" },
+  { id: "sapphire", label: "Royal Sapphire", subtitle: "Deep cobalt & slate" },
+  { id: "champagne", label: "Champagne Slate", subtitle: "Warm charcoal & gold" },
+];
 
 export interface ToastItem {
   id: string;
@@ -37,7 +46,8 @@ const STORAGE_PROJECT = "loom_project";
 
 function loadTheme(): ThemeMode {
   const saved = typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_THEME) : null;
-  return saved === "medium" || saved === "light" ? saved : "dark";
+  const valid = new Set<string>(["dark", "medium", "light", "emerald", "sapphire", "champagne"]);
+  return saved && valid.has(saved) ? (saved as ThemeMode) : "dark";
 }
 
 function applyTheme(theme: ThemeMode): void {

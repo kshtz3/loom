@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Command } from "lucide-react";
 import { ROUTES, navigate } from "../routes.ts";
-import { setProjectId, setState, setTheme, useConsoleStore } from "../core/store.ts";
+import { THEME_OPTIONS, setProjectId, setState, setTheme, useConsoleStore } from "../core/store.ts";
 import { Modal } from "../ui/shared.tsx";
 
 interface PaletteEntry {
@@ -55,12 +55,12 @@ export function CommandPalette() {
         navigate("/ide");
       },
     }));
-    const themeItems: PaletteEntry[] = (["dark", "medium", "light"] as const).map((t) => ({
-      id: `theme:${t}`,
-      label: `Theme: ${t}`,
-      meta: t === theme ? "Current" : "Switch Amethyst theme",
-      keywords: `theme color ${t}`,
-      run: () => setTheme(t),
+    const themeItems: PaletteEntry[] = THEME_OPTIONS.map((t) => ({
+      id: `theme:${t.id}`,
+      label: `Theme: ${t.label}`,
+      meta: t.id === theme ? "Current" : t.subtitle,
+      keywords: `theme color ${t.id} ${t.label}`,
+      run: () => setTheme(t.id),
     }));
     return [...routeItems, ...projectItems, ...themeItems];
   }, [projects, theme]);

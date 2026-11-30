@@ -36,7 +36,8 @@ Every component is flat: `docker/`, `src/`, `tests/`, `README.md`. `src/` is the
 
 ## Project identity
 
-- Project: Loom, a control plane that coordinates AI engineering agents on software projects.
+- Project: Loom, a control plane and multi-workspace IDE that coordinates AI engineering agents on software projects.
 - Services: `loom-api`, `loom-mcp`, `loom-gateway`, `loom-agent`, `loom-console`, shared package `loom-common`.
-- Languages: Python 3.12 for all backend services, vanilla JavaScript ES modules for the console.
+- Languages: Python 3.12 for all backend services; React 18 + TypeScript + Vite with centralized CSS tokens (zero inline CSS) for `loom-console`.
+- Task Board: `.kiro/specs/loom-platform/tasks.md` (single source of truth).
 - Data: Postgres 16 with pgvector, Valkey for leases, locks and events.

@@ -8,6 +8,7 @@ import {
 import { NAV_GROUPS, ROUTES, navigate } from "../routes.ts";
 import { api } from "../core/api-client.ts";
 import {
+  THEME_OPTIONS,
   pushToast, setProjectId, setState, setTheme, setToken, useConsoleStore,
   type ThemeMode,
 } from "../core/store.ts";
@@ -195,9 +196,9 @@ export function AppShell({
               value={store.theme}
               onChange={(e) => setTheme(e.target.value as ThemeMode)}
             >
-              <option value="dark">Dark</option>
-              <option value="medium">Medium</option>
-              <option value="light">Light</option>
+              {THEME_OPTIONS.map((t) => (
+                <option key={t.id} value={t.id}>{t.label}</option>
+              ))}
             </select>
           </label>
           <button
