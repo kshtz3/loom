@@ -1,0 +1,59 @@
+# Railway deployment configuration for the Loom control plane.
+#
+# This file configures the primary web service (loom-api). The backing services
+# (loom-db Postgres, loom-redis Valkey, loom-mcp, loom-gateway, loom-console)
+# are deployed as additional Railway services in the same project and linked
+# through Railway service variables; secrets come from Railway variables, never
+# from this file. See docker-compose.yml for the full local service catalogue.
+#
+# Each service is built from its component Dockerfile under <component>/docker/.
+# Required Railway variables (set in the Railway dashboard):
+#   LOOM_DB_PASSWORD, LOOM_API_TOKEN, LOOM_RUNNER_TOKEN, LOOM_ENCRYPTION_KEY,
+#   LOOM_GATEWAY_TOKEN, LOOM_EGRESS_SECRET, LOOM_HOST_PROJECTS_DIR,
+#   LOOM_API_PORT, LOOM_CONSOLE_PORT, LOOM_MCP_PORT
+
+[build]
+builder = "docker"
+builderVersion = "3"
+
+[deploy]
+dockerfilePath = "loom-api/docker/Dockerfile"
+dockerContext = "."
+healthcheckPath = "/health"
+healthcheckTimeout = 100000
+restartPolicyType = "on_failure"
+restartPolicyMaxRetries = 10
+numReplicas = 1
+
+# loom-api is the public entry point; Railway assigns its public domain.
+[services.loom-api]
+build = { dockerfilePath = "loom-api/docker/Dockerfile", dockerContext = "." }
+deploy = { healthcheckPath = "/health", restartPolicyType = "on_failure" }
+
+# loom-db: Postgres 16 + pgvector, persistent volume loom_pg_data.
+[services.loom-db]
+image = "pgvector/pgvector:pg16@sha256:placeholder"
+deploy = { restartPolicyType = "always" }
+# POSTGRES_DB=loom, POSTGRES_USER=loom, POSTGRES_PASSWORD=LOOM_DB_PASSWORD (Railway variable)
+
+# loom-redis: Valkey with append-only persistence, volume loom_valkey_data.
+[services.loom-redis]
+image = "valkey/valkey:8-alpine"
+deploy = { restartPolicyType = "always" }
+# command: ["valkey-server", "--appendonly", "yes"]
+
+# loom-mcp, loom-gateway, loom-console and loom-api-scheduler share the
+# loom-api build image or their own component image and run the same env.
+[services.loom-mcp]
+build = { dockerfilePath = "loom-mcp/docker/Dockerfile", dockerContext = "." }
+
+[services.loom-gateway]
+build = { dockerfilePath = "loom-gateway/docker/Dockerfile", dockerContext = "." }
+
+[services.loom-console]
+build = { dockerfilePath = "loom-console/docker/Dockerfile", dockerContext = "." }
+
+# loom-api-scheduler runs the same image as loom-api with `python -m scheduler`.
+[services.loom-api-scheduler]
+build = { dockerfilePath = "loom-api/docker/Dockerfile", dockerContext = "." }
+deploy = { dockerfilePath = "loom-api/docker/Dockerfile", dockerContext = ".", command = ["python", "-m", "scheduler"] }

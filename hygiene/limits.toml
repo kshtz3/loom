@@ -1,0 +1,306 @@
+# Single source of every Hygiene_CI limit. Checks read values only from here.
+
+[general]
+# Directory names skipped by every check that walks the tree.
+exclude_dirs = [
+    ".git", ".venv", "venv", "node_modules", "dist", "__pycache__", ".pytest_cache",
+    ".hypothesis", ".mypy_cache", "backups", "runner-logs", "acceptance-evidence",
+    ".kiro", "tests_fixtures",
+]
+# Files larger than this are treated as binary and skipped by text checks.
+max_text_bytes = 2000000
+python_suffixes = [".py"]
+text_suffixes = [
+    ".py", ".md", ".toml", ".yml", ".yaml", ".json", ".js", ".mjs", ".ts", ".tsx",
+    ".css", ".html", ".txt", ".ini", ".cfg", ".sh", ".ps1", ".mako", ".sql", ".env",
+    ".example", ".dockerignore", ".gitignore",
+]
+
+[root]
+# Only these entries may exist directly in the repository root.
+allow_files = [
+    ".dockerignore", ".env", ".env.example", ".gitignore", ".gitleaks.toml",
+    "CHANGELOG.md", "README.md", "LICENSE", "VERSION", "docker-compose.yml",
+    "pyproject.toml", "docker-compose.sonar.yml",
+    # Railway deployment configuration for the control plane services.
+    "railway.toml",
+    # Operator brief for the rebuild, not part of the product.
+    "prompt.md",
+    # Operator Definition-of-Done scratch output; not part of the product.
+    "dod_out.txt",
+]
+allow_dirs = [
+    ".agents", ".git", ".github", ".kiro", "backups", "config", "docs", "hygiene",
+    "loom-agent", "loom-api", "loom-common", "loom-console", "loom-gateway",
+    "loom-mcp", "scripts", "skills", "tests", "acceptance-evidence",
+    # Git-ignored runtime log folder written by the host runner.
+    "runner-logs",
+    # Git-ignored tool cache created by pytest.
+    ".pytest_cache",
+]
+
+[layout]
+# Folder-structure check (BR-STRUCT-001.4, design "Folder rules"). Components are root folders
+# whose name starts with this prefix.
+component_prefix = "loom-"
+# Entries every component may hold, plus per-component additions the design names.
+component_entries = ["docker", "src", "tests", "README.md", "sonar-project.properties"]
+# Package name that repeated the product name in the old nested layout.
+legacy_root_package = "loom"
+# component/package pairs that are approved to repeat the component name (shared import name).
+approved_doubled = ["loom-common/loom_common"]
+# Files allowed loose in src/ for every component.
+entrypoints = ["main.py", "config.py", "registry.py", "loop.py", "server.py", "routes.js", "main.js", "main.tsx", "app.tsx", "routes.ts", "README.md"]
+# Components whose source files keep kebab-case names (browser ES modules).
+kebab_source_components = ["loom-console"]
+# Dependency manifest file name patterns; at most one per component.
+manifest_patterns = ["requirements*.txt", "package.json", "pyproject.toml"]
+no_manifest_components = []
+# Deepest allowed nesting of directories below src/.
+max_src_dir_depth = 3
+scripts_allow_files = ["backup_db.py", "require_verified_backup.py", "gen_traceability.py"]
+scripts_allow_dirs = ["automation", "database", "verification"]
+
+[layout.component_extra_entries]
+loom-api = ["migrations", "alembic.ini"]
+loom-console = ["css", "index.html", "bootstrap", "package.json", "package-lock.json", "tsconfig.json", "vite.config.ts"]
+
+[layout.extra_entrypoints]
+loom-agent = ["mcp_client.py", "gateway_client.py"]
+loom-gateway = ["router.py", "broker.py", "ssrf.py"]
+
+[file_length]
+max_lines = 500
+suffixes = [".py", ".js", ".mjs"]
+
+[function_length]
+max_lines = 80
+suffixes = [".py"]
+
+[env_access]
+# Path suffixes (posix style) of the only modules allowed to read environment variables.
+config_modules = [
+    "loom-api/src/config.py",
+    # Standalone operator scripts that run outside any service and read their own settings.
+    "scripts/backup_db.py",
+    "scripts/require_verified_backup.py",
+    "scripts/automation/loom_runner.py",
+    "scripts/verification/smoke_test.py",
+    "scripts/verification/sonar_scan.py",
+    # MCP server settings module and the test bootstrap that points tests at an isolated database.
+    "loom-mcp/src/config.py",
+    "loom-gateway/src/config.py",
+    "loom-agent/src/config.py",
+    "loom-api/tests/conftest.py",
+]
+forbidden_calls = ["os.getenv", "os.environ", "os.putenv"]
+
+[nosonar]
+# Sonar suppressions need a rule key, a written reason and an entry in the RULES.md register.
+rules_file = ".agents/RULES.md"
+suffixes = [".py", ".js", ".mjs", ".sh", ".ps1"]
+min_reason_chars = 15
+
+[routes]
+# API route decorators are only allowed in files under this directory name.
+routers_dir = "routers"
+# Test-only apps under these directories may declare routes; the placement rule covers product code.
+skip_dirs = ["tests"]
+route_methods = ["get", "post", "put", "patch", "delete", "head", "options", "websocket", "api_route"]
+route_receivers = ["app", "router", "api"]
+
+[layering]
+# Mirrors .agents/ARCHITECTURE.md section 3. Imports flow downward only:
+#   Layer 6  routers, main, scheduler entrypoint, MCP tool modules
+#   Layer 5  orchestrator, swarm, dispatcher
+#   Layer 4  domain modules (registry, credentials, workspace, git, knowledge, approvals,
+#            killswitch, containers, screenshots, events, audit)
+#   Layer 3  models
+#   Layer 2  lib
+#   Layer 1  config.py
+#   Layer 0  loom-common
+# A file whose path contains segment "from" must not import any module path part listed in "deny".
+# Each rule denies every layer above the one it names. A layer may import its own layer.
+# Segments are directory or module names inside a Python package.
+
+# Layer 0: loom-common depends on the standard library and third-party packages only.
+[[layering.rule]]
+from = "loom-common"
+deny = [
+    "config", "lib", "models",
+    "registry", "credentials", "workspace", "git", "knowledge", "approvals",
+    "killswitch", "containers", "screenshots", "events", "audit",
+    "orchestrator", "swarm", "dispatcher", "routers", "main", "scheduler",
+]
+
+# Layer 1: config.py reads the environment and imports nothing from the service.
+[[layering.rule]]
+from = "config"
+deny = [
+    "lib", "models",
+    "registry", "credentials", "workspace", "git", "knowledge", "approvals",
+    "killswitch", "containers", "screenshots", "events", "audit",
+    "orchestrator", "swarm", "dispatcher", "routers", "main", "scheduler",
+]
+
+# Layer 2
+[[layering.rule]]
+from = "lib"
+deny = [
+    "models",
+    "registry", "credentials", "workspace", "git", "knowledge", "approvals",
+    "killswitch", "containers", "screenshots", "events", "audit",
+    "orchestrator", "swarm", "dispatcher", "routers", "main", "scheduler",
+]
+
+# Layer 3 (ARCHITECTURE rule 1)
+[[layering.rule]]
+from = "models"
+deny = [
+    "registry", "credentials", "workspace", "git", "knowledge", "approvals",
+    "killswitch", "containers", "screenshots", "events", "audit",
+    "orchestrator", "swarm", "dispatcher", "routers", "main", "scheduler",
+]
+
+# Layer 4: one rule per domain module (ARCHITECTURE rules 2 and 4).
+[[layering.rule]]
+from = "registry"
+deny = ["orchestrator", "swarm", "dispatcher", "routers", "main", "scheduler"]
+
+[[layering.rule]]
+from = "credentials"
+deny = ["orchestrator", "swarm", "dispatcher", "routers", "main", "scheduler"]
+
+[[layering.rule]]
+from = "workspace"
+deny = ["orchestrator", "swarm", "dispatcher", "routers", "main", "scheduler"]
+
+[[layering.rule]]
+from = "git"
+deny = ["orchestrator", "swarm", "dispatcher", "routers", "main", "scheduler"]
+
+[[layering.rule]]
+from = "knowledge"
+deny = ["orchestrator", "swarm", "dispatcher", "routers", "main", "scheduler"]
+
+[[layering.rule]]
+from = "approvals"
+deny = ["orchestrator", "swarm", "dispatcher", "routers", "main", "scheduler"]
+
+[[layering.rule]]
+from = "killswitch"
+deny = ["orchestrator", "swarm", "dispatcher", "routers", "main", "scheduler"]
+
+[[layering.rule]]
+from = "containers"
+deny = ["orchestrator", "swarm", "dispatcher", "routers", "main", "scheduler"]
+
+[[layering.rule]]
+from = "screenshots"
+deny = ["orchestrator", "swarm", "dispatcher", "routers", "main", "scheduler"]
+
+[[layering.rule]]
+from = "events"
+deny = ["orchestrator", "swarm", "dispatcher", "routers", "main", "scheduler"]
+
+[[layering.rule]]
+from = "audit"
+deny = ["orchestrator", "swarm", "dispatcher", "routers", "main", "scheduler"]
+
+[[layering.rule]]
+from = "skills"
+deny = ["orchestrator", "swarm", "dispatcher", "routers", "main", "scheduler"]
+
+# Layer 5: orchestrator, swarm and dispatcher call domain modules and never import Layer 6.
+[[layering.rule]]
+from = "orchestrator"
+deny = ["routers", "main", "scheduler"]
+
+[[layering.rule]]
+from = "swarm"
+deny = ["routers", "main", "scheduler"]
+
+[[layering.rule]]
+from = "dispatcher"
+deny = ["routers", "main", "scheduler"]
+
+[[layering.rule]]
+from = "workflow"
+deny = ["orchestrator", "swarm", "dispatcher", "routers", "main", "scheduler"]
+
+[[layering.rule]]
+from = "rbac"
+deny = ["orchestrator", "swarm", "dispatcher", "routers", "main", "scheduler"]
+[dependency_register]
+register = ".agents/DEPENDENCY_REGISTER.md"
+approved_licenses = ".agents/approved_licenses.txt"
+# File names (fnmatch patterns) that declare direct dependencies.
+python_requirement_files = ["requirements*.txt"]
+package_json_files = ["package.json"]
+pyproject_files = ["pyproject.toml"]
+decisions = ["adopt", "adapt", "avoid"]
+
+[legacy_name]
+# Case-insensitive scan for the retired product name in file contents and paths.
+# Paths are posix style relative to the root.
+# The generated traceability matrix quotes task titles that describe the legacy migration.
+allow_files = ["CHANGELOG.md", "docs/TRACEABILITY.md", "hygiene/limits.toml", "prompt.md", ".env"]
+allow_path_parts = []
+# Regular expressions removed from each line before the scan (literal strings, no escaping).
+allow_patterns = [
+    # Legacy environment variable names that the compose file and host scripts still accept as
+    # fallbacks, because the existing .env file uses them.
+    'CONDUCTOR_[A-Z_]*',
+]
+
+[docs_index]
+# Documentation index (Requirement 40.1) and roadmap shape (Requirement 43.1).
+docs_dir = "docs"
+index = "docs/INDEX.md"
+# Pages that must exist, be linked from the index and name their owning milestone.
+required_pages = [
+    "vision.md", "audit.md", "research.md", "requirements.md", "architecture.md",
+    "data-models.md", "api-contracts.md", "agent-orchestration.md",
+    "workspace-containers.md", "ai-infrastructure.md", "dashboard.md", "security.md",
+    "testing.md", "operations.md", "roadmap.md", "adr.md", "risk-register.md",
+    "acceptance.md",
+]
+# Generated pages that may exist in docs/ without an index link.
+unlisted_allowed = ["TRACEABILITY.md"]
+milestone_marker = "Owning milestone:"
+roadmap_page = "docs/roadmap.md"
+milestone_count = 11
+roadmap_fields = [
+    "Objectives", "Scope", "Prerequisites", "Deliverables", "Acceptance criteria",
+    "Risks", "Rollback strategy", "Definition of done",
+]
+
+[openapi]
+# Route documentation check (Requirement 40.2). The check is skipped while the target module
+# does not exist yet. source_dirs are root-relative and added to the import path.
+app_target = "main:app"
+source_dirs = ["loom-api/src", "loom-common/src"]
+# Paths that are not part of the documented API surface.
+ignored_paths = ["/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"]
+
+[mcp_docs]
+# MCP tool documentation check (Requirement 18.8). The target is a dict of name to tool,
+# a list of tools, or a callable returning either. A tool needs a description and a schema.
+registry_target = "registry:TOOLS"
+source_dirs = ["loom-mcp/src", "loom-common/src"]
+
+[adr]
+# Architecture Decision Record check (Requirement 40.3).
+dir = ".agents/adr"
+# Files that count as ADRs. Group 1 is the ADR number. The template is not matched.
+file_pattern = "^ADR-(\\d{3})-.+\\.md$"
+required_count = 7
+required_sections = ["Context", "Decision", "Alternatives", "License notes", "Revisit trigger"]
+
+[migrations]
+# Model/migration diff check (Requirement 36.2). Paths are root-relative.
+script_location = "loom-api/migrations"
+base_target = "lib.db:Base"
+source_dirs = ["loom-api/src", "loom-common/src"]
+# Service code must never call create_all; tests may build throwaway schemas.
+create_all_scan_dirs = ["loom-api/src", "loom-api/migrations", "loom-mcp/src"]
