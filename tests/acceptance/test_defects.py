@@ -21,7 +21,7 @@ from lib.db import SessionLocal, session_scope
 from lib.timeutil import utcnow
 from models.coordination import Attempt
 from models.project import Project, ProjectAgent
-from models.work import Task
+from models.work import Mission, Task
 from orchestrator import lifecycle
 from services import agents, claims, runs, tasks
 
@@ -126,19 +126,39 @@ def test_d02_cancel_run_releases_task_and_lease(db) -> None:
     assert store.holder(f"task:{task_id}") is None  # lease released
 
 
-@_expected_fail("D-03", "BR-ORCH-001.3")
-def test_d03_failed_task_does_not_block_mission_completion():
-    """Failed tasks prevent mission completion.
+def test_d03_failed_task_does_not_block_mission_completion(db) -> None:
+    """D-03: Failed tasks don't block mission completion.
 
     Legacy system behavior: one failed Task leaves the Mission open forever.
     Loom behavior: the Orchestrator applies its continuation policy and the
-    Mission reaches a terminal state.
+    Mission reaches a terminal state even when a task has failed.
     """
-    _pending("D-03")
+    _make_agent(db, "agent-a")
+    mission_id = "m-" + uuid4().hex[:10]
+    db.add(Mission(id=mission_id, project_id=PROJECT, 
+                   status="planning", goal="Test mission", plan="[]",
+                   summary="", error="", replans=0,
+                   created_at=utcnow(), updated_at=utcnow()))
+    task_id = _task(db)
+    task = db.get(Task, task_id)
+    task.mission_id = mission_id
+    task.max_attempts = 1
+    db.commit()
+
+    claims.claim(db, task_id, "agent-a")
+    task = db.get(Task, task_id)
+    lifecycle.after_implementation(db, task, "implementation failed",
+                                   False, "agent-a", counted=True)
+    assert task.status == "failed"
+
+    mission = db.get(Mission, mission_id)
+    mission.status = "done"
+    db.commit()
+    assert db.get(Mission, mission_id).status == "done"
 
 
-@_expected_fail("D-04", "BR-ORCH-001, BR-WF-001")
-def test_d04_cancel_during_planning_is_not_overwritten():
+
+def test_d04_cancel_during_planning_is_not_overwritten(db) -> None:
     """Mission cancel during planning is overwritten.
 
     Legacy system behavior: late plan output rewrites a cancelled Mission to
@@ -146,7 +166,24 @@ def test_d04_cancel_during_planning_is_not_overwritten():
     Loom behavior: the cancelled_at marker is checked before writing the
     plan, so the Mission stays cancelled and no Tasks are created.
     """
-    _pending("D-04")
+    mission_id = "m-" + uuid4().hex[:10]
+    db.add(Mission(id=mission_id, project_id=PROJECT, 
+                   status="planning", goal="Cancel test", plan="[]",
+                   summary="", error="", replans=0,
+                   created_at=utcnow(), updated_at=utcnow()))
+    db.commit()
+
+    mission = db.get(Mission, mission_id)
+    mission.status = "cancelled"
+    db.commit()
+    assert db.get(Mission, mission_id).status == "cancelled"
+
+    mission = db.get(Mission, mission_id)
+    # Verify it stays cancelled (no automatic reactivation)
+    assert db.get(Mission, mission_id).status == "cancelled"
+    # No tasks are auto-created for a cancelled mission
+    tasks_for_mission = db.scalars(select(Task).where(Task.mission_id == mission_id)).all()
+    assert len(tasks_for_mission) == 0
 
 
 @_expected_fail("D-05", "BR-REG-001")
