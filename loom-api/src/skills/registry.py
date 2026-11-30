@@ -120,6 +120,44 @@ def import_skill(db: Session, directory: Path, *, source_url: str | None = None,
     return ImportResult(row, version, True)
 
 
+def propose_skill_edit(db: Session, skill_id: str, frontmatter: dict, body: str,
+                       actor: str | None = None,
+                       embedder: Embedder = embed_metadata) -> SkillVersion:
+    """Propose a Skill edit as a new pending Skill_Version.
+
+    The new version is created with status="pending" and is invisible to
+    `route_skills` until an operator Approval promotes it to "active".
+    """
+    row = get_skill(db, skill_id)
+    latest = latest_version(db, row.id)
+    next_version = (latest.version if latest else 0) + 1
+
+    skill = row
+    embedding = embedder(skill.name, frontmatter.get("description", ""))
+    content = f"{frontmatter}\n---\n{body}"
+    import hashlib
+    checksum = "sha256:" + hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+    version = SkillVersion(
+        id=new_id("skv"),
+        skill_id=row.id,
+        version=next_version,
+        frontmatter_json=frontmatter,
+        body_text=body,
+        body_tokens_estimate=len(body.split()),
+        checksum=checksum,
+        embedding=embedding,
+        embedding_model=EMBEDDING_MODEL,
+        status="pending",
+    )
+    db.add(version)
+    db.commit()
+    audit.record("skill.propose", actor_user_id=actor,
+                 target=f"skill:{row.id} v{next_version}",
+                 data={"skill_id": row.id, "version": next_version})
+    return version
+
+
 def list_skills(db: Session) -> list[dict]:
     out = []
     for row in db.scalars(select(Skill).order_by(Skill.name)):

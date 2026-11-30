@@ -18,7 +18,7 @@ depends_on = None
 # Relaxed trigger: skill_versions may only have `status` changed; every other
 # column (and every column of skill_resources) stays immutable.
 RELAXED_IMMUTABLE_FUNCTION = """
-CREATE FUNCTION loom_reject_update() RETURNS trigger AS $$
+CREATE OR REPLACE FUNCTION loom_reject_update() RETURNS trigger AS $$
 BEGIN
     IF TG_TABLE_NAME = 'skill_versions' THEN
         IF (OLD.status IS DISTINCT FROM NEW.status) AND
@@ -33,7 +33,7 @@ $$ LANGUAGE plpgsql
 """
 
 ORIGINAL_IMMUTABLE_FUNCTION = """
-CREATE FUNCTION loom_reject_update() RETURNS trigger AS $$
+CREATE OR REPLACE FUNCTION loom_reject_update() RETURNS trigger AS $$
 BEGIN
     RAISE EXCEPTION '% rows are immutable', TG_TABLE_NAME USING ERRCODE = 'integrity_constraint_violation';
 END;
@@ -56,12 +56,12 @@ def upgrade() -> None:
         ),
     )
     if _is_postgres():
-        op.execute("DROP FUNCTION IF EXISTS loom_reject_update()")
         op.execute(RELAXED_IMMUTABLE_FUNCTION)
 
 
 def downgrade() -> None:
     op.drop_column("skill_versions", "status")
     if _is_postgres():
+        op.execute("DROP TRIGGER IF EXISTS skill_versions_immutable ON skill_versions")
         op.execute("DROP FUNCTION IF EXISTS loom_reject_update()")
         op.execute(ORIGINAL_IMMUTABLE_FUNCTION)
