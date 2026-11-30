@@ -13,6 +13,7 @@ from models.comms import Event
 from models.project import Project
 from orchestrator import loop_engine
 from orchestrator.loop_engine import LOOP_PHASES, LoopConfig, PhaseResult
+from rbac import middleware as rbac_middleware
 
 PROJ = "loop-proj"
 TABLES = "workflow_checkpoints, approvals, events, kill_switch_state, tasks, missions, projects"
@@ -59,11 +60,21 @@ def test_autonomy_mode_gating_table(
     assert paused is expected_pause
 
 
-@pytest.mark.parametrize("condition", ["budget", "iteration_limit", "no_measurable_progress", "repeated_failure", "kill_switch"])
+@pytest.mark.parametrize(
+    "condition",
+    ["budget", "iteration_limit", "no_measurable_progress", "repeated_failure", "kill_switch"],
+)
 def test_stopping_conditions_escalate_with_summary(db, condition: str) -> None:
     project = db.get(Project, PROJ)
-    cfg = LoopConfig(max_iterations=2, no_progress_limit=2, failure_limit=2)
     kill_active = False
+
+    # Isolate each condition so iteration_limit does not mask the others.
+    if condition == "no_measurable_progress":
+        cfg = LoopConfig(max_iterations=10, no_progress_limit=2, failure_limit=10)
+    elif condition == "repeated_failure":
+        cfg = LoopConfig(max_iterations=10, no_progress_limit=10, failure_limit=2)
+    else:
+        cfg = LoopConfig(max_iterations=2, no_progress_limit=2, failure_limit=2)
 
     if condition == "budget":
         project.budget_cents = 100
@@ -80,9 +91,18 @@ def test_stopping_conditions_escalate_with_summary(db, condition: str) -> None:
         return PhaseResult(success=True, progress=False, summary="ok")
 
     def fake_evaluate(_db, _proj, _state):
+        if condition == "repeated_failure":
+            return PhaseResult(success=False, summary="boom")
         return PhaseResult(success=True, progress=False, remaining_requirements=2, summary="still 2")
 
-    handlers = {"understand": fake_understand, "evaluate": fake_evaluate}
+    if condition == "repeated_failure":
+        # Every phase must fail so failure_streak builds to the limit.
+        handlers = {p: lambda _db, _proj, _s: PhaseResult(success=False, summary="boom") for p in LOOP_PHASES}
+    elif condition == "no_measurable_progress":
+        # No phase may report progress, otherwise no_progress_streak resets.
+        handlers = {p: lambda _db, _proj, _s: PhaseResult(success=True, progress=False, summary="ok") for p in LOOP_PHASES}
+    else:
+        handlers = {"understand": fake_understand, "evaluate": fake_evaluate}
     result = loop_engine.run(
         db,
         PROJ,
@@ -153,6 +173,12 @@ def test_full_loop_integration_with_fake_model_and_checkpoints(db) -> None:
 def test_orchestration_loop_routes(db, monkeypatch) -> None:
     """Verify the FastAPI routes for autonomy mode, starting, stepping (manual mode), and status."""
     client = TestClient(app)
+
+    # Bypass real auth so the routes can be exercised through HTTP.
+    def _fake_authorize(*args, **kwargs):
+        return rbac_middleware.Verdict(200, SimpleNamespace(user_id="op-test", role="admin"), PROJ, "viewer")
+
+    monkeypatch.setattr(rbac_middleware, "authorize", _fake_authorize)
 
     @app.middleware("http")
     async def _inject_principal(request, call_next):
