@@ -32,7 +32,7 @@ allow_files = [
 allow_dirs = [
     ".agents", ".git", ".github", ".kiro", "backups", "config", "docs", "hygiene",
     "loom-agent", "loom-api", "loom-common", "loom-console", "loom-gateway",
-    "loom-mcp", "scripts", "skills", "tests", "acceptance-evidence",
+    "loom-mcp", "scripts", "skills", "tasks", "tests", "acceptance-evidence",
     # Git-ignored runtime log folder written by the host runner.
     "runner-logs",
     # Git-ignored tool cache created by pytest.
