@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus, RefreshCw } from "lucide-react";
 import { api } from "../core/api-client.ts";
+import { shortId } from "../core/format.ts";
 import { pushToast, useConsoleStore } from "../core/store.ts";
 import { SearchableSelect } from "../ui/searchable-select.tsx";
 import { Badge, Drawer, EmptyState, ErrorState, LoadingState, Modal } from "../ui/shared.tsx";
@@ -76,18 +77,22 @@ export function TasksBoardView() {
   if (error) return <ErrorState message={error} onRetry={load} />;
 
   return (
-    <div className="stack">
-      <div className="row">
-        <h1>Tasks &amp; Kanban</h1>
-        <span className="spacer" />
-        <button className="btn" type="button" onClick={load}>
-          <RefreshCw size={14} />
-          <span>Refresh</span>
-        </button>
-        <button className="btn primary" type="button" onClick={() => setCreateOpen(true)}>
-          <Plus size={14} />
-          <span>New Task</span>
-        </button>
+    <div className="stack section-gap">
+      <div className="view-head">
+        <div>
+          <h1>Tasks &amp; Kanban</h1>
+          <p className="muted small">Track work across execution stages and update task status.</p>
+        </div>
+        <div className="row">
+          <button className="btn" type="button" onClick={load}>
+            <RefreshCw size={14} />
+            <span>Refresh</span>
+          </button>
+          <button className="btn primary" type="button" onClick={() => setCreateOpen(true)}>
+            <Plus size={14} />
+            <span>New Task</span>
+          </button>
+        </div>
       </div>
 
       <div className="board">
@@ -109,7 +114,7 @@ export function TasksBoardView() {
                     <button key={t.id} type="button" className="task-card" onClick={() => setSelected(t)}>
                       <span className="title">{t.title}</span>
                       <span className="meta">
-                        <span>{t.project_id}</span>
+                        <span>{shortId(t.project_id)}</span>
                         {t.priority ? <span>{t.priority}</span> : null}
                         {t.assigned_agent_name ? <span>{t.assigned_agent_name}</span> : null}
                       </span>

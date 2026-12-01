@@ -286,3 +286,19 @@ def test_main_wires_signals_and_runs(monkeypatch, make_settings, mcp, gateway, w
         assert callable(handler) and handler is not previous
     finally:
         signal.signal(signal.SIGTERM, previous)
+
+
+def test_hard_20_turn_cap_halts_cleanly_with_structured_status(start, mcp, gateway):
+    gateway.replies += [act(action="file_list", path=".")] * 25
+    agent, _ = start(LOOM_AGENT_MAX_STEPS="50")
+    assert agent.run() == EXIT_FAILED
+    assert len(gateway.requests) == 20
+    assert agent.last_outcome is not None
+    assert agent.last_outcome.success is False
+    assert agent.last_outcome.status == "turn_cap_reached"
+    assert agent.last_outcome.turns_used == 20
+    calls = mcp.tool_calls()
+    assert any(name == "reporting.report_evidence" and args["kind"] == "turn_cap" for name, args in calls)
+    assert calls[-1][0] == "reporting.report_failure"
+    assert "20" in calls[-1][1]["reason"]
+

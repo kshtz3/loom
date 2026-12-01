@@ -37,7 +37,8 @@ class FakeServer:
             def do_POST(self):  # noqa: N802
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
                 outer.requests.append({"path": self.path, "body": body, "auth": self.headers.get("Authorization"),
-                                       "session": self.headers.get("Mcp-Session-Id")})
+                                       "session": self.headers.get("Mcp-Session-Id"),
+                                       "traceparent": self.headers.get("traceparent")})
                 status, headers, payload = outer.responder(body, self.headers)
                 if payload is None:
                     raw = b""

@@ -1,13 +1,10 @@
 *, *::before, *::after { box-sizing: border-box; }
+* { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); }
 html, body { height: 100%; margin: 0; overflow-x: clip; }
 body {
   font: var(--text-base)/1.5 var(--font);
   color: var(--text);
-  background:
-    radial-gradient(900px 520px at 85% -10%, var(--bg-glow-1), transparent 60%),
-    radial-gradient(700px 480px at -10% 110%, var(--bg-glow-2), transparent 60%),
-    linear-gradient(180deg, var(--bg-1), var(--bg-0));
-  background-attachment: fixed;
+  background: var(--bg-0);
   -webkit-font-smoothing: antialiased;
 }
 a { color: var(--accent-2); }
@@ -19,8 +16,11 @@ p { margin: 0; }
 code, pre, .mono { font-family: var(--mono); font-size: var(--text-sm); }
 :focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; border-radius: 6px; }
 ::selection { background: var(--selection-bg); }
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 99px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-corner { background: transparent; }
 .skip { position: absolute; left: -999px; top: 8px; z-index: 100; background: var(--accent); color: #fff; padding: 8px 12px; border-radius: 8px; }
 .skip:focus { left: 8px; }
 
@@ -36,7 +36,7 @@ code, pre, .mono { font-family: var(--mono); font-size: var(--text-sm); }
 .sidebar {
   position: fixed;
   inset: 0 auto 0 0;
-  width: min(280px, 84vw);
+  width: min(260px, 84vw);
   z-index: var(--z-drawer);
   transform: translateX(-105%);
   transition: transform var(--transition-fast);
@@ -45,23 +45,35 @@ code, pre, .mono { font-family: var(--mono); font-size: var(--text-sm); }
   gap: var(--space-2);
   border-radius: 0;
   border-width: 0 1px 0 0;
-  padding: var(--space-3) var(--space-3);
-  overflow-y: auto;
+  padding: var(--space-3) var(--space-2);
+  overflow: hidden;
 }
 .sidebar.open { transform: translateX(0); }
-.brand { display: flex; gap: 10px; align-items: center; padding: 2px 4px; }
-.brand strong { display: block; font-size: 16px; line-height: 1.2; }
+.brand { display: flex; gap: 10px; align-items: center; padding: 2px 6px 12px; flex: none; }
+.brand strong { display: block; font-size: 15px; line-height: 1.2; }
 .brand small { color: var(--muted); font-size: 11px; }
-.brand-logo { width: 32px; height: 32px; flex: none; border-radius: 9px; box-shadow: var(--glow); display: block; }
-.nav { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.brand-logo { width: 30px; height: 30px; flex: none; border-radius: 8px; display: block; }
+.nav {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
 .nav a {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 10px;
+  gap: 9px;
+  padding: 6px 10px;
   border-radius: var(--radius-sm);
   color: var(--text-2);
   text-decoration: none;
+  font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
   flex: 0 0 auto;
@@ -104,16 +116,16 @@ main { padding: var(--space-3); display: flex; flex-direction: column; gap: var(
   .app { grid-template-columns: var(--sidebar-w) minmax(0, 1fr); transition: grid-template-columns var(--transition-fast); }
   .app.sidebar-collapsed { grid-template-columns: 68px minmax(0, 1fr); }
   .sidebar-backdrop { display: none; }
-  .sidebar { position: sticky; top: 0; height: 100vh; width: auto; transform: none; border-width: 0 1px 0 0; padding: 18px 12px; gap: 0; }
-  .app.sidebar-collapsed .brand { justify-content: center; padding: 4px 0 18px; }
+  .sidebar { position: sticky; top: 0; height: 100vh; width: auto; transform: none; border-width: 0 1px 0 0; padding: 14px 10px; gap: 0; overflow: hidden; }
+  .app.sidebar-collapsed .brand { justify-content: center; padding: 4px 0 14px; }
   .app.sidebar-collapsed .brand > div { display: none; }
   .app.sidebar-collapsed .nav-group-label { display: none; }
-  .app.sidebar-collapsed .nav a { justify-content: center; padding: 10px; gap: 0; }
+  .app.sidebar-collapsed .nav a { justify-content: center; padding: 9px; gap: 0; }
   .app.sidebar-collapsed .nav a span { display: none; }
   .app.sidebar-collapsed .sidebar-foot { display: none; }
-  .brand { padding: 4px 8px 18px; }
-  .nav { flex-direction: column; overflow-x: visible; gap: 2px; padding-bottom: 0; }
-  .nav a { display: flex; gap: 10px; padding: 9px 10px; white-space: normal; }
+  .brand { padding: 4px 8px 14px; }
+  .nav { flex-direction: column; overflow-x: hidden; overflow-y: auto; gap: 2px; padding-bottom: 0; }
+  .nav a { display: flex; gap: 9px; padding: 7px 10px; white-space: normal; }
   .nav a.active { box-shadow: inset 2px 0 0 var(--accent); }
   .nav .ico { width: 18px; }
   .nav .count { margin-left: auto; }

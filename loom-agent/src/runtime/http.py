@@ -7,6 +7,8 @@ redirects itself. Any other redirect is returned as is and callers treat it as a
 from __future__ import annotations
 
 import json
+import re
+import secrets
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -16,6 +18,24 @@ from typing import Any
 
 MAX_REDIRECTS = 3
 REDIRECT_STATUSES = frozenset({307, 308})
+_TRACEPARENT_RE = re.compile(r"^00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$")
+
+
+def is_valid_traceparent(value: str) -> bool:
+    """Return True if `value` is a valid W3C traceparent header with non-zero IDs."""
+    match = _TRACEPARENT_RE.match(value.strip())
+    if not match:
+        return False
+    trace_id, span_id, _flags = match.groups()
+    return trace_id != "0" * 32 and span_id != "0" * 16
+
+
+def make_traceparent(parent: str | None = None) -> str:
+    """Return a W3C traceparent header, preserving trace_id/flags from `parent` when valid."""
+    if parent and is_valid_traceparent(parent):
+        _, trace_id, _, flags = parent.strip().split("-")
+        return f"00-{trace_id}-{secrets.token_hex(8)}-{flags}"
+    return f"00-{secrets.token_hex(16)}-{secrets.token_hex(8)}-01"
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):

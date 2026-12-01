@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Code2, FolderPlus } from "lucide-react";
+import { Code2, FolderPlus, RefreshCw } from "lucide-react";
 import { api } from "../core/api-client.ts";
 import { pushToast, setProjectId, setState, useConsoleStore, type ProjectSummary } from "../core/store.ts";
 import { navigate } from "../routes.ts";
@@ -11,6 +11,8 @@ export function ProjectsView() {
   const [name, setName] = useState("");
   const [rootPath, setRootPath] = useState("");
   const [wsPath, setWsPath] = useState("");
+  const [syncing, setSyncing] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<{ ok: boolean; message: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,15 +66,49 @@ export function ProjectsView() {
     }
   };
 
+  const handleSyncWorkspace = async () => {
+    setSyncing(true);
+    try {
+      const body = wsPath.trim() ? { workspace_path: wsPath.trim() } : {};
+      const res = await api.post<{ synced?: number; updated?: number; total?: number; message?: string }>(
+        "/api/projects/sync-workspace",
+        body,
+      );
+      const count = res?.synced ?? res?.updated ?? res?.total ?? 0;
+      const msg = res?.message || `Synced ${count} workspace folder(s)`;
+      setSyncStatus({ ok: true, message: msg });
+      pushToast(msg, "good");
+      load();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Workspace sync failed";
+      setSyncStatus({ ok: false, message: msg });
+      pushToast(msg, "bad");
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   if (loading) return <LoadingState label="Loading Workspaces..." />;
   if (error) return <ErrorState message={error} onRetry={load} />;
 
   return (
     <div className="stack">
-      <div>
-        <h1>Projects &amp; Workspaces</h1>
-        <p className="muted small">Manage repositories, mount points, and jump into any workspace IDE.</p>
+      <div className="row">
+        <div className="grow">
+          <h1>Projects &amp; Workspaces</h1>
+          <p className="muted small">Manage repositories, mount points, and jump into any workspace IDE.</p>
+        </div>
+        <button className="btn small" type="button" disabled={syncing} onClick={handleSyncWorkspace}>
+          <RefreshCw size={13} />
+          <span>{syncing ? "Syncing..." : "Sync .code-workspace"}</span>
+        </button>
       </div>
+
+      {syncStatus ? (
+        <div className={syncStatus.ok ? "notice" : "notice bad"} role="status">
+          {syncStatus.message}
+        </div>
+      ) : null}
 
       {projects.length === 0 ? (
         <EmptyState title="No projects yet" how="Create one below to start planning missions and coding." />

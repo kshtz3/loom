@@ -9,6 +9,10 @@ Every section below is owned by a milestone. A page is complete only when its li
 | Research | [research.md](research.md) | M1 |
 | Full-SDLC Blueprint | [LOOM_AUTONOMOUS_SDLC_BLUEPRINT.md](research/LOOM_AUTONOMOUS_SDLC_BLUEPRINT.md) | M8 |
 | Standards & References | [STANDARDS_AND_REFERENCES.md](research/STANDARDS_AND_REFERENCES.md) | M8 |
+| Implementation Audit | [IMPLEMENTATION_AUDIT.md](IMPLEMENTATION_AUDIT.md) | M8 |
+| Architecture Gaps | [ARCHITECTURE_GAPS.md](ARCHITECTURE_GAPS.md) | M8 |
+| Consolidation Plan | [CONSOLIDATION_PLAN.md](CONSOLIDATION_PLAN.md) | M8 |
+| Traceability Matrix | [TRACEABILITY.md](TRACEABILITY.md) | M10 |
 | Requirements | [requirements.md](requirements.md) | M1 |
 | Architecture | [architecture.md](architecture.md) | M2 |
 | Data models | [data-models.md](data-models.md) | M3 |
@@ -24,5 +28,6 @@ Every section below is owned by a milestone. A page is complete only when its li
 | ADRs | [adr.md](adr.md) | M2 |
 | Risk register | [risk-register.md](risk-register.md) | M1 |
 | Acceptance | [acceptance.md](acceptance.md) | M10 |
+| Acceptance Report | [ACCEPTANCE_REPORT.md](ACCEPTANCE_REPORT.md) | M10 |
 
 Generated pages: `TRACEABILITY.md` is produced by `scripts/gen_traceability.py` and is not edited by hand.

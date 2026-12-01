@@ -31,6 +31,19 @@ API_TOKEN = _require_token()
 SIGNING_KEY = os.environ.get("LOOM_SIGNING_KEY", "")
 VALKEY_URL = os.environ.get("LOOM_VALKEY_URL", "redis://loom-redis:6379/0")
 WORKSPACES_ROOT = os.environ.get("LOOM_WORKSPACES_ROOT", "/workspaces")
+MCP_RESOURCE_URI = os.environ.get("LOOM_MCP_RESOURCE_URI", "http://loom-mcp:8001/mcp").rstrip("/")
+MCP_RESOURCE_METADATA_URL = os.environ.get(
+    "LOOM_MCP_RESOURCE_METADATA_URL",
+    "http://loom-mcp:8001/.well-known/oauth-protected-resource",
+)
+ALLOWED_ORIGINS: tuple[str, ...] = tuple(
+    origin.strip().rstrip("/")
+    for origin in os.environ.get(
+        "LOOM_MCP_ALLOWED_ORIGINS",
+        "http://localhost,http://127.0.0.1,http://loom-console,http://loom-api,http://loom-agent",
+    ).split(",")
+    if origin.strip()
+)
 
 
 def session_signing_key() -> str:

@@ -3,6 +3,7 @@
 A Skill_Version is never updated or deleted here. Re-importing changed content appends the next
 version (BR-SKILL-001.6); re-importing identical content returns the latest version unchanged.
 """
+import hmac
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,7 +18,7 @@ from models.skill import Skill, SkillResource, SkillVersion
 from services import audit
 from skills import licenses
 from skills.embedding import EMBEDDING_MODEL, embed_metadata
-from skills.loader import LoadedSkill, load_skill_directory
+from skills.loader import LoadedSkill, load_skill_directory, normalize_sha256
 from skills.validator import SkillValidationError
 
 Embedder = Callable[[str, str], list[float]]
@@ -91,9 +92,10 @@ def _apply_license_gate(row: Skill, approved: frozenset[str]) -> None:
 
 def import_skill(db: Session, directory: Path, *, source_url: str | None = None, in_house: bool = False,
                  actor: str | None = None, embedder: Embedder = embed_metadata,
-                 approved: frozenset[str] | None = None, status: str = "active") -> ImportResult:
-    """Import one Skill directory. Raises SkillValidationError (a ValueError) on invalid frontmatter."""
-    loaded = load_skill_directory(directory)
+                 approved: frozenset[str] | None = None, status: str = "active",
+                 expected_checksum: str | None = None) -> ImportResult:
+    """Import one Skill directory. Raises SkillValidationError (a ValueError) on invalid frontmatter or pin."""
+    loaded = load_skill_directory(directory, expected_checksum=expected_checksum)
     name = loaded.skill.name
     row = db.scalar(select(Skill).where(Skill.name == name))
     latest = None
@@ -136,7 +138,7 @@ def propose_skill_edit(db: Session, skill_id: str, frontmatter: dict, body: str,
     embedding = embedder(skill.name, frontmatter.get("description", ""))
     content = f"{frontmatter}\n---\n{body}"
     import hashlib
-    checksum = "sha256:" + hashlib.sha256(content.encode("utf-8")).hexdigest()
+    checksum = hashlib.sha256(content.encode("utf-8")).hexdigest()
 
     version = SkillVersion(
         id=new_id("skv"),
@@ -153,8 +155,7 @@ def propose_skill_edit(db: Session, skill_id: str, frontmatter: dict, body: str,
     db.add(version)
     db.commit()
     audit.record("skill.propose", actor_user_id=actor,
-                 target=f"skill:{row.id} v{next_version}",
-                 data={"skill_id": row.id, "version": next_version})
+                 target=f"skill:{row.id} v{next_version}")
     return version
 
 
@@ -195,6 +196,21 @@ def set_enabled(db: Session, skill_id: str, enabled: bool, actor: str | None = N
     audit.record("skill.enable" if enabled else "skill.disable", actor_user_id=actor,
                  target=f"skill:{row.id} {row.name}")
     return skill_view(row, latest)
+
+
+def verify_version_pin(db: Session, version_id: str, expected_checksum: str) -> dict:
+    """Verify a stored Skill_Version's checksum against an expected SHA-256 pin."""
+    version = db.get(SkillVersion, version_id)
+    if version is None:
+        raise NotFoundError(f"skill version {version_id} not found")
+    expected = normalize_sha256(expected_checksum)
+    actual = normalize_sha256(version.checksum)
+    if not hmac.compare_digest(actual, expected):
+        raise ConflictError(
+            f"SHA-256 pin mismatch for skill version {version_id}",
+            field="checksum",
+        )
+    return {"version_id": version.id, "skill_id": version.skill_id, "checksum": actual, "verified": True}
 
 
 def raise_for_invalid(exc: SkillValidationError) -> None:

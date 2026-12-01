@@ -58,39 +58,39 @@ class SubAgentCostOut(BaseModel):
     by_mission: dict[str, dict]
 
 
-@router.get("")
+@router.get("", summary="List all registered agents")
 def list_agents(db: Session = Depends(get_db)) -> list[dict]:
     return agents.list_all(db)
 
 
-@router.post("")
+@router.post("", summary="Register a new agent")
 def register_agent(body: AgentIn, db: Session = Depends(get_db)) -> dict:
     return agents.register(db, body)
 
 
-@router.get("/{agent_id}")
+@router.get("/{agent_id}", summary="Get agent details and recent tasks")
 def get_agent(agent_id: str, db: Session = Depends(get_db)) -> dict:
     row = agents.get(db, agent_id)
     return {**agents.view(db, row), "tasks": tasks.list_tasks(db, agent_id=agent_id, limit=50)}
 
 
-@router.patch("/{agent_id}")
+@router.patch("/{agent_id}", summary="Update an agent")
 def update_agent(agent_id: str, body: AgentPatch, db: Session = Depends(get_db)) -> dict:
     return agents.update(db, agent_id, body)
 
 
-@router.delete("/{agent_id}")
+@router.delete("/{agent_id}", summary="Remove an agent")
 def remove_agent(agent_id: str, db: Session = Depends(get_db)) -> dict:
     agents.remove(db, agent_id)
     return {"removed": agent_id}
 
 
-@router.post("/{agent_id}/heartbeat")
+@router.post("/{agent_id}/heartbeat", summary="Record an agent heartbeat")
 def heartbeat(agent_id: str, db: Session = Depends(get_db)) -> dict:
     return agents.heartbeat(db, agent_id)
 
 
-@router.get("/{agent_id}/inbox")
+@router.get("/{agent_id}/inbox", summary="List unread messages in an agent inbox")
 def inbox(agent_id: str, db: Session = Depends(get_db)) -> list[dict]:
     agents.get(db, agent_id)
     return messages.inbox(db, agent_id)

@@ -569,7 +569,7 @@ Ordering principles:
   - [x] 8.28 Checkpoint - Ensure all tests pass and the Sonar quality gate passes
     - Ensure all tests pass, the Hygiene_CI checks pass and the Sonar quality gate passes for the files changed in this milestone, ask the user if questions arise.
 
-  - [~] 8.29 Phase 0 Reality Audit, ADR-010/011/012 Ratification, and IDE Pruning Manifest
+  - [x] 8.29 Phase 0 Reality Audit, ADR-010/011/012 Ratification, and IDE Pruning Manifest
     - Perform read-only audit of all services (`loom-api`, `loom-gateway`, `loom-mcp`, `loom-agent`, `loom-console`, `loom-common`), migrations, and live Railway deployment contracts; produce `docs/IMPLEMENTATION_AUDIT.md`, `docs/ARCHITECTURE_GAPS.md`, and `docs/CONSOLIDATION_PLAN.md`
     - Ratify `ADR-010` (React + TypeScript + Vite + `openapi-typescript` + `fetch()`-based authenticated SSE superseding `ADR-005`), `ADR-011` (zero external IDE integrations & M12 retirement), and `ADR-012` (Credential-Scoped Execution Cells + `CetusGuard`)
     - _Prerequisites: 8.28_
@@ -777,7 +777,7 @@ Ordering principles:
     - Run `docker exec loom-api python -m pytest`, `python -m hygiene.run_all`, and verify Sonar quality gate on modified files
     - _Prerequisites: 10.5, 10.6, 10.7_
 
-  - [~] 10.9 Implement skill outcome tracking and the meta-skill proposal workflow
+  - [x] 10.9 Implement skill outcome tracking and the meta-skill proposal workflow
     - Backend (`loom-api/src/skills/outcomes.py`, `routers/skills.py`): on every Attempt terminal state that activated one or more Skills, write one `skill_outcomes` row per `Skill_Activation` with Quality_Gate pass/fail, tokens consumed, cost, and retry count
     - Implement meta-skill proposal path: an in-house meta-skill reads aggregated `skill_outcomes` evidence and writes a proposed Skill edit or new Skill as a `pending` `Skill_Version` that `route_skills` never selects
     - Wire `approvals` module so promoting a `pending` `Skill_Version` to active requires an operator Approval, and expose `POST /api/skills/proposals/{id}/approve|reject` + console action in `skills-view.tsx`
@@ -805,7 +805,7 @@ Ordering principles:
     - _Prerequisites: 5.1, 11.1_
     - _Requirements: 27.6, 28.1, 28.3, 28.4, 28.5, 16.8_
 
-  - [~] 11.3 Implement scheduled backup, encryption, and verified restore
+  - [x] 11.3 Implement scheduled backup, encryption, and verified restore
     - Scheduled job (default every 24h) archiving Postgres (`pg_dump`), project repositories, and uploaded assets, encrypting with age/AES-GCM, and verifying SHA-256 checksum after write
     - Scripted restore (`scripts/restore_verify.py`) to a clean deployment verifying projects, Tasks, and audit entries; document RPO 24 hours and RTO 1 hour; CI restore test against a generated dataset
     - _Prerequisites: 1.1, 10.11_
@@ -816,7 +816,7 @@ Ordering principles:
     - _Prerequisites: 11.1_
     - _Requirements: 42.1, 42.2, 42.3, 42.4_
 
-  - [~] 11.5 Finalize generated OpenAPI, MCP, and traceability documentation
+  - [x] 11.5 Finalize generated OpenAPI, MCP, and traceability documentation
     - Generate OpenAPI JSON/Markdown and MCP tool catalog docs from code, run route & tool documentation checks in CI (`hygiene/check_openapi.py`, `check_mcp_docs.py`), regenerate traceability matrix, and link all generated docs from `docs/INDEX.md`
     - _Prerequisites: 8.24, 9.22_
     - _Requirements: 40.1, 40.2, 40.4, 18.8_
@@ -833,7 +833,7 @@ Ordering principles:
     - _Prerequisites: 11.6_
     - _Requirements: 41.3, 41.5, 41.6_
 
-  - [~] 11.8 Generate the final acceptance report and go/no-go recommendation
+  - [x] 11.8 Generate the final acceptance report and go/no-go recommendation
     - Script aggregating acceptance evidence, traceability coverage, `hygiene.run_all` results, and performance metrics into `docs/ACCEPTANCE_REPORT.md`, marking features complete only with passing live acceptance evidence and stating a go/no-go recommendation with open risks
     - _Prerequisites: 11.4, 11.5, 11.7_
     - _Requirements: 40.5, 41.6_
@@ -843,25 +843,25 @@ Ordering principles:
     - _Prerequisites: 11.8_
 
 - [ ] 12. M11: Multi-Workspace Parallel Orchestration, Worktree Isolation & Conflict Resolution
-  - [ ] 12.1 Implement automated per-agent Git worktree lifecycle and merge queue
+  - [x] 12.1 Implement automated per-agent Git worktree lifecycle and merge queue
     - Backend (`loom-api/src/git/worktree_manager.py`, `models/worktree.py`): migration `0019_worktrees` tracking worktree path, branch, base SHA, owning Agent/Task/Attempt, and lock state; create isolated `git worktree add` per concurrent Task/Attempt so parallel agents never collide on index or working tree
     - Implement serialized merge queue (`loom-api/src/git/merge_queue.py`) that rebases finished task branches onto target integration branch, runs fast-forward/merge verification gates, and garbage-collects merged worktrees automatically
     - _Prerequisites: 9.2, 10.6_
     - _Requirements: 23.2, 23.4, 23.5_
 
-  - [ ] 12.2 Build visual 3-way merge conflict resolution in Git workbench and IDE
+  - [x] 12.2 Build visual 3-way merge conflict resolution in Git workbench and IDE
     - Backend (`loom-api/src/routers/git.py`): expose `/api/projects/{id}/git/conflicts` returning base/ours/theirs hunks per conflicted file and `POST /api/projects/{id}/git/conflicts/resolve` writing resolved content, staging, and resuming blocked Tasks
     - Frontend (`loom-console/src/views/git-view.tsx`, `ide-workbench.tsx`): 3-pane conflict resolver UI with one-click Accept Ours / Accept Theirs / Accept Both / Custom Edit and automatic Task unblock notification
     - _Prerequisites: 9.7, 12.1_
     - _Requirements: 23.2, 23.3_
 
-  - [ ] 12.3 Implement bidirectional VS Code / Antigravity `.code-workspace` sync and hot-mount
+  - [x] 12.3 Implement bidirectional VS Code / Antigravity `.code-workspace` sync and hot-mount
     - Backend (`loom-api/src/workspace/vscode_workspace.py`, `routers/projects.py`): add filesystem watcher / on-demand resync endpoint (`POST /api/projects/sync-workspace`) detecting added/removed folders in `.code-workspace` files, updating `projects` rows, and hot-reloading container bind mounts via Docker/sandbox manager without manual restarts
     - Frontend (`loom-console/src/views/projects-view.tsx`, `settings-view.tsx`): workspace group manager showing synced `.code-workspace` files, mount status badges, and one-click Sync Workspaces CTA
     - _Prerequisites: 9.4_
     - _Requirements: 4.1, 6.3, 37.2_
 
-  - [ ] 12.4 Build Parallel Swarm Map and per-workspace resource/budget throttling
+  - [x] 12.4 Build Parallel Swarm Map and per-workspace resource/budget throttling
     - Backend (`loom-api/src/scheduler/throttle.py`, `routers/operations.py`): enforce per-workspace concurrent container/CPU/memory/token caps and expose live Swarm topology graph (`/api/swarms/topology`) linking Mission -> Tasks -> Agents -> Worktrees -> Containers
     - Frontend (`loom-console/src/views/command-center.tsx`, `agents-view.tsx`): interactive Swarm Topology & Worktree Map with live per-workspace budget gauges and one-click throttle/pause per workspace
     - _Prerequisites: 9.3, 9.6, 12.1_
@@ -878,12 +878,12 @@ Ordering principles:
 
 - [ ] 13. M12: [RETIRED per ADR-011] Deep IDE Intelligence
   - [x] 13.1 [RETIRED] External IDE plugins, LSP, DAP, and inline ghost-diff editors permanently removed
-    - Per `ADR-011`, all VS Code/Cursor/JetBrains/ACP integrations, LSP bridges, DAP debuggers, and manual browser IDE editors are retired; external clients connect solely via Streamable HTTP `loom-mcp` (`8.31`) and Loom Console provides read-only Artifact & Diff Inspection (`9.16`–`9.19`)
+    - Per `ADR-011`, all VS Code/Cursor/JetBrains/ACP integrations, LSP bridges, DAP debuggers, and manual browser IDE editors are retired; external clients connect solely via Streamable HTTP `loom-mcp` (`8.31`) and Loom Console provides read-only Artifact & Diff Inspection (`9.16`-`9.19`)
     - _Prerequisites: 8.29, 8.31_
     - _Requirements: 53.1_
 
 - [ ] 14. M13: Semantic Codebase Graph, Smart Multi-Provider Routing & Self-Healing CI
-  - [ ] 14.1 Implement AST symbol indexing and hybrid BM25 + pgvector codebase graph
+  - [x] 14.1 Implement AST symbol indexing and hybrid BM25 + pgvector codebase graph
     - Backend (`loom-api/src/knowledge/ast_indexer.py`, `models/knowledge.py`): migration `0020_code_graph` storing symbol definitions, call/import edges, and chunk embeddings per `project_id`; incremental re-indexing on Git commit and file save
     - Expose `knowledge.graph_neighbors` MCP tool and `/api/projects/{id}/knowledge/graph` endpoint so planner and coding agents traverse call graphs without reading entire repos
     - _Prerequisites: 10.3, 10.4_
@@ -895,13 +895,13 @@ Ordering principles:
     - _Prerequisites: 9.10, 11.1_
     - _Requirements: 34.6, 33.1_
 
-  - [ ] 14.3 Build Self-Healing CI/CD & PR Autopilot
+  - [x] 14.3 Build Self-Healing CI/CD & PR Autopilot
     - Backend (`loom-api/src/routers/webhooks.py`, `loop/ci_healer.py`): verified-signature webhook receiver for GitHub Actions / GitLab CI failure payloads; automatically ingests failing job logs, creates a scoped repair Mission, runs `tdd-loop` + `independent-verifier` in an isolated worktree, and opens/updates a PR with Evidence (gated by Approval policy)
     - Frontend (`loom-console/src/views/missions-view.tsx`, `activity-view.tsx`): CI Autopilot status panel showing incoming webhook triggers, repair diffs, and Approval cards
     - _Prerequisites: 10.6, 12.1_
     - _Requirements: 20.2, 21.4, 23.7_
 
-  - [ ] 14.4 Implement automatic ADR and architectural decision extraction
+  - [x] 14.4 Implement automatic ADR and architectural decision extraction
     - Backend (`loom-api/src/knowledge/adr_extractor.py`): on Mission completion, synthesize key design choices, schema changes, and tradeoffs into structured Markdown ADRs linked to `knowledge_records` and indexed in `docs/adr/`
     - _Prerequisites: 10.3, 14.1_
     - _Requirements: 26.5, 26.7_

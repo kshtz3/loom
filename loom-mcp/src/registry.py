@@ -19,6 +19,7 @@ from lib.errors import (
 )
 from lib.scope import bind_execution_context, resolve_scoped_args
 from lib.spec import RISK_LEVELS, TOOL_GROUPS, ToolSpec
+from lib.telemetry import execute_tool_span
 from loom_common.errors import NotImplementedYet
 from messages.tools import GROUP_TOOLS as MESSAGES_TOOLS
 from skills.tools import GROUP_TOOLS as SKILLS_TOOLS
@@ -170,7 +171,16 @@ def dispatch_tool(
         if inspect.iscoroutinefunction(spec.handler):
             raise ValidationFailed(f"Tool '{tool_name}' requires async dispatch", field="tool")
         call_args = bind_execution_context(spec.handler, identity, scoped_args) if identity is not None else scoped_args
-        result = spec.handler(**call_args)
+        project_id = identity.project_id if identity is not None else scoped_args.get("project_id")
+        agent_id = identity.agent_id if identity is not None else scoped_args.get("agent_id")
+        with execute_tool_span(
+            spec.name,
+            group=spec.group,
+            risk_class=spec.risk_class,
+            project_id=project_id if isinstance(project_id, str) else None,
+            agent_id=agent_id if isinstance(agent_id, str) else None,
+        ):
+            result = spec.handler(**call_args)
         return tool_success(result)
     except TypeError as exc:
         return tool_error(ValidationFailed(f"Invalid arguments for '{tool_name}': {exc}", field="arguments"))

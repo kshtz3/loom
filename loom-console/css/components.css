@@ -1,4 +1,4 @@
-.card { background: var(--glass); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: var(--space-3); min-width: 0; }
+.card { background: var(--bg-1); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-3); min-width: 0; }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: var(--space-3); }
 .card-head .sub { color: var(--muted); font-size: 12px; }
 
@@ -19,7 +19,9 @@
 
 .kpi { display: flex; flex-direction: column; gap: var(--space-1); }
 .kpi .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
-.kpi .value { font-size: var(--text-kpi); font-weight: 700; letter-spacing: -0.02em; }
+.kpi-value-row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.kpi .value { font-size: var(--text-kpi); font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.kpi-pct { font-size: 12px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .kpi .hint { color: var(--text-2); font-size: 12px; }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--btn-bg); color: var(--text); font: 600 13px var(--font); cursor: pointer; min-height: 36px; max-width: 100%; transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease; }
@@ -27,7 +29,7 @@
 .btn:active:not(:disabled) { transform: scale(0.98); }
 .btn:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn.primary { background: var(--btn-primary-bg); border-color: transparent; box-shadow: var(--glow); color: #fff; }
+.btn.primary { background: var(--btn-primary-bg); border-color: transparent; color: #fff; }
 .btn.primary:hover:not(:disabled) { filter: brightness(1.1); }
 .btn.ghost { background: transparent; }
 .btn.small { padding: 4px 10px; min-height: 28px; font-size: 12px; }
@@ -70,9 +72,9 @@ select option { background: var(--bg-2); color: var(--text); }
 
 .pill { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: var(--radius-pill); font-size: 12px; background: var(--surface-subtle); border: 1px solid var(--line); color: var(--text-2); }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
-.dot.good { background: var(--good); box-shadow: 0 0 10px var(--good); }
-.dot.warn { background: var(--warn); box-shadow: 0 0 10px var(--warn); }
-.dot.bad { background: var(--bad); box-shadow: 0 0 10px var(--bad); }
+.dot.good { background: var(--good); }
+.dot.warn { background: var(--warn); }
+.dot.bad { background: var(--bad); }
 .pulse { animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.35; } }
 
@@ -96,9 +98,10 @@ ul.list { margin: 0; padding: 0; list-style: none; }
 .progress { height: 8px; border-radius: var(--radius-pill); background: var(--accent-soft); overflow: hidden; }
 .progress > i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: var(--radius-pill); transition: width 0.4s; }
 progress.progress-meter { appearance: none; -webkit-appearance: none; width: 100%; height: 8px; border: 0; border-radius: var(--radius-pill); background: var(--accent-soft); overflow: hidden; display: block; }
+progress.progress-meter.slim { height: 2px; margin: 2px 0; }
 progress.progress-meter::-webkit-progress-bar { background: var(--accent-soft); border-radius: var(--radius-pill); }
-progress.progress-meter::-webkit-progress-value { background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: var(--radius-pill); transition: width 0.4s; }
-progress.progress-meter::-moz-progress-bar { background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: var(--radius-pill); }
+progress.progress-meter::-webkit-progress-value { background: var(--accent); border-radius: var(--radius-pill); transition: width 0.4s; }
+progress.progress-meter::-moz-progress-bar { background: var(--accent); border-radius: var(--radius-pill); }
 
 .table-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 table { width: 100%; border-collapse: collapse; }

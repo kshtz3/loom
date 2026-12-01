@@ -2,7 +2,7 @@
 
 Owning milestone: M1
 
-Milestones M0 to M10 are ordered so that the task registry, Redis coordination and governance CI exist before any feature that runs as a registry task (Requirement 43.2). Every milestone that changes persistent data rolls back to the verified pre-migration backup (Requirement 43.4). Back to the [index](INDEX.md).
+Milestones M0 to M10 are ordered so that the task registry, Redis coordination and governance CI exist before any feature that runs as a registry task (Requirement 43.2). Every milestone that changes persistent data rolls back to the verified pre-migration backup (Requirement 43.4). For the Phase 0 reality audit and consolidation sequence, see [IMPLEMENTATION_AUDIT.md](IMPLEMENTATION_AUDIT.md), [ARCHITECTURE_GAPS.md](ARCHITECTURE_GAPS.md), and [CONSOLIDATION_PLAN.md](CONSOLIDATION_PLAN.md). Back to the [index](INDEX.md).
 
 ## M0 Governance and safety net
 
@@ -124,3 +124,11 @@ Milestones M0 to M10 are ordered so that the task registry, Redis coordination a
 - **Risks:** Late-found defects; the acceptance suite runs at every milestone gate.
 - **Rollback strategy:** Restore the verified pre-migration backup and redeploy the previous release.
 - **Definition of done:** Every requirement has passing live acceptance evidence.
+
+## Post-M10 and Retired Milestones
+
+- **M8-M10 Consolidation Decisions:** Guided by [IMPLEMENTATION_AUDIT.md](IMPLEMENTATION_AUDIT.md), [ARCHITECTURE_GAPS.md](ARCHITECTURE_GAPS.md), and [CONSOLIDATION_PLAN.md](CONSOLIDATION_PLAN.md), frontend delivery follows [ADR-010](../.agents/adr/ADR-010-frontend-stack-consolidation.md) (React + TypeScript + Vite + `fetch()`-based authenticated SSE), container/daemon isolation follows [ADR-012](../.agents/adr/ADR-012-credential-scoped-execution-cells-and-cetusguard.md) (Credential-Scoped Execution Cells + `CetusGuard`), and external access follows [ADR-011](../.agents/adr/ADR-011-zero-external-ide-mcp-only.md).
+- **M11 Multi-Workspace Parallel Orchestration, Worktree Isolation and Conflict Resolution:** Planned in `.kiro/specs/loom-platform/tasks.md` with serialized Rebase-and-Verify Merge Queue and Single-Writer DB Schema Lock.
+- **M12 Deep IDE Intelligence (RETIRED per ADR-011):** Permanently retired. All external IDE integrations, LSP/DAP bridges, and browser IDE editors are removed in favor of Streamable HTTP `loom-mcp` and read-only Artifact & Diff Inspection in Loom Console.
+- **M13 Semantic Codebase Graph, Smart Multi-Provider Routing and Self-Healing CI:** Planned in `.kiro/specs/loom-platform/tasks.md`.
+- **M14 Signed Plugin Ecosystem, Governance Exports and Multi-Node Runner Federation:** Planned in `.kiro/specs/loom-platform/tasks.md`.

@@ -6,16 +6,18 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
-from config import Settings
+from config import HARD_TURN_CAP, QUARANTINED_EXPLORER_MODE, Settings
 from gateway_client import GatewayClient, GatewayError
 from mcp_client import McpClient, McpError
 from prompting.actions import Action, ActionError, parse_action
 from prompting.skills_loader import format_activations
 from prompting.system import build_system_prompt
 from prompting.untrusted import clip, untrusted_message
+from runtime.http import is_valid_traceparent
 from runtime.stop import (EXIT_AUTH, EXIT_CONFIG_INVALID, EXIT_DONE, EXIT_FAILED, EXIT_STOPPED, EXIT_TEMPORARY,
                           AuthRejected, StopFlag, StopRequested)
 from tools.permissions import Permissions
+from tools.quarantine import QuarantinedExplorerGuard
 from tools.runner import ToolRunner
 
 log = logging.getLogger("loom_agent.loop")
@@ -33,6 +35,8 @@ def _is_platform_fault(err: GatewayError | McpError) -> bool:
 class Outcome:
     success: bool
     summary: str
+    status: str = "completed"
+    turns_used: int = 0
 
 
 class AgentLoop:
@@ -43,7 +47,9 @@ class AgentLoop:
         self._gateway = gateway
         self._stop = stop
         self._runner = runner
+        self._guard: QuarantinedExplorerGuard | None = None
         self._step = 0
+        self.last_outcome: Outcome | None = None
 
     def run(self) -> int:
         """Run to the end and return the process exit code."""
@@ -71,16 +77,32 @@ class AgentLoop:
         self._best_effort(lambda: self._mcp.report_failure(f"agent error: {err}"))
         return EXIT_FAILED
 
+    def _is_quarantined(self, identity: dict[str, Any]) -> bool:
+        return (self._settings.quarantined_explorer
+                or identity.get("mode") == QUARANTINED_EXPLORER_MODE
+                or identity.get("quarantined_explorer") is True)
+
+    def _sync_traceparent(self, identity: dict[str, Any]) -> None:
+        parent = str(identity.get("traceparent", "")).strip()
+        if is_valid_traceparent(parent):
+            self._mcp.traceparent = parent
+            self._gateway.traceparent = parent
+
     def _work(self) -> Outcome:
         identity = self._identity()
+        self._sync_traceparent(identity)
         permissions = Permissions(self._settings.allowed_tools)
         if isinstance(identity.get("allowed_tools"), list):
             permissions = permissions.restrict_to(str(name).split("(")[0] for name in identity["allowed_tools"])
-        runner = self._runner or ToolRunner(self._settings, permissions, self._stop.is_set)
+        self._guard = QuarantinedExplorerGuard() if self._is_quarantined(identity) else None
+        if self._guard is not None:
+            permissions = self._guard.restrict_permissions(permissions)
+        runner = self._runner or ToolRunner(self._settings, permissions, self._stop.is_set, guard=self._guard)
         self._runner = runner
         self._gateway.attribution.update({k: str(identity[k]) for k in ATTRIBUTION_FIELDS if identity.get(k)})
         messages = self._opening(identity, permissions)
-        for step in range(1, self._settings.max_steps + 1):
+        turn_limit = min(self._settings.max_steps, HARD_TURN_CAP)
+        for step in range(1, turn_limit + 1):
             self._step = step
             self._stop.raise_if_set()
             self._progress(f"step {step}")
@@ -88,7 +110,14 @@ class AgentLoop:
             if outcome is not None:
                 return outcome
             del messages[2:-KEEP_RECENT_MESSAGES]
-        return Outcome(False, f"step budget of {self._settings.max_steps} exhausted")
+        return self._budget_outcome(turn_limit)
+
+    def _budget_outcome(self, turn_limit: int) -> Outcome:
+        if turn_limit == HARD_TURN_CAP and self._settings.max_steps >= HARD_TURN_CAP:
+            return Outcome(False, f"hard turn cap of {HARD_TURN_CAP} reached (step budget exhausted)",
+                           status="turn_cap_reached", turns_used=turn_limit)
+        return Outcome(False, f"step budget of {turn_limit} exhausted",
+                       status="budget_exhausted", turns_used=turn_limit)
 
     def _identity(self) -> dict[str, Any]:
         """Bootstrap is the platform's job, so any refusal here is a platform fault, never a task failure."""
@@ -122,11 +151,16 @@ class AgentLoop:
             messages.append(untrusted_message("harness", f"invalid reply: {err}"))
             return None
         if action.name == "finish":
-            return Outcome(action.args.get("success", True) is not False, str(action.args.get("summary", "")))
+            success = action.args.get("success", True) is not False
+            return Outcome(success, str(action.args.get("summary", "")),
+                           status="completed" if success else "failed", turns_used=self._step)
         observation = runner.execute(action)
         self._stop.raise_if_set()
         self._evidence(action, observation.ok, observation.text)
-        messages.append(untrusted_message(action.name, observation.text, self._settings.output_limit))
+        if self._guard is not None:
+            messages.append(self._guard.wrap_output(action.name, observation.text, self._settings.output_limit))
+        else:
+            messages.append(untrusted_message(action.name, observation.text, self._settings.output_limit))
         return None
 
     def _progress(self, note: str) -> None:
@@ -146,8 +180,13 @@ class AgentLoop:
             action.name, clip(str(target), 300), {"ok": ok, "output": clip(text, 2000), "step": self._step}))
 
     def _finish(self, outcome: Outcome) -> int:
+        self.last_outcome = outcome
         snapshot = self._runner.snapshot() if self._runner else {}
         self._best_effort(lambda: self._mcp.report_evidence("worktree", "final worktree state", snapshot))
+        if outcome.status == "turn_cap_reached":
+            self._best_effort(lambda: self._mcp.report_evidence(
+                "turn_cap", f"halted at hard turn cap ({outcome.turns_used})",
+                {"status": outcome.status, "turns_used": outcome.turns_used, "hard_turn_cap": HARD_TURN_CAP}))
         try:
             if outcome.success:
                 self._mcp.report_completion(outcome.summary or "work finished")

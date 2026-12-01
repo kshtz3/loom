@@ -184,3 +184,33 @@ def test_reply_without_result_is_a_platform_fault(mcp):
         client(mcp).whoami()
     assert caught.value.platform_fault
 
+
+def test_traceparent_header_propagated_on_mcp_and_gateway(mcp, gateway):
+    from runtime.http import is_valid_traceparent
+
+    parent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+    mcp_client = McpClient(mcp.url, TOKEN, timeout=5, traceparent=parent)
+    mcp_client.whoami()
+    assert all(is_valid_traceparent(r["traceparent"] or "") for r in mcp.requests)
+    assert all(r["traceparent"].startswith("00-4bf92f3577b34da6a3ce929d0e0e4736-") for r in mcp.requests)
+
+    gateway.replies.append("ok")
+    gate = GatewayClient(gateway.url, TOKEN, "orchestrator", 5, traceparent=parent)
+    gate.complete([{"role": "user", "content": "hi"}])
+    tp = gateway.requests[0]["traceparent"]
+    assert tp is not None and is_valid_traceparent(tp)
+    assert tp.startswith("00-4bf92f3577b34da6a3ce929d0e0e4736-")
+    assert tp != parent  # child span_id generated
+
+
+def test_traceparent_generated_when_omitted(mcp, gateway):
+    from runtime.http import is_valid_traceparent
+
+    McpClient(mcp.url, TOKEN, timeout=5).whoami()
+    assert all(is_valid_traceparent(r["traceparent"] or "") for r in mcp.requests)
+
+    gateway.replies.append("ok")
+    GatewayClient(gateway.url, TOKEN, "orchestrator", 5).complete([{"role": "user", "content": "hi"}])
+    assert is_valid_traceparent(gateway.requests[0]["traceparent"] or "")
+
+

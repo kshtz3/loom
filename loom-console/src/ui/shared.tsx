@@ -46,15 +46,19 @@ export function KpiCard({
   hint?: string;
   percent?: number;
 }) {
+  const clamped = percent !== undefined ? Math.max(0, Math.min(100, Math.round(percent))) : null;
   return (
     <section className="card kpi-card">
-      <div className="kpi-row">
-        <div className="kpi">
-          <span className="label">{label}</span>
+      <div className="kpi">
+        <span className="label">{label}</span>
+        <div className="kpi-value-row">
           <span className="value">{value}</span>
-          {hint ? <span className="hint">{hint}</span> : null}
+          {clamped !== null ? <span className="kpi-pct">{clamped}%</span> : null}
         </div>
-        {percent !== undefined ? <GaugeRing percent={percent} label={label} /> : null}
+        {clamped !== null ? (
+          <progress className="progress-meter slim" value={clamped} max={100} aria-label={label} />
+        ) : null}
+        {hint ? <span className="hint">{hint}</span> : null}
       </div>
     </section>
   );

@@ -4,8 +4,11 @@ Every byte read here is untrusted (BR-SKILL-001.5). The loader never executes an
 symbolic links, and bounds the number and size of the files it reads.
 """
 import hashlib
+import hmac
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from skills.validator import SkillValidationError, ValidatedSkill, validate_skill_text
 
@@ -15,6 +18,8 @@ MAX_SKILL_FILE_BYTES = 256 * 1024
 MAX_RESOURCE_BYTES = 512 * 1024
 MAX_RESOURCES = 200
 CHARS_PER_TOKEN = 4
+SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
+BLOCKED_URL_SCHEMES = frozenset({"http", "https", "ftp", "ftps", "s3", "gs"})
 
 
 @dataclass(frozen=True)
@@ -80,9 +85,49 @@ def content_checksum(skill_file: bytes, resources: list[LoadedResource]) -> str:
     return digest.hexdigest()
 
 
-def load_skill_directory(directory: Path) -> LoadedSkill:
+def normalize_sha256(checksum: str) -> str:
+    """Normalize a SHA-256 digest (accepting optional `sha256:` prefix) and validate hex format."""
+    raw = (checksum or "").strip().lower()
+    if raw.startswith("sha256:"):
+        raw = raw[len("sha256:"):]
+    if SHA256_HEX_RE.fullmatch(raw) is None:
+        raise SkillValidationError("checksum", "must be a 64-character SHA-256 hex digest")
+    return raw
+
+
+def verify_skill_pin(loaded: LoadedSkill, expected_sha256: str) -> str:
+    """Verify a loaded Skill's content checksum against an expected OWASP AST10 SHA-256 pin."""
+    expected = normalize_sha256(expected_sha256)
+    actual = normalize_sha256(loaded.checksum)
+    if not hmac.compare_digest(actual, expected):
+        raise SkillValidationError(
+            "checksum",
+            f"SHA-256 pin mismatch for skill '{loaded.skill.name}': expected {expected}, got {actual}",
+        )
+    return actual
+
+
+def reject_remote_url(target: str | Path, field_name: str = "source_url") -> None:
+    """Block runtime remote URL fetches per OWASP AST10 / AST05."""
+    raw = str(target or "").strip()
+    parts = urlsplit(raw)
+    if parts.scheme.lower() in BLOCKED_URL_SCHEMES:
+        raise SkillValidationError(
+            field_name,
+            f"runtime remote URL fetch '{parts.scheme}://' is blocked by OWASP AST10 policy",
+        )
+
+
+def load_remote_skill(url: str) -> LoadedSkill:
+    """Always reject runtime remote Skill loading; skills must be pinned local directories."""
+    reject_remote_url(url, "source_url")
+    raise SkillValidationError("source_url", "runtime remote URL fetches are blocked by OWASP AST10 policy")
+
+
+def load_skill_directory(directory: Path | str, *, expected_checksum: str | None = None) -> LoadedSkill:
     """Validate and read one Skill directory. Raises SkillValidationError naming the failing field."""
-    root = directory.resolve()
+    reject_remote_url(directory, "directory")
+    root = Path(directory).resolve()
     if not root.is_dir():
         raise SkillValidationError("directory", "is not a directory")
     raw = _read_limited(root / SKILL_FILE, MAX_SKILL_FILE_BYTES, SKILL_FILE)
@@ -92,4 +137,7 @@ def load_skill_directory(directory: Path) -> LoadedSkill:
         raise SkillValidationError(SKILL_FILE, "is not valid UTF-8 text") from exc
     skill, body = validate_skill_text(text, root.name)
     resources = _load_resources(root)
-    return LoadedSkill(skill, body, content_checksum(raw, resources), resources)
+    loaded = LoadedSkill(skill, body, content_checksum(raw, resources), resources)
+    if expected_checksum is not None:
+        verify_skill_pin(loaded, expected_checksum)
+    return loaded

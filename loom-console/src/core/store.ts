@@ -17,20 +17,28 @@ export type ThemeMode =
   | "serenity";
 
 export const THEME_OPTIONS: { id: ThemeMode; label: string; subtitle: string }[] = [
-  { id: "dark", label: "Amethyst Dark", subtitle: "Deep obsidian purple" },
-  { id: "medium", label: "Amethyst Velvet", subtitle: "Rich royal amethyst" },
-  { id: "light", label: "Amethyst Lilac", subtitle: "Crisp daylight lavender" },
-  { id: "emerald", label: "Midnight Emerald", subtitle: "Obsidian emerald green" },
-  { id: "sapphire", label: "Royal Sapphire", subtitle: "Deep cobalt & slate" },
-  { id: "champagne", label: "Champagne Slate", subtitle: "Warm charcoal & gold" },
-  { id: "ruby", label: "Ruby Crimson", subtitle: "Deep burgundy & rose" },
-  { id: "aqua", label: "Deep Aqua", subtitle: "Abyssal teal & cyan" },
-  { id: "forest", label: "Verdant Forest", subtitle: "Rich pine & moss" },
-  { id: "plum", label: "Midnight Plum", subtitle: "Velvet plum & orchid" },
-  { id: "monochrome", label: "Obsidian Mono", subtitle: "Pure graphite & silver" },
-  { id: "slate", label: "Nordic Slate", subtitle: "Cool steel & ice" },
-  { id: "serenity", label: "Serenity Mist", subtitle: "Soft daylight sage" },
+  { id: "dark", label: "Dark Dimmed", subtitle: "Calm charcoal & slate" },
+  { id: "monochrome", label: "Obsidian Mono", subtitle: "Neutral graphite & silver" },
+  { id: "medium", label: "Amethyst Slate", subtitle: "Muted slate & violet" },
+  { id: "light", label: "Soft Light", subtitle: "Crisp neutral daylight" },
+  { id: "serenity", label: "Serenity Sage", subtitle: "Soft daylight sage" },
 ];
+
+const ALL_THEME_IDS = new Set<string>([
+  "dark",
+  "medium",
+  "light",
+  "emerald",
+  "sapphire",
+  "champagne",
+  "ruby",
+  "aqua",
+  "forest",
+  "plum",
+  "monochrome",
+  "slate",
+  "serenity",
+]);
 
 export interface ToastItem {
   id: string;
@@ -68,8 +76,7 @@ const STORAGE_SIDEBAR_COLLAPSED = "loom_sidebar_collapsed";
 
 function loadTheme(): ThemeMode {
   const saved = typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_THEME) : null;
-  const valid = new Set<string>(THEME_OPTIONS.map((t) => t.id));
-  return saved && valid.has(saved) ? (saved as ThemeMode) : "dark";
+  return saved && ALL_THEME_IDS.has(saved) ? (saved as ThemeMode) : "dark";
 }
 
 function applyTheme(theme: ThemeMode): void {

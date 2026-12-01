@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from config import settings
 from lib.db import get_db
 from lib.exceptions import ValidationFailed
-from skills import registry
+from skills import outcomes, registry
 from skills.validator import SkillValidationError
 
 router = APIRouter(tags=["skills"])
@@ -65,6 +65,30 @@ class EnabledIn(BaseModel):
     enabled: bool
 
 
+class ProposalDecisionIn(BaseModel):
+    reason: str = Field(default="", max_length=2000)
+    project_id: str | None = Field(default=None, max_length=64)
+
+
+class ProposalDecisionOut(BaseModel):
+    id: str
+    skill_id: str
+    version: int
+    status: str
+    approval_id: str | None = None
+
+
+class ProposalOut(BaseModel):
+    id: str
+    skill_id: str
+    skill_name: str
+    version: int
+    status: str
+    checksum: str
+    frontmatter: dict
+    imported_at: str | None
+
+
 def _actor(request: Request) -> str | None:
     return getattr(request.state, "user_id", None)
 
@@ -94,6 +118,32 @@ def import_skill(body: ImportIn, request: Request, db: Session = Depends(get_db)
     latest = registry.version_view(result.version)
     return {"skill": registry.skill_view(result.skill, result.version), "version": latest,
             "created": result.created}
+
+
+@router.get("/api/skills/proposals", response_model=list[ProposalOut],
+            summary="List pending Skill proposals")
+def list_proposals(status: str = "pending", db: Session = Depends(get_db)) -> list[dict]:
+    return outcomes.list_proposals(db, status=status)
+
+
+@router.post("/api/skills/proposals/{proposal_id}/approve", response_model=ProposalDecisionOut,
+             summary="Approve a pending Skill proposal and promote it to active")
+def approve_proposal(proposal_id: str, body: ProposalDecisionIn, request: Request,
+                     db: Session = Depends(get_db)) -> dict:
+    actor = _actor(request) or "operator"
+    return outcomes.approve_proposal(
+        db, proposal_id, actor=actor, project_id=body.project_id, reason=body.reason
+    )
+
+
+@router.post("/api/skills/proposals/{proposal_id}/reject", response_model=ProposalDecisionOut,
+             summary="Reject a pending Skill proposal")
+def reject_proposal(proposal_id: str, body: ProposalDecisionIn, request: Request,
+                    db: Session = Depends(get_db)) -> dict:
+    actor = _actor(request) or "operator"
+    return outcomes.reject_proposal(
+        db, proposal_id, actor=actor, project_id=body.project_id, reason=body.reason
+    )
 
 
 @router.get("/api/skills/{skill_id}", response_model=SkillOut, summary="Show one Skill")

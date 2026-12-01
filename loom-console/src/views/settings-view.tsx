@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, Palette, RotateCcw, Save } from "lucide-react";
+import { Check, RotateCcw, Save } from "lucide-react";
 import { api } from "../core/api-client.ts";
 import { THEME_OPTIONS, pushToast, setTheme, useConsoleStore } from "../core/store.ts";
-import { Badge, Card, EmptyState, LoadingState } from "../ui/shared.tsx";
+import { Card, EmptyState, LoadingState } from "../ui/shared.tsx";
 
 interface SettingsPayload {
   values: Record<string, unknown>;
@@ -114,15 +114,16 @@ export function SettingsView() {
 
   return (
     <div className="stack section-gap">
-      <div>
-        <h1>Settings</h1>
-        <p className="muted small">Symmetrical color themes and runtime platform configuration.</p>
+      <div className="view-head">
+        <div>
+          <h1>Settings</h1>
+          <p className="muted small">Curated color themes and runtime platform configuration.</p>
+        </div>
       </div>
 
       <Card
         title="Appearance & Themes"
-        sub={`${THEME_OPTIONS.length} symmetrical color systems across Control Plane and IDE Workbench`}
-        actions={<Badge tone="violet"><Palette size={12} /> {theme}</Badge>}
+        sub={`${THEME_OPTIONS.length} curated themes across Control Plane and IDE Workbench`}
       >
         <div className="theme-grid">
           {THEME_OPTIONS.map((opt) => {

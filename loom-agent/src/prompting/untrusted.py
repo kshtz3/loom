@@ -22,14 +22,20 @@ def clip(text: str, limit: int) -> str:
     return f"{text[:head]}\n[... {len(text) - limit} characters omitted ...]\n{text[-tail:]}"
 
 
-def wrap_untrusted(source: str, text: str, limit: int = 20000) -> str:
-    """Return `text` as a data block labelled with its source."""
-    safe_source = "".join(ch for ch in source if ch.isalnum() or ch in "_.:-")[:64] or "unknown"
+def _sanitize_label(value: str, default: str = "unknown") -> str:
+    return "".join(ch for ch in value if ch.isalnum() or ch in "_.:-")[:64] or default
+
+
+def wrap_untrusted(source: str, text: str, limit: int = 20000, provenance: str | None = None) -> str:
+    """Return `text` as a data block labelled with its source and optional provenance."""
+    safe_source = _sanitize_label(source)
     body = redact_text(clip(text, limit))
     body = body.replace(f"<{TAG}", f"&lt;{TAG}").replace(f"</{TAG}", f"&lt;/{TAG}")
     nonce = secrets.token_hex(8)
-    return f'<{TAG} source="{safe_source}" nonce="{nonce}">\n{body}\n</{TAG} nonce="{nonce}">'
+    prov_attr = f' provenance="{_sanitize_label(provenance)}"' if provenance else ""
+    return f'<{TAG} source="{safe_source}"{prov_attr} nonce="{nonce}">\n{body}\n</{TAG} nonce="{nonce}">'
 
 
-def untrusted_message(source: str, text: str, limit: int = 20000) -> dict[str, str]:
-    return {"role": "user", "content": wrap_untrusted(source, text, limit)}
+def untrusted_message(source: str, text: str, limit: int = 20000,
+                      provenance: str | None = None) -> dict[str, str]:
+    return {"role": "user", "content": wrap_untrusted(source, text, limit, provenance=provenance)}

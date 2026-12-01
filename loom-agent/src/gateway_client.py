@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from runtime.http import Unreachable, check_url, post_json
+from runtime.http import Unreachable, check_url, make_traceparent, post_json
 from runtime.stop import AuthRejected, StopRequested, is_auth_reply, is_stop_reply
 
 
@@ -29,19 +29,21 @@ class Completion:
 
 class GatewayClient:
     def __init__(self, base_url: str, token: str, role: str, timeout: float = 120.0,
-                 attribution: dict[str, str] | None = None) -> None:
+                 attribution: dict[str, str] | None = None, traceparent: str | None = None) -> None:
         self._url = check_url(f"{base_url.rstrip('/')}/v1/complete")
         self._token = token
         self._role = role
         self._timeout = timeout
         self.attribution = dict(attribution or {})
+        self.traceparent = make_traceparent(traceparent)
 
     def complete(self, messages: list[dict[str, str]], max_tokens: int | None = None) -> Completion:
         body: dict[str, Any] = {"role": self._role, "messages": messages, **self.attribution}
         if max_tokens:
             body["max_tokens"] = max_tokens
+        headers = {"traceparent": make_traceparent(self.traceparent)}
         try:
-            reply = post_json(self._url, body, self._token, self._timeout)
+            reply = post_json(self._url, body, self._token, self._timeout, headers)
         except Unreachable as err:
             raise GatewayError(f"loom-gateway unreachable: {err}", retryable=True) from None
         data = reply.json()

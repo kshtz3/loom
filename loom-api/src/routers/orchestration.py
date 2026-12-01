@@ -43,19 +43,19 @@ def _actor(request: Request) -> str:
     return principal.user_id if principal is not None else "operator"
 
 
-@router.get("/status")
+@router.get("/status", summary="Get orchestrator model, policy and capacity status")
 def orchestrator_status(db: Session = Depends(get_db)) -> dict:
     model = str(settings_store.get(db, "orchestrator_model"))
     return {"model": model, "health": system.ollama_status(model), "policy_version": policy.POLICY_VERSION,
             "policy": policy.POLICY, "plan_rules": policy.PLAN_RULES, "capacity": capacity.snapshot(db)}
 
 
-@router.get("/models")
+@router.get("/models", summary="List available orchestrator models")
 def models() -> list[dict]:
     return llm.list_models()
 
 
-@router.get("/chat")
+@router.get("/chat", summary="Get orchestrator chat history")
 def chat_history(project_id: str | None = None, db: Session = Depends(get_db)) -> list[dict]:
     return chat.history(db, project_id)
 
@@ -65,12 +65,12 @@ def _chat(body: ChatIn) -> dict:
         return chat.reply(db, body.project_id, body.message)
 
 
-@router.post("/chat")
+@router.post("/chat", summary="Send a message to the orchestrator chat")
 async def chat_send(body: ChatIn) -> dict:
     return await asyncio.to_thread(_chat, body)
 
 
-@router.get("/decisions")
+@router.get("/decisions", summary="List recent orchestrator decisions")
 def decisions(project_id: str | None = None, limit: int = 30, db: Session = Depends(get_db)) -> list[dict]:
     query = select(Decision).order_by(Decision.created_at.desc()).limit(min(limit, 200))
     if project_id:
@@ -78,7 +78,7 @@ def decisions(project_id: str | None = None, limit: int = 30, db: Session = Depe
     return [decision_json(d) for d in db.scalars(query)]
 
 
-@router.post("/cycle")
+@router.post("/cycle", summary="Queue an immediate orchestrator cycle")
 def run_cycle() -> dict:
     for name in ("watchdog", "mission_planner", "dispatcher", "mission_monitor"):
         engine.run_now(name)

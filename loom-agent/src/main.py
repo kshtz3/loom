@@ -11,13 +11,15 @@ from config import ConfigError, Settings
 from gateway_client import GatewayClient
 from loop import AgentLoop
 from mcp_client import McpClient
+from runtime.http import make_traceparent
 from runtime.stop import EXIT_CONFIG_INVALID, StopFlag
 
 
 def build_loop(settings: Settings, stop: StopFlag) -> AgentLoop:
-    mcp = McpClient(settings.mcp_url, settings.session_token, settings.request_timeout)
+    traceparent = make_traceparent(settings.traceparent or None)
+    mcp = McpClient(settings.mcp_url, settings.session_token, settings.request_timeout, traceparent=traceparent)
     gateway = GatewayClient(settings.gateway_url, settings.session_token, settings.model_role,
-                            settings.request_timeout)
+                            settings.request_timeout, traceparent=traceparent)
     return AgentLoop(settings, mcp, gateway, stop)
 
 

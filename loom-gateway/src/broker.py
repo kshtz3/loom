@@ -13,15 +13,18 @@ import time
 import uuid
 from collections import deque
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TypeVar
 
 import httpx
 from loom_common.errors import LoomError
+from gatehouse.proxy import AuditRecord, run_audit_hook
+from gatehouse.screening import screen_response_body
 from providers.base import Provider
-from providers.contracts import Usage
+from providers.contracts import CompletionResult, Usage
 from providers.factory import REMOTE_PROVIDERS, ProviderCredential, build_remote
 from providers.wire_errors import ProviderError
+from routing.telemetry import build_genai_attributes
 
 logger = logging.getLogger("loom.gateway.broker")
 T = TypeVar("T")
@@ -117,9 +120,17 @@ NO_LEASE = Lease()
 class Broker:
     """Resolves a credential per call and fails over across the pool."""
 
-    def __init__(self, api: ApiClient) -> None:
+    def __init__(
+        self,
+        api: ApiClient,
+        *,
+        audit_hook: Callable[[AuditRecord], bool | None] | None = None,
+        screening_mode: str = "mask",
+    ) -> None:
         self.api = api
         self.failovers: deque[dict] = deque(maxlen=MAX_FAILOVER_EVENTS)
+        self._audit_hook = audit_hook
+        self._screening_mode = screening_mode
 
     @staticmethod
     def supports(provider: str) -> bool:
@@ -140,15 +151,34 @@ class Broker:
             provider = build_remote(provider_name, resolved.credential)
             if provider is None:
                 raise CredentialUnavailable("no_credential", f"{provider_name} is not a supported provider")
+            run_audit_hook(
+                self._audit_hook,
+                AuditRecord(
+                    provider=provider_name,
+                    method="POST",
+                    url=f"provider://{provider_name}/{model}",
+                    caller_subject=ctx.agent_id or "gateway",
+                    project_id=ctx.project_id,
+                    agent_id=ctx.agent_id,
+                ),
+            )
             lease = self._lease(ctx, provider_name, model, resolved.credential_id)
             try:
-                return op(provider, lease)
+                result = op(provider, lease)
+                return self._screen_result(result, resolved.credential.api_key)
             except ProviderError as exc:
                 if exc.kind not in FAILOVER_STATUSES or attempt + 1 >= MAX_ATTEMPTS:
                     raise
                 excluded.append(resolved.credential_id)
                 self._note_failover(provider_name, resolved.credential_id, exc.kind)
         raise CredentialUnavailable("no_headroom", f"no {provider_name} credential has headroom")
+
+    def _screen_result(self, result: T, secret: str) -> T:
+        if isinstance(result, CompletionResult):
+            screened = screen_response_body(result.content, secrets=(secret,), mode=self._screening_mode)
+            if screened.text != result.content:
+                return replace(result, content=screened.text)  # type: ignore[return-value]
+        return result
 
     def _note_failover(self, provider: str, credential_id: str, kind: str) -> None:
         self.failovers.append({"provider": provider, "failed_credential_id": credential_id, "reason": kind,
@@ -159,12 +189,22 @@ class Broker:
         call_id = uuid.uuid4().hex
 
         def record(usage: Usage | None, served_model: str) -> None:
+            latency_ms = int((time.monotonic() - started) * 1000)
+            genai = build_genai_attributes(
+                provider,
+                model,
+                "chat",
+                usage=usage,
+                response_model=served_model,
+                latency_ms=float(latency_ms),
+            )
             body = {"project_id": ctx.project_id, "provider": provider, "model": served_model,
                     "input_tokens": usage.prompt_tokens if usage else 0,
                     "output_tokens": usage.completion_tokens if usage else 0,
-                    "latency_ms": int((time.monotonic() - started) * 1000), "credential_id": credential_id,
+                    "latency_ms": latency_ms, "credential_id": credential_id,
                     "task_id": ctx.task_id, "mission_id": ctx.mission_id, "attempt_id": ctx.attempt_id,
-                    "agent_id": ctx.agent_id, "parent_agent_ids": list(ctx.parent_agent_ids), "call_id": call_id}
+                    "agent_id": ctx.agent_id, "parent_agent_ids": list(ctx.parent_agent_ids), "call_id": call_id,
+                    "otel_attributes": genai}
             try:
                 self.api.record(body)
             except LoomError:

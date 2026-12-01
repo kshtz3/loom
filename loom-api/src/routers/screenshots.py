@@ -45,14 +45,14 @@ def _actor(request: Request) -> str | None:
     return getattr(request.state, "user_id", None)
 
 
-@router.get("")
+@router.get("", summary="List screenshots for a project")
 def list_screenshots(
     project_id: str, task_id: str | None = None, source: str | None = None, db: Session = Depends(get_db)
 ) -> list[dict]:
     return screenshot_service.list_screenshots(db, project_id, task_id=task_id, source=source)
 
 
-@router.post("")
+@router.post("", summary="Store a new screenshot for a project")
 def store_screenshot(
     project_id: str, body: StoreScreenshotIn, request: Request, db: Session = Depends(get_db)
 ) -> dict:
@@ -73,12 +73,12 @@ def store_screenshot(
     )
 
 
-@router.get("/{screenshot_id}")
+@router.get("/{screenshot_id}", summary="Get screenshot details")
 def get_screenshot(project_id: str, screenshot_id: str, db: Session = Depends(get_db)) -> dict:
     return screenshot_service.get_screenshot(db, project_id, screenshot_id)
 
 
-@router.put("/{screenshot_id}/annotations")
+@router.put("/{screenshot_id}/annotations", summary="Update annotations on a screenshot")
 def annotate_screenshot(
     project_id: str,
     screenshot_id: str,
@@ -91,7 +91,7 @@ def annotate_screenshot(
     )
 
 
-@router.post("/{screenshot_id}/analyze")
+@router.post("/{screenshot_id}/analyze", summary="Analyze a screenshot with vision")
 def analyze_screenshot(
     project_id: str,
     screenshot_id: str,
@@ -104,7 +104,7 @@ def analyze_screenshot(
     )
 
 
-@router.post("/{screenshot_id}/create-task")
+@router.post("/{screenshot_id}/create-task", summary="Create a task from a screenshot finding")
 def create_task_from_finding(
     project_id: str,
     screenshot_id: str,
@@ -123,7 +123,7 @@ def create_task_from_finding(
     )
 
 
-@router.post("/compare")
+@router.post("/compare", summary="Compare two screenshots")
 def compare_screenshots(
     project_id: str, body: CompareScreenshotsIn, request: Request, db: Session = Depends(get_db)
 ) -> dict:

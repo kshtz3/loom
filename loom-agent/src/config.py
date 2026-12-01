@@ -10,6 +10,12 @@ from dataclasses import dataclass
 
 DEFAULT_PATH = "/usr/local/bin:/usr/bin:/bin"
 DEFAULT_ALLOWED_TOOLS = "file_read,file_list,file_write,shell,git"
+HARD_TURN_CAP = 20
+QUARANTINED_EXPLORER_MODE = "quarantined_explorer"
+
+
+def _is_truthy(raw: str) -> bool:
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
 
 
 class ConfigError(ValueError):
@@ -49,6 +55,8 @@ class Settings:
     git_author_email: str
     home: str
     child_path: str
+    quarantined_explorer: bool = False
+    traceparent: str = ""
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> Settings:
@@ -56,14 +64,19 @@ class Settings:
         token = env.get("LOOM_SESSION_TOKEN", "").strip()
         if not token:
             raise ConfigError("LOOM_SESSION_TOKEN is required")
+        role = env.get("LOOM_AGENT_MODEL_ROLE", "orchestrator").strip() or "orchestrator"
+        mode = env.get("LOOM_AGENT_MODE", "").strip().lower()
+        quarantined = _is_truthy(env.get("LOOM_QUARANTINED_EXPLORER", "")) or mode == QUARANTINED_EXPLORER_MODE or role == QUARANTINED_EXPLORER_MODE
+        raw_steps = int(_number(env, "LOOM_AGENT_MAX_STEPS", HARD_TURN_CAP, 1, 500))
+        traceparent = env.get("TRACEPARENT", "").strip() or env.get("LOOM_TRACEPARENT", "").strip()
         return cls(
             session_token=token,
             mcp_url=env.get("LOOM_MCP_URL", "http://loom-mcp:8001/mcp/").strip(),
             gateway_url=env.get("LOOM_GATEWAY_URL", "http://loom-gateway:8002").strip().rstrip("/"),
             workdir=env.get("LOOM_WORKDIR", "/work").strip() or "/work",
             allowed_tools=_tools(env.get("LOOM_ALLOWED_TOOLS", DEFAULT_ALLOWED_TOOLS)),
-            model_role=env.get("LOOM_AGENT_MODEL_ROLE", "orchestrator").strip() or "orchestrator",
-            max_steps=int(_number(env, "LOOM_AGENT_MAX_STEPS", 40, 1, 500)),
+            model_role=role,
+            max_steps=min(raw_steps, HARD_TURN_CAP),
             command_timeout=_number(env, "LOOM_AGENT_COMMAND_TIMEOUT", 120, 1, 3600),
             output_limit=int(_number(env, "LOOM_AGENT_OUTPUT_LIMIT", 20000, 256, 1_000_000)),
             request_timeout=_number(env, "LOOM_AGENT_REQUEST_TIMEOUT", 120, 1, 900),
@@ -71,6 +84,8 @@ class Settings:
             git_author_email=env.get("LOOM_GIT_AUTHOR_EMAIL", "agent@loom.invalid").strip(),
             home=env.get("LOOM_AGENT_HOME", "/tmp").strip() or "/tmp",  # NOSONAR S5443: /tmp is the private tmpfs of this one sandbox container, shared with no other process
             child_path=env.get("PATH", "").strip() or DEFAULT_PATH,
+            quarantined_explorer=quarantined,
+            traceparent=traceparent,
         )
 
     def child_env(self) -> dict[str, str]:

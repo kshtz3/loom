@@ -87,12 +87,31 @@ button.item { width: 100%; text-align: left; color: inherit; font: inherit; curs
 .attention a { color: inherit; text-decoration: none; }
 .attention a:hover .title { text-decoration: underline; }
 
-/* Health pills */
+/* Health pills & status popover */
 .pill.good { border-color: var(--good); }
 .pill.warn { border-color: var(--warn); }
 .pill.bad { border-color: var(--bad); }
 .pill strong { color: var(--text); font-weight: 600; }
 button.pill { font: inherit; font-size: 12px; cursor: pointer; }
+.status-wrap { position: relative; }
+.status-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 190px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--glass-strong);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: var(--z-modal);
+  font-size: 12px;
+}
+.status-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--text-2); }
+.status-row strong { color: var(--text); font-variant-numeric: tabular-nums; }
 
 /* Drawer content */
 .drawer-backdrop { position: fixed; inset: 0; z-index: var(--z-drawer-backdrop); background: var(--backdrop); }
@@ -136,9 +155,8 @@ tr.expand-row td { background: var(--surface-subtle); }
   .mission-layout { grid-template-columns: minmax(0, 320px) minmax(0, 1fr); }
 }
 
-/* KPI hover lift & radial gauge (DfT_DWgzb9H + DfkIDW_ivpP) */
-.kpi-card { transition: transform var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast); }
-.kpi-card:hover { transform: translateY(-3px); border-color: var(--accent); box-shadow: var(--glow); }
+/* KPI cards */
+.kpi-card { transition: border-color var(--transition-fast); }
 .kpi-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .gauge-ring { width: 56px; height: 56px; flex: none; }
 .gauge-track { fill: none; stroke: var(--accent-soft); stroke-width: 5; }
@@ -146,8 +164,8 @@ tr.expand-row td { background: var(--surface-subtle); }
 .gauge-text { fill: var(--text); font-size: 11px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 
 /* Nav groups & Command Palette (Ctrl+K) */
-.nav-group { display: flex; flex-direction: column; gap: var(--space-1); }
-.nav-group + .nav-group { margin-top: var(--space-3); }
+.nav-group { display: flex; flex-direction: column; gap: 2px; }
+.nav-group + .nav-group { margin-top: var(--space-2); }
 .nav-group-label { padding: 0 var(--space-2); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 .cmd-trigger { display: inline-flex; align-items: center; gap: var(--space-2); padding: 6px 12px; min-height: 36px; border-radius: var(--radius-sm); background: var(--input-bg); border: 1px solid var(--line-strong); color: var(--muted); font: 500 13px var(--font); cursor: pointer; }
 .cmd-trigger:hover { border-color: var(--accent); color: var(--text); }

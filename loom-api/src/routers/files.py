@@ -47,7 +47,7 @@ def _resolve_target(base: Path, raw_path: str) -> tuple[Path, Path]:
     return rel, target
 
 
-@router.get("")
+@router.get("", summary="List files and directories in a project worktree")
 def list_files(
     project_id: str, path: str = ".", task_id: str | None = None, db: Session = Depends(get_db)
 ) -> dict:
@@ -71,7 +71,7 @@ def list_files(
     return {"project_id": project_id, "path": rel.as_posix(), "entries": entries}
 
 
-@router.get("/content")
+@router.get("/content", summary="Read a file from a project worktree")
 def read_file(
     project_id: str, path: str, task_id: str | None = None, db: Session = Depends(get_db)
 ) -> dict:
@@ -90,7 +90,7 @@ def read_file(
     }
 
 
-@router.put("/content")
+@router.put("/content", summary="Write a file in a project worktree")
 def write_file(
     project_id: str, body: WriteFileIn, request: Request, db: Session = Depends(get_db)
 ) -> dict:

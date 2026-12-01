@@ -9,6 +9,7 @@ from prompting.actions import Action
 from tools.files import ToolError, list_dir, read_file, write_file
 from tools.gitops import run_git, run_git_action
 from tools.permissions import PermissionDenied, Permissions
+from tools.quarantine import QuarantinedExplorerGuard
 from tools.shell import run_shell
 from tools.workspace import OutsideWorkspace, Workspace
 
@@ -20,11 +21,13 @@ class Observation:
 
 
 class ToolRunner:
-    def __init__(self, settings: Settings, permissions: Permissions, should_stop: Callable[[], bool]) -> None:
+    def __init__(self, settings: Settings, permissions: Permissions, should_stop: Callable[[], bool],
+                 guard: QuarantinedExplorerGuard | None = None) -> None:
         self.settings = settings
         self.permissions = permissions
         self.workspace = Workspace(settings.workdir)
         self._should_stop = should_stop
+        self._guard = guard
 
     def execute(self, action: Action) -> Observation:
         try:
@@ -37,6 +40,8 @@ class ToolRunner:
             return Observation(False, f"error: {err}")
 
     def _run(self, action: Action) -> tuple[bool, str]:
+        if self._guard is not None:
+            self._guard.check_action(action)
         args, limit = action.args, self.settings.output_limit
         if action.name == "shell":
             return run_shell(args["command"], self.settings, self.workspace, self.permissions, self._should_stop)

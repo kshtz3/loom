@@ -5,14 +5,14 @@ import logging
 from collections.abc import AsyncIterator
 from typing import Any
 
-from fastapi import APIRouter, Header, Query, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Header, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 
 from lib.db import session_scope
-from lib.exceptions import ValidationFailed
+from lib.exceptions import AuthorizationError
 from models.comms import Event
-from rbac import accounts, policy, sessions
+from rbac import accounts
 from rbac.middleware import session_principal
 from rbac.policy import PRIVILEGED_ROLES
 from rbac.sessions import Principal
@@ -86,32 +86,28 @@ def _last_id(value: str | None) -> int:
     return int(value) if value and value.isdigit() else 0
 
 
-@router.get("/api/v1/events", tags=["events"], summary="Server-Sent Events scoped to the caller's projects")
-async def stream_events(request: Request, project_id: list[str] | None = Query(default=None),
-                        last_event_id: str | None = Header(default=None)) -> StreamingResponse:
-    """Stream platform events plus events of the caller's projects, optionally narrowed by `project_id`."""
-    scope = await asyncio.to_thread(_visible_projects, request.state.principal, project_id)
+@router.get(
+    "/api/v1/events",
+    tags=["events"],
+    summary="Server-Sent Events scoped to the caller's projects",
+    responses={200: {"description": "SSE event stream", "content": {"text/event-stream": {}}}},
+)
+async def stream_events(
+    request: Request,
+    project_id: list[str] | None = Query(default=None),
+    last_event_id: str | None = Header(default=None, alias="Last-Event-ID"),
+) -> StreamingResponse:
+    """Stream platform events plus events of the caller's projects, authenticated via Authorization: Bearer."""
+    principal: Principal | None = getattr(request.state, "principal", None)
+    if principal is None:
+        raise AuthorizationError("missing bearer authentication for event stream")
+    scope = await asyncio.to_thread(_visible_projects, principal, project_id)
     body = sse_stream(events.bus, scope, _last_id(last_event_id))
-    return StreamingResponse(body, media_type="text/event-stream",
-                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
-
-
-@router.post("/api/v1/events/auth", status_code=204, tags=["events"],
-             summary="Set the short-lived stream cookie used by EventSource")
-def stream_cookie(request: Request) -> Response:
-    """Browsers cannot attach headers to EventSource, so this sets an HttpOnly cookie for the stream path.
-
-    The cookie holds a stream-only token that expires in 15 minutes and is sent to the stream path
-    alone. It never appears in a URL, so access logs do not record it.
-    """
-    principal: Principal = request.state.principal
-    if principal.service:
-        raise ValidationFailed("service tokens stream with their header and need no cookie")
-    response = Response(status_code=204)
-    response.set_cookie(policy.STREAM_COOKIE, sessions.issue_stream_token(principal),
-                        max_age=sessions.STREAM_TOKEN_SECONDS, path=policy.STREAM_PATH, httponly=True,
-                        samesite="strict", secure=request.url.scheme == "https")
-    return response
+    return StreamingResponse(
+        body,
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 

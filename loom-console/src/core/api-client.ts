@@ -64,6 +64,169 @@ export async function apiRequest<T = unknown>(path: string, init: RequestInit = 
   return parseEnvelope(parsed, res.status) as T;
 }
 
+export interface SseEvent {
+  id?: string;
+  event: string;
+  data: string;
+}
+
+export interface SseOptions {
+  lastEventId?: string;
+  retryDelayMs?: number;
+  signal?: AbortSignal;
+  onEvent: (evt: SseEvent) => void;
+  onOpen?: () => void;
+  onError?: (err: Error) => void;
+}
+
+interface SseParseState {
+  id?: string;
+  event: string;
+  dataLines: string[];
+  lastEventId: string;
+}
+
+function applySseLine(line: string, state: SseParseState, onEvent: (evt: SseEvent) => void): void {
+  if (line === "") {
+    if (state.dataLines.length > 0) {
+      if (state.id !== undefined) {
+        state.lastEventId = state.id;
+      }
+      onEvent({
+        id: state.id,
+        event: state.event || "message",
+        data: state.dataLines.join("\n"),
+      });
+    }
+    state.id = undefined;
+    state.event = "";
+    state.dataLines = [];
+    return;
+  }
+  if (line.startsWith(":")) {
+    return;
+  }
+  const colonIdx = line.indexOf(":");
+  const field = colonIdx === -1 ? line : line.slice(0, colonIdx);
+  let value = colonIdx === -1 ? "" : line.slice(colonIdx + 1);
+  if (value.startsWith(" ")) {
+    value = value.slice(1);
+  }
+  if (field === "id" && !value.includes("\0")) {
+    state.id = value;
+  } else if (field === "event") {
+    state.event = value;
+  } else if (field === "data") {
+    state.dataLines.push(value);
+  }
+}
+
+async function readSseBody(
+  body: ReadableStream<Uint8Array>,
+  state: SseParseState,
+  onEvent: (evt: SseEvent) => void,
+): Promise<void> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() ?? "";
+      for (const line of lines) {
+        applySseLine(line, state, onEvent);
+      }
+    }
+    const tail = decoder.decode();
+    if (tail) {
+      buffer += tail;
+    }
+    if (buffer) {
+      applySseLine(buffer, state, onEvent);
+      applySseLine("", state, onEvent);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+}
+
+/**
+ * Subscribe to a Server-Sent Events endpoint using fetch() with Bearer auth
+ * and Last-Event-ID reconnect support. Returns a close() function.
+ */
+export function subscribeSse(path: string, options: SseOptions): () => void {
+  const retryDelayMs = options.retryDelayMs ?? 2000;
+  const parseState: SseParseState = {
+    event: "",
+    dataLines: [],
+    lastEventId: options.lastEventId || "",
+  };
+  let closed = false;
+  let activeController: AbortController | null = null;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const close = () => {
+    closed = true;
+    if (retryTimer !== null) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
+    activeController?.abort();
+  };
+
+  if (options.signal) {
+    if (options.signal.aborted) {
+      closed = true;
+      return close;
+    }
+    options.signal.addEventListener("abort", close, { once: true });
+  }
+
+  const connect = async () => {
+    if (closed) return;
+    const controller = new AbortController();
+    activeController = controller;
+
+    const headers = new Headers({ Accept: "text/event-stream" });
+    if (authToken) {
+      headers.set("Authorization", `Bearer ${authToken}`);
+    }
+    if (parseState.lastEventId) {
+      headers.set("Last-Event-ID", parseState.lastEventId);
+    }
+
+    try {
+      const res = await fetch(path, { method: "GET", headers, signal: controller.signal });
+      if (res.status === 401) {
+        onUnauthorized?.();
+        options.onError?.(new ApiError("Authentication required", 401, "unauthorized"));
+        return;
+      }
+      if (!res.ok || !res.body) {
+        throw new ApiError(`SSE request failed (${res.status})`, res.status, "sse_error");
+      }
+      options.onOpen?.();
+      await readSseBody(res.body, parseState, options.onEvent);
+    } catch (err) {
+      if (closed || controller.signal.aborted) return;
+      options.onError?.(err instanceof Error ? err : new Error(String(err)));
+    }
+
+    if (!closed) {
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        void connect();
+      }, retryDelayMs);
+    }
+  };
+
+  void connect();
+  return close;
+}
+
 export const api = {
   get: <T = unknown>(path: string) => apiRequest<T>(path),
   post: <T = unknown>(path: string, body?: unknown) =>

@@ -11,8 +11,9 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from containers import egress
 from containers import labels as lb
-from containers.policy import LOOPBACK, WORKTREE_TARGET, PortSpec, VolumeSpec
+from containers.policy import FORBIDDEN_NETWORKS, LOOPBACK, WORKTREE_TARGET, PortSpec, VolumeSpec
 from lib.exceptions import ValidationFailed
 
 SANDBOX_USER = "10001:10001"
@@ -22,6 +23,10 @@ MIB = 1024 * 1024
 SPEC_LABEL = "loom.spec"
 DISK_LABEL = "loom.disk_limit_mb"
 MIRRORS_LABEL = "loom.egress_mirrors"
+SECCOMP_PROFILE = "seccomp=RuntimeDefault"
+GVISOR_RUNTIME = "runsc"
+DEFAULT_SECURITY_OPT = ("no-new-privileges", SECCOMP_PROFILE)
+ALLOWED_RUNTIMES = frozenset({GVISOR_RUNTIME, "runc"})
 
 
 @dataclass
@@ -36,6 +41,7 @@ class CreateRequest:
     command: list[str] | None = None
     # Extra environment for the container (LOOM_* names only). Never stored in labels or the saved spec.
     env: dict[str, str] = field(default_factory=dict)
+    credential_key_id: str | None = None
 
 
 ENV_NAME = re.compile(r"^LOOM_[A-Z0-9_]{1,60}$")
@@ -117,24 +123,52 @@ def egress_env(profile: dict, proxy_url: str | None) -> dict[str, str]:
     return env
 
 
+def resolve_cell_networks(project_id: str, requested_networks: list[str] | None = None,
+                          credential_key_id: str | None = None) -> list[str]:
+    """Return explicit networks or derive the project/credential-cell isolated internal network.
+
+    Never falls back to a shared cross-project network.
+    """
+    if requested_networks:
+        return list(requested_networks)
+    return [egress.cell_network_name(project_id, credential_key_id)]
+
+
+def resolve_runtime(profile: dict, runtime: str | None = None) -> str | None:
+    """Resolve and validate the optional OCI runtime (such as gVisor runsc)."""
+    candidate = runtime if runtime is not None else profile.get("runtime")
+    if candidate is None and profile.get("gvisor"):
+        candidate = GVISOR_RUNTIME
+    if candidate is None or candidate == "":
+        return None
+    if not isinstance(candidate, str) or candidate not in ALLOWED_RUNTIMES:
+        raise ValidationFailed(f"runtime {candidate!r} is not allowed", field="runtime")
+    return candidate
+
+
 def create_kwargs(name: str, profile: dict, labels: dict[str, str], mounts: list[dict], ports: list[PortSpec],
                   networks: list[str], command: list[str] | None, proxy_url: str | None = None,
-                  extra_env: dict[str, str] | None = None) -> dict[str, Any]:
+                  extra_env: dict[str, str] | None = None, runtime: str | None = None) -> dict[str, Any]:
     """Keyword arguments for `containers.create`. Joins the first network at creation time.
 
     Environment order: profile values, then the request's LOOM_* values, then the egress settings, so
     neither a profile nor a request can widen the egress policy.
     """
+    if not networks or not networks[0] or networks[0].lower() in FORBIDDEN_NETWORKS:
+        raise ValidationFailed("an isolated internal network is required", field="networks")
     memory = f"{int(profile['memory_limit_mb'])}m"
     env = {**(profile.get("env") or {}), **(extra_env or {}), **egress_env(profile, proxy_url)}
     kwargs: dict[str, Any] = {
         "image": profile["image"], "name": name, "labels": labels, "command": command, "environment": env,
         "user": SANDBOX_USER, "working_dir": WORKTREE_TARGET, "init": True,
         "nano_cpus": int(float(profile["cpu_limit"]) * 1_000_000_000), "mem_limit": memory, "memswap_limit": memory,
-        "pids_limit": PIDS_LIMIT, "read_only": True, "cap_drop": ["ALL"], "security_opt": ["no-new-privileges"],
+        "pids_limit": PIDS_LIMIT, "read_only": True, "cap_drop": ["ALL"], "security_opt": list(DEFAULT_SECURITY_OPT),
         "tmpfs": {"/tmp": f"rw,noexec,nosuid,size={tmpfs_size_mb(profile)}m"},  # NOSONAR S5443: this declares the private per-container tmpfs (noexec, nosuid) the read-only root needs
         "network": networks[0], "restart_policy": {"Name": "no"},
     }
+    selected_runtime = resolve_runtime(profile, runtime)
+    if selected_runtime is not None:
+        kwargs["runtime"] = selected_runtime
     if ports:
         kwargs["ports"] = {p.key(): (LOOPBACK, p.host_port) for p in ports}
     kwargs["mounts"] = mounts

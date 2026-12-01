@@ -19,20 +19,20 @@ export const ROUTES: RouteDef[] = [
   { path: "/orchestrator", label: "Orchestrator", group: "control", nav: true, keywords: "pm chat plan mission" },
   { path: "/missions", label: "Missions", group: "control", nav: true, keywords: "goals roadmap milestones" },
   { path: "/agents", label: "Agents", group: "control", nav: true, keywords: "swarm workers roles pause stop" },
-  { path: "/tasks", label: "Tasks & Board", group: "control", nav: true, keywords: "kanban columns tickets" },
-  { path: "/messages", label: "Messages", group: "control", nav: true, keywords: "handoff blocker trail" },
-  { path: "/activity", label: "Activity & Audit", group: "control", nav: true, keywords: "events logs feed" },
+  { path: "/tasks", label: "Tasks & Board", group: "control", nav: false, keywords: "kanban columns tickets" },
+  { path: "/messages", label: "Messages", group: "control", nav: false, keywords: "handoff blocker trail" },
+  { path: "/activity", label: "Activity", group: "control", nav: true, keywords: "events logs feed audit" },
 
-  { path: "/ide", label: "Workspace IDE", group: "ide", nav: true, keywords: "editor code files tree diff terminal" },
-  { path: "/git", label: "Git & Diffs", group: "ide", nav: true, keywords: "branches commits merge rollback" },
-  { path: "/terminal", label: "Terminal", group: "ide", nav: true, keywords: "shell sandbox logs" },
-  { path: "/screenshots", label: "Screenshots", group: "ide", nav: true, keywords: "visual qa preview compare" },
+  { path: "/ide", label: "IDE Workbench", group: "ide", nav: true, keywords: "editor code files tree diff terminal" },
+  { path: "/git", label: "Git & Diffs", group: "ide", nav: false, keywords: "branches commits merge rollback" },
+  { path: "/terminal", label: "Terminal", group: "ide", nav: false, keywords: "shell sandbox logs" },
+  { path: "/screenshots", label: "Screenshots", group: "ide", nav: false, keywords: "visual qa preview compare" },
 
   { path: "/projects", label: "Projects", group: "platform", nav: true, keywords: "workspaces repos" },
-  { path: "/credentials", label: "Credentials & Cost", group: "platform", nav: true, keywords: "api keys pools usage budget" },
-  { path: "/skills", label: "Skills & Presets", group: "platform", nav: true, keywords: "skills presets activations" },
-  { path: "/scheduler", label: "Scheduler", group: "platform", nav: true, keywords: "cron jobs intervals" },
-  { path: "/settings", label: "Settings", group: "platform", nav: true, keywords: "config defaults" },
+  { path: "/credentials", label: "Credentials & Cost", group: "platform", nav: false, keywords: "api keys pools usage budget" },
+  { path: "/skills", label: "Skills & Presets", group: "platform", nav: false, keywords: "skills presets activations" },
+  { path: "/scheduler", label: "Scheduler", group: "platform", nav: false, keywords: "cron jobs intervals" },
+  { path: "/settings", label: "Settings", group: "platform", nav: true, keywords: "config defaults theme" },
 ];
 
 export function parseHash(hash: string): { path: string; param?: string; query: URLSearchParams } {

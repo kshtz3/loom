@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bot, FileCode2, FolderOpen, GitCompare, Send, Terminal as TermIcon } from "lucide-react";
-import { api, apiRequest } from "../core/api-client.ts";
+import { AlertTriangle, Bot, FileCode2, FolderOpen, GitCompare, Send, Terminal as TermIcon } from "lucide-react";
+import { api } from "../core/api-client.ts";
 import { pushToast, setProjectId, useConsoleStore } from "../core/store.ts";
 import { navigate } from "../routes.ts";
 import { Badge, EmptyState, LoadingState } from "../ui/shared.tsx";
@@ -33,6 +33,33 @@ interface FileEntry {
   is_dir: boolean;
 }
 
+interface ConflictEntry {
+  path: string;
+  status?: string;
+}
+
+function normalizeConflicts(raw: unknown): ConflictEntry[] {
+  const list = Array.isArray(raw)
+    ? raw
+    : (raw as { conflicts?: unknown[]; files?: unknown[] } | null)?.conflicts
+      ?? (raw as { files?: unknown[] } | null)?.files
+      ?? [];
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((item) => {
+      if (typeof item === "string") return { path: item };
+      if (item && typeof item === "object" && "path" in item) {
+        const entry = item as { path: unknown; status?: unknown };
+        return {
+          path: String(entry.path),
+          status: typeof entry.status === "string" ? entry.status : undefined,
+        };
+      }
+      return null;
+    })
+    .filter((entry): entry is ConflictEntry => entry !== null && entry.path.length > 0);
+}
+
 export function IdeWorkbenchView() {
   const { projectId, projects } = useConsoleStore();
   const activeProject = projects.find((p) => p.id === projectId) || projects[0] || null;
@@ -40,11 +67,13 @@ export function IdeWorkbenchView() {
   const [agents, setAgents] = useState<AgentRow[]>([]);
   const [files, setFiles] = useState<FileEntry[]>([]);
   const [diffText, setDiffText] = useState("");
-  const [centerTab, setCenterTab] = useState<"editor" | "diff">("editor");
+  const [conflicts, setConflicts] = useState<ConflictEntry[]>([]);
+  const [resolvingPath, setResolvingPath] = useState<string | null>(null);
+  const [centerTab, setCenterTab] = useState<"editor" | "diff" | "conflicts">("editor");
   const [bottomTab, setBottomTab] = useState<"terminal" | "tests" | "problems">("terminal");
   const [rightTab, setRightTab] = useState<"agents" | "chat">("agents");
   const [selectedFile, setSelectedFile] = useState("");
-  const [editorText, setEditorText] = useState("// Select a file from Explorer to view or edit.\n");
+  const [editorText, setEditorText] = useState("// Select a file from Explorer to inspect (read-only).\n");
   const [chatInput, setChatInput] = useState("");
   const [chatLog, setChatLog] = useState<ChatMsg[]>([]);
   const [chatBusy, setChatBusy] = useState(false);
@@ -58,16 +87,18 @@ export function IdeWorkbenchView() {
     try {
       const qs = `?project_id=${encodeURIComponent(activeProject.id)}`;
       const pid = encodeURIComponent(activeProject.id);
-      const [tk, ag, fl, df] = await Promise.all([
+      const [tk, ag, fl, df, cf] = await Promise.all([
         api.get<TaskRow[]>(`/api/tasks${qs}`).catch(() => []),
         api.get<AgentRow[]>(`/api/agents${qs}`).catch(() => []),
         api.get<{ entries?: FileEntry[] }>(`/api/projects/${pid}/files?path=.`).catch(() => ({ entries: [] })),
         api.get<{ diff?: string }>(`/api/projects/${pid}/git/diff`).catch(() => ({ diff: "" })),
+        api.get<unknown>(`/api/projects/${pid}/git/conflicts`).catch(() => ({ conflicts: [] })),
       ]);
       setTasks(Array.isArray(tk) ? tk : []);
       setAgents(Array.isArray(ag) ? ag : []);
       setFiles(Array.isArray(fl?.entries) ? fl.entries : []);
       setDiffText(df?.diff || "");
+      setConflicts(normalizeConflicts(cf));
     } finally {
       setLoading(false);
     }
@@ -90,17 +121,21 @@ export function IdeWorkbenchView() {
     }
   };
 
-  const saveFile = async () => {
-    if (!activeProject || !selectedFile) return;
+  const resolveConflict = async (filePath: string, strategy: "ours" | "theirs" | "both") => {
+    if (!activeProject) return;
     const pid = encodeURIComponent(activeProject.id);
+    setResolvingPath(filePath);
     try {
-      await apiRequest(`/api/projects/${pid}/files/content`, {
-        method: "PUT",
-        body: JSON.stringify({ path: selectedFile, content: editorText }),
+      await api.post(`/api/projects/${pid}/git/conflicts/resolve`, {
+        path: filePath,
+        strategy,
       });
-      pushToast(`Saved ${selectedFile}`, "good");
+      pushToast(`Resolved ${filePath} (${strategy})`, "good");
+      await loadWorkspace();
     } catch (err) {
-      pushToast(err instanceof Error ? err.message : "Save failed", "bad");
+      pushToast(err instanceof Error ? err.message : "Failed to resolve conflict", "bad");
+    } finally {
+      setResolvingPath(null);
     }
   };
 
@@ -203,7 +238,7 @@ export function IdeWorkbenchView() {
                 className={centerTab === "editor" ? "active" : ""}
                 onClick={() => setCenterTab("editor")}
               >
-                <FileCode2 size={13} /> {selectedFile || "Editor"}
+                <FileCode2 size={13} /> {selectedFile || "File Preview"}
               </button>
               <button
                 type="button"
@@ -212,25 +247,22 @@ export function IdeWorkbenchView() {
               >
                 <GitCompare size={13} /> Diff View
               </button>
+              <button
+                type="button"
+                className={centerTab === "conflicts" ? "active" : ""}
+                onClick={() => setCenterTab("conflicts")}
+              >
+                <AlertTriangle size={13} /> Conflicts ({conflicts.length})
+              </button>
             </div>
-            <button
-              className="btn small primary"
-              type="button"
-              disabled={!selectedFile}
-              onClick={saveFile}
-            >
-              Save
-            </button>
+            <Badge tone="muted">Read-only</Badge>
           </div>
 
           {centerTab === "editor" ? (
-            <textarea
-              className="ide-textarea"
-              aria-label="Code editor"
-              value={editorText}
-              onChange={(e) => setEditorText(e.target.value)}
-            />
-          ) : (
+            <pre className="ide-editor" aria-label="Read-only file preview">
+              {editorText}
+            </pre>
+          ) : centerTab === "diff" ? (
             <div className="ide-editor">
               {diffLines.map((line, i) => (
                 <div
@@ -241,6 +273,50 @@ export function IdeWorkbenchView() {
                   <span>{line}</span>
                 </div>
               ))}
+            </div>
+          ) : (
+            <div className="ide-tree" aria-label="Git merge conflicts">
+              {conflicts.length === 0 ? (
+                <EmptyState title="No merge conflicts" how="Working tree is clean for this workspace." />
+              ) : (
+                conflicts.map((conflict) => {
+                  const busy = resolvingPath === conflict.path;
+                  return (
+                    <div key={conflict.path} className="item">
+                      <div className="grow">
+                        <div className="title path">{conflict.path}</div>
+                        {conflict.status ? <div className="meta">{conflict.status}</div> : null}
+                      </div>
+                      <div className="row">
+                        <button
+                          className="btn small"
+                          type="button"
+                          disabled={busy}
+                          onClick={() => resolveConflict(conflict.path, "ours")}
+                        >
+                          Accept Ours
+                        </button>
+                        <button
+                          className="btn small"
+                          type="button"
+                          disabled={busy}
+                          onClick={() => resolveConflict(conflict.path, "theirs")}
+                        >
+                          Accept Theirs
+                        </button>
+                        <button
+                          className="btn small primary"
+                          type="button"
+                          disabled={busy}
+                          onClick={() => resolveConflict(conflict.path, "both")}
+                        >
+                          Accept Both
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
             </div>
           )}
 

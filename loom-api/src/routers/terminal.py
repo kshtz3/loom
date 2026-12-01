@@ -22,12 +22,12 @@ def _actor(request: Request) -> str | None:
     return getattr(request.state, "user_id", None)
 
 
-@router.get("/sessions")
+@router.get("/sessions", summary="List terminal sessions for a project")
 def list_sessions(project_id: str, include_closed: bool = False, db: Session = Depends(get_db)) -> list[dict]:
     return terminal_service.list_sessions(db, project_id, include_closed=include_closed)
 
 
-@router.post("/sessions")
+@router.post("/sessions", summary="Create a terminal session in a container")
 def create_session(
     project_id: str, body: CreateTerminalIn, request: Request, db: Session = Depends(get_db)
 ) -> dict:
@@ -36,12 +36,12 @@ def create_session(
     )
 
 
-@router.get("/sessions/{session_id}")
+@router.get("/sessions/{session_id}", summary="Get terminal session details")
 def get_session(project_id: str, session_id: str, db: Session = Depends(get_db)) -> dict:
     return terminal_service.get_session(db, project_id, session_id)
 
 
-@router.post("/sessions/{session_id}/exec")
+@router.post("/sessions/{session_id}/exec", summary="Execute a command in a terminal session")
 def exec_command(
     project_id: str,
     session_id: str,
@@ -54,12 +54,12 @@ def exec_command(
     )
 
 
-@router.post("/sessions/{session_id}/disconnect")
+@router.post("/sessions/{session_id}/disconnect", summary="Disconnect a terminal session")
 def disconnect_session(project_id: str, session_id: str, db: Session = Depends(get_db)) -> dict:
     return terminal_service.disconnect_session(db, project_id, session_id)
 
 
-@router.post("/sessions/{session_id}/close")
+@router.post("/sessions/{session_id}/close", summary="Close a terminal session")
 def close_session(
     project_id: str, session_id: str, request: Request, db: Session = Depends(get_db)
 ) -> dict:

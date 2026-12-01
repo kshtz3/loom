@@ -61,66 +61,75 @@ export function OrchestratorView() {
   };
 
   return (
-    <div className="split">
-      <Card title="PM Orchestrator Chat" sub="Plan work, inspect decisions, and coordinate parallel agents">
-        <div className="chat">
-          <div className="chat-log">
-            {messages.length === 0 ? (
-              <EmptyState title="Start a conversation" how="Ask the project orchestrator to inspect code, plan a feature, or check blockers." />
-            ) : (
-              messages.map((m, idx) => (
-                <div key={idx} className={`chat-msg ${m.role}`}>
-                  <span className="who">{m.role === "user" ? "You" : m.role === "error" ? "Error" : "Orchestrator"}</span>
-                  {m.text}
-                </div>
-              ))
-            )}
+    <div className="stack section-gap">
+      <div className="view-head">
+        <div>
+          <h1>PM Orchestrator</h1>
+          <p className="muted small">Coordinate parallel agents and decompose objectives into missions.</p>
+        </div>
+      </div>
+
+      <div className="split">
+        <Card title="Orchestrator Chat" sub="Plan work and inspect agent decisions">
+          <div className="chat">
+            <div className="chat-log">
+              {messages.length === 0 ? (
+                <EmptyState title="Start a conversation" how="Ask the project orchestrator to inspect code, plan a feature, or check blockers." />
+              ) : (
+                messages.map((m, idx) => (
+                  <div key={idx} className={`chat-msg ${m.role}`}>
+                    <span className="who">{m.role === "user" ? "You" : m.role === "error" ? "Error" : "Orchestrator"}</span>
+                    {m.text}
+                  </div>
+                ))
+              )}
+            </div>
+            <form className="chat-form" onSubmit={sendChat}>
+              <textarea
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                placeholder="Message the orchestrator..."
+              />
+              <button className="btn primary" type="submit" disabled={busy || !activePid}>
+                <Send size={14} />
+                <span>Send</span>
+              </button>
+            </form>
           </div>
-          <form className="chat-form" onSubmit={sendChat}>
-            <textarea
-              value={chatInput}
-              onChange={(e) => setChatInput(e.target.value)}
-              placeholder="Message the orchestrator..."
-            />
+        </Card>
+
+        <Card title="Launch Mission" sub="Decompose an objective into milestones and parallel agent lanes">
+          <form className="form" onSubmit={startMission}>
+            <div className="field">
+              <span>Workspace</span>
+              <SearchableSelect
+                ariaLabel="Mission workspace"
+                value={activePid}
+                onChange={(val) => setTargetProject(val)}
+                placeholder="No projects"
+                options={projects.map((p) => ({
+                  value: p.id,
+                  label: p.name,
+                  subtitle: p.root_path,
+                }))}
+              />
+            </div>
+            <label className="field">
+              <span>Objective</span>
+              <textarea
+                value={objective}
+                onChange={(e) => setObjective(e.target.value)}
+                placeholder="Describe the feature, refactor, or bugfix goal..."
+                required
+              />
+            </label>
             <button className="btn primary" type="submit" disabled={busy || !activePid}>
-              <Send size={14} />
-              <span>Send</span>
+              <Sparkles size={14} />
+              <span>Plan &amp; Launch Mission</span>
             </button>
           </form>
-        </div>
-      </Card>
-
-      <Card title="Launch Mission" sub="Decompose an objective into milestones, tasks, and parallel agent lanes">
-        <form className="form" onSubmit={startMission}>
-          <div className="field">
-            <span>Workspace</span>
-            <SearchableSelect
-              ariaLabel="Mission workspace"
-              value={activePid}
-              onChange={(val) => setTargetProject(val)}
-              placeholder="No projects"
-              options={projects.map((p) => ({
-                value: p.id,
-                label: p.name,
-                subtitle: p.root_path,
-              }))}
-            />
-          </div>
-          <label className="field">
-            <span>Objective</span>
-            <textarea
-              value={objective}
-              onChange={(e) => setObjective(e.target.value)}
-              placeholder="Describe the feature, refactor, or bugfix goal..."
-              required
-            />
-          </label>
-          <button className="btn primary" type="submit" disabled={busy || !activePid}>
-            <Sparkles size={14} />
-            <span>Plan &amp; Launch Mission</span>
-          </button>
-        </form>
-      </Card>
+        </Card>
+      </div>
     </div>
   );
 }

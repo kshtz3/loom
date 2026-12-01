@@ -80,27 +80,28 @@ export function CommandCenterView() {
 
   return (
     <div className="stack section-gap">
-      <div className="row">
+      <div className="view-head">
         <div>
           <h1>Command Center</h1>
-          <p className="muted small">Multi-workspace IDE &amp; parallel agent control plane</p>
+          <p className="muted small">Multi-workspace IDE and parallel agent control plane.</p>
         </div>
-        <span className="spacer" />
-        <button className="btn" type="button" onClick={load}>
-          <RefreshCw size={14} />
-          <span>Refresh</span>
-        </button>
-        <button className="btn primary" type="button" onClick={() => navigate("/ide")}>
-          <Code2 size={14} />
-          <span>Open IDE Workbench</span>
-        </button>
+        <div className="row">
+          <button className="btn" type="button" onClick={load}>
+            <RefreshCw size={14} />
+            <span>Refresh</span>
+          </button>
+          <button className="btn primary" type="button" onClick={() => navigate("/ide")}>
+            <Code2 size={14} />
+            <span>Open IDE Workbench</span>
+          </button>
+        </div>
       </div>
 
       <div className="grid cols-4">
         <KpiCard
           label="Workspaces"
           value={projects.length}
-          hint={projectId ? `Focused: ${projectId}` : "All workspaces active"}
+          hint={projectId ? `Focused: ${shortId(projectId)}` : "All workspaces active"}
         />
         <KpiCard
           label="Parallel Agents"
@@ -137,7 +138,7 @@ export function CommandCenterView() {
           />
         ) : (
           <div className="agent-lanes">
-            {agents.slice(0, 8).map((ag) => {
+            {agents.slice(0, 6).map((ag) => {
               const running = ag.state === "connected" || ag.status === "running";
               const blocked = ag.status === "blocked" || ag.status === "failed";
               return (
@@ -154,13 +155,13 @@ export function CommandCenterView() {
                     </Badge>
                   </div>
                   <div className="muted small">
-                    {ag.runtime} {ag.model ? `• ${ag.model}` : ""} {ag.role_id ? `• ${ag.role_id}` : ""}
+                    {ag.runtime}{ag.model ? ` - ${ag.model}` : ""}
                   </div>
                   <div className="row">
                     <span className="entity-id">{shortId(ag.project_id || "global")}</span>
                     <span className="spacer" />
                     <button
-                      className="btn small"
+                      className="btn ghost small"
                       type="button"
                       onClick={() => {
                         if (ag.project_id) setProjectId(ag.project_id);
@@ -179,12 +180,12 @@ export function CommandCenterView() {
       </Card>
 
       <div className="split">
-        <Card title="Live Event Stream" sub="Recent orchestration, tool, and workspace activity">
+        <Card title="Live Event Stream" sub="Recent orchestration and workspace activity">
           {events.length === 0 ? (
             <EmptyState title="No recent events" how="Dispatch tasks or start an agent run to see live events." />
           ) : (
             <div className="feed">
-              {events.slice(0, 20).map((ev, idx) => (
+              {events.slice(0, 8).map((ev, idx) => (
                 <div key={ev.id || `${ev.kind}-${idx}`} className="feed-item">
                   <span className="feed-time">{relTime(ev.created_at)}</span>
                   <span className="feed-kind">{ev.kind}</span>
@@ -196,17 +197,18 @@ export function CommandCenterView() {
         </Card>
 
         <div className="stack">
-          <Card title="Daily Brief & Attention" sub="What stalled, what needs review, quick jump">
+          <Card title="Attention" sub="Blocked tasks and pending reviews">
             {blockedTasks.length === 0 && reviewTasks.length === 0 ? (
               <EmptyState title="All clear" how="No blocked tasks or pending reviews." />
             ) : (
               <ul className="list attention">
-                {[...blockedTasks, ...reviewTasks].slice(0, 6).map((t) => (
+                {[...blockedTasks, ...reviewTasks].slice(0, 5).map((t) => (
                   <li key={t.id} className="item">
                     <div className="grow">
                       <div className="title">{t.title}</div>
                       <div className="meta">
-                        {t.project_id} • {t.status} {t.assigned_agent_name ? `• ${t.assigned_agent_name}` : ""}
+                        {shortId(t.project_id)} - {t.status}
+                        {t.assigned_agent_name ? ` - ${t.assigned_agent_name}` : ""}
                       </div>
                     </div>
                     <button className="btn small" type="button" onClick={() => navigate("/tasks")}>
@@ -220,7 +222,7 @@ export function CommandCenterView() {
 
           <Card
             title="Workspaces"
-            sub="Jump straight into any project IDE"
+            sub="Jump into a project IDE"
             actions={
               <button className="btn small" type="button" onClick={() => navigate("/projects")}>
                 All Projects
@@ -231,7 +233,7 @@ export function CommandCenterView() {
               <EmptyState title="No workspaces yet" how="Create a project in Projects to start." />
             ) : (
               <ul className="list">
-                {projects.slice(0, 5).map((p) => (
+                {projects.slice(0, 4).map((p) => (
                   <li key={p.id} className="item">
                     <FolderKanban size={16} />
                     <div className="grow">
@@ -239,7 +241,7 @@ export function CommandCenterView() {
                       <div className="meta path">{p.root_path}</div>
                     </div>
                     <button
-                      className="btn small primary"
+                      className="btn small"
                       type="button"
                       onClick={() => {
                         setProjectId(p.id);

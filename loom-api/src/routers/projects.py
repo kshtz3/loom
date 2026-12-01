@@ -1,9 +1,13 @@
 """Projects and workspaces. Access is enforced centrally by the rbac middleware."""
+from pathlib import Path
+from typing import Any
+
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from lib.db import get_db
+from lib.exceptions import ValidationFailed
 from lib.schemas import ProjectIn, ProjectPatch
 from orchestrator import context
 from rbac import accounts
@@ -25,6 +29,25 @@ class WorkspaceFolderIn(BaseModel):
 class WorkspaceImportIn(BaseModel):
     workspace_path: str | None = None
     folders: list[WorkspaceFolderIn] | None = None
+
+
+class WorkspaceSyncIn(BaseModel):
+    workspace_path: str | None = None
+    workspace_json: str | None = None
+    folders: list[WorkspaceFolderIn] | None = None
+    apply: bool = True
+    archive_removed: bool = False
+
+
+class WorkspaceSyncOut(BaseModel):
+    added: list[dict[str, Any]]
+    removed: list[dict[str, Any]]
+    unchanged: list[str]
+    created: list[str]
+    archived: list[str]
+    applied: bool
+    total_folders: int
+    compose_override: str
 
 
 def _actor(request: Request) -> str:
@@ -58,6 +81,31 @@ def import_workspace(body: WorkspaceImportIn, request: Request, db: Session = De
             for f in (body.folders or [])
         ]
     return vscode_workspace.import_workspace_folders(db, folders, actor=_actor(request))
+
+
+@router.post(
+    "/sync-workspace",
+    summary="Compute and optionally apply a .code-workspace folder sync plan",
+    response_model=WorkspaceSyncOut,
+)
+def sync_workspace(body: WorkspaceSyncIn, request: Request, db: Session = Depends(get_db)) -> dict[str, Any]:
+    if body.workspace_path:
+        folders = vscode_workspace.resolve_workspace_folders(Path(body.workspace_path))
+    elif body.workspace_json:
+        parsed = vscode_workspace.parse_workspace_json(body.workspace_json)
+        folders = vscode_workspace.resolve_folder_entries(parsed["folders"])
+    elif body.folders is not None:
+        raw = [{"path": f.path, "name": f.name} for f in body.folders]
+        folders = vscode_workspace.resolve_folder_entries(raw)
+    else:
+        raise ValidationFailed("workspace_path, workspace_json, or folders is required", field="workspace_path")
+    return vscode_workspace.sync_workspace_folders(
+        db,
+        folders,
+        apply=body.apply,
+        archive_removed=body.archive_removed,
+        actor=_actor(request),
+    )
 
 
 @router.get("/{project_id}", summary="Read one project")

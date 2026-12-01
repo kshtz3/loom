@@ -130,7 +130,11 @@ def container_stats(project_id: str, container_id: str, db: Session = Depends(ge
     return service.plain_manager(db, project_id).stats(project_id, container_id)
 
 
-@router.get(BASE + "/{container_id}/logs/stream", summary="Follow the container log as Server-Sent Events")
+@router.get(
+    BASE + "/{container_id}/logs/stream",
+    summary="Follow the container log as Server-Sent Events",
+    responses={200: {"description": "SSE container log stream", "content": {"text/event-stream": {}}}},
+)
 def stream_logs(project_id: str, container_id: str, tail: int = Query(default=50, ge=0, le=5000),
                 db: Session = Depends(get_db)) -> StreamingResponse:
     manager = service.plain_manager(db, project_id)
@@ -145,8 +149,11 @@ def stream_logs(project_id: str, container_id: str, tail: int = Query(default=50
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
-@router.get(BASE + "/{container_id}/stats/stream",
-            summary="CPU, memory, pids, disk and ports as Server-Sent Events, refreshed at most 5 seconds apart")
+@router.get(
+    BASE + "/{container_id}/stats/stream",
+    summary="CPU, memory, pids, disk and ports as Server-Sent Events, refreshed at most 5 seconds apart",
+    responses={200: {"description": "SSE container stats stream", "content": {"text/event-stream": {}}}},
+)
 def stream_stats(project_id: str, container_id: str, db: Session = Depends(get_db)) -> StreamingResponse:
     manager = service.plain_manager(db, project_id)
     manager.inspect(project_id, container_id)

@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from runtime.http import Reply, Unreachable, check_url, post_json
+from runtime.http import Reply, Unreachable, check_url, make_traceparent, post_json
 from runtime.stop import AuthRejected, StopRequested, is_auth_reply, is_stop_reply
 
 PROTOCOL_VERSION = "2025-03-26"
@@ -37,20 +37,23 @@ class McpError(Exception):
 
 
 class McpClient:
-    def __init__(self, url: str, token: str, timeout: float = 30.0) -> None:
+    def __init__(self, url: str, token: str, timeout: float = 30.0, traceparent: str | None = None) -> None:
         self._url = check_url(url)
         self._token = token
         self._timeout = timeout
         self._session = ""
         self._ready = False
         self._next_id = 0
+        self.traceparent = make_traceparent(traceparent)
 
     def _rpc(self, method: str, params: dict[str, Any], notify: bool = False) -> Any:
         payload: dict[str, Any] = {"jsonrpc": "2.0", "method": method, "params": params}
         if not notify:
             self._next_id += 1
             payload["id"] = self._next_id
-        extra = {"Mcp-Session-Id": self._session} if self._session else {}
+        extra: dict[str, str] = {"traceparent": make_traceparent(self.traceparent)}
+        if self._session:
+            extra["Mcp-Session-Id"] = self._session
         try:
             reply = post_json(self._url, payload, self._token, self._timeout, extra)
         except Unreachable as err:

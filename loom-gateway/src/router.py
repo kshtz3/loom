@@ -23,6 +23,8 @@ from providers.wire_errors import ProviderError
 from registry import PROVIDER_OLLAMA, ModelRegistry, Route
 from routing.health import HealthTracker
 from routing.planner import PRIMARY_ROLES, Need, capability_gap, need_for, ordered_routes
+from routing.policy import VALID_POLICIES, PolicyEngine
+from routing.telemetry import GenAISpan, TelemetryRecorder, build_genai_attributes
 
 T = TypeVar("T")
 ROLE_EMBEDDING = "embedding"
@@ -113,12 +115,20 @@ class ModelRouter:
                  headroom: Callable[[str], bool] = lambda provider: True,
                  budget_ok: Callable[[Route], bool] = lambda route: True,
                  on_fallback: Callable[[FallbackEvent], None] | None = None,
-                 broker: Broker | None = None) -> None:
+                 broker: Broker | None = None,
+                 policy: str = "default",
+                 policy_engine: PolicyEngine | None = None,
+                 telemetry: TelemetryRecorder | None = None) -> None:
+        if policy not in VALID_POLICIES:
+            raise ValueError(f"unknown routing policy: {policy}")
         self.providers = dict(providers)
         self.broker = broker
         self.registry = registry
         self.role_routes = role_routes
         self.health = health or HealthTracker()
+        self.policy = policy
+        self.policy_engine = policy_engine or PolicyEngine()
+        self.telemetry = telemetry or TelemetryRecorder()
         self._headroom = headroom
         self._budget_ok = budget_ok
         self._on_fallback = on_fallback
@@ -136,6 +146,8 @@ class ModelRouter:
             return "no_credential" if route.provider != PROVIDER_OLLAMA else "no_provider"
         if not self.health.is_healthy(route):
             return "unhealthy"
+        if not self.policy_engine.is_available(route):
+            return "circuit_open"
         if not brokered and route.provider != PROVIDER_OLLAMA and not self._headroom(route.provider):
             return "no_headroom"
         if not self._budget_ok(route):
@@ -143,10 +155,13 @@ class ModelRouter:
         return capability_gap(self.registry.get(route.provider, route.model), need)
 
     def plan(self, role: str, need: Need, preference: Route | None = None,
-             ctx: CallContext | None = None) -> tuple[list[Route], list[Route], list[Attempt]]:
+             ctx: CallContext | None = None, *, policy: str | None = None) -> tuple[list[Route], list[Route], list[Attempt]]:
         """Return the ordered routes, the usable ones among them, and a skip record for the rest."""
+        active_policy = policy or self.policy
         ordered = ordered_routes(role, self.role_routes, self.registry,
                                  None if role in PRIMARY_ROLES else preference)
+        if active_policy != "default":
+            ordered = self.policy_engine.rank_routes(ordered, self.registry, active_policy, preference)
         usable: list[Route] = []
         skipped: list[Attempt] = []
         for route in ordered:
@@ -166,25 +181,63 @@ class ModelRouter:
                                lambda built, lease: op(built, route, lease))
 
     def _run(self, role: str, need: Need, preference: Route | None,
-             op: Callable[[Provider, Route, Lease], T], ctx: CallContext | None = None) -> Routed[T]:
-        ordered, usable, attempts = self.plan(role, need, preference, ctx)
+             op: Callable[[Provider, Route, Lease], T], ctx: CallContext | None = None,
+             *, operation: str = "chat", policy: str | None = None) -> Routed[T]:
+        ordered, usable, attempts = self.plan(role, need, preference, ctx, policy=policy)
         for route in usable:
+            started = time.monotonic()
             try:
                 result = self._execute(route, ctx, op)
             except LoomError as exc:
+                latency_ms = (time.monotonic() - started) * 1000
                 kind = _kind_of(exc)
                 attempts.append(Attempt(route.provider, route.model, kind))
                 self._count_failure(route, kind)
+                self._record_telemetry(role, route, operation, None, False, latency_ms, error_kind=kind)
                 if kind in NOT_FALLBACK_KINDS:
                     raise
                 continue
+            latency_ms = (time.monotonic() - started) * 1000
             self.health.record_success(route)
-            return self._routed(result, role, ordered, route, attempts)
+            self.policy_engine.record_success(route, latency_ms)
+            routed = self._routed(result, role, ordered, route, attempts)
+            self._record_telemetry(role, route, operation, result, routed.fallback, latency_ms)
+            return routed
         raise NoRouteAvailable(role, attempts)
 
     def _count_failure(self, route: Route, kind: str) -> None:
         if kind not in NOT_HEALTH_KINDS:
             self.health.record_failure(route)
+            self.policy_engine.record_failure(route)
+
+    def _record_telemetry(
+        self,
+        role: str,
+        route: Route,
+        operation: str,
+        result: object,
+        fallback: bool,
+        latency_ms: float,
+        *,
+        error_kind: str | None = None,
+    ) -> None:
+        usage = getattr(result, "usage", None)
+        response_model = getattr(result, "model", "") if isinstance(getattr(result, "model", None), str) else ""
+        finish_reason = getattr(result, "finish_reason", "") if isinstance(getattr(result, "finish_reason", None), str) else ""
+        attrs = build_genai_attributes(
+            route.provider,
+            route.model,
+            operation,
+            usage=usage,
+            response_model=response_model,
+            finish_reason=finish_reason,
+            role=role,
+            fallback=fallback,
+            latency_ms=latency_ms,
+        )
+        status = "error" if error_kind else "ok"
+        self.telemetry.record(GenAISpan(operation=operation, attributes=attrs, status=status,
+                                        latency_ms=latency_ms, error_kind=error_kind))
 
     def _routed(self, result: T, role: str, ordered: list[Route], served: Route,
                 attempts: list[Attempt]) -> Routed[T]:
@@ -203,16 +256,16 @@ class ModelRouter:
             self._on_fallback(event)
 
     def complete(self, role: str, request: CompletionRequest, preference: Route | None = None,
-                 ctx: CallContext | None = None) -> Routed[CompletionResult]:
+                 ctx: CallContext | None = None, *, policy: str | None = None) -> Routed[CompletionResult]:
         def op(provider: Provider, route: Route, lease: Lease) -> CompletionResult:
             result = provider.complete(replace(request, model=route.model))
             lease.record(result.usage, result.model)
             return result
 
-        return self._run(role, need_for(role, request), preference, op, ctx)
+        return self._run(role, need_for(role, request), preference, op, ctx, operation="chat", policy=policy)
 
     def embed(self, request: EmbeddingRequest, preference: Route | None = None,
-              ctx: CallContext | None = None) -> Routed[EmbeddingResult]:
+              ctx: CallContext | None = None, *, policy: str | None = None) -> Routed[EmbeddingResult]:
         need = Need(ROLE_EMBEDDING, sum(len(t) for t in request.inputs) // 4 + 1)
 
         def op(provider: Provider, route: Route, lease: Lease) -> EmbeddingResult:
@@ -220,10 +273,10 @@ class ModelRouter:
             lease.record(result.usage, result.model)
             return result
 
-        return self._run(ROLE_EMBEDDING, need, preference, op, ctx)
+        return self._run(ROLE_EMBEDDING, need, preference, op, ctx, operation="embeddings", policy=policy)
 
     def stream(self, role: str, request: CompletionRequest, preference: Route | None = None,
-               ctx: CallContext | None = None) -> RoutedStream:
+               ctx: CallContext | None = None, *, policy: str | None = None) -> RoutedStream:
         """Start a stream. Failure before the first chunk falls back; after it the error reaches the caller."""
         def start(provider: Provider, route: Route,
                   lease: Lease) -> tuple[CompletionChunk | None, Iterator[CompletionChunk]]:
@@ -231,7 +284,7 @@ class ModelRouter:
             first = next(chunks, None)
             return first, _metered(first, chunks, lease)
 
-        routed = self._run(role, need_for(role, request), preference, start, ctx)
+        routed = self._run(role, need_for(role, request), preference, start, ctx, operation="stream", policy=policy)
         first, rest = routed.result
         route = routed.route
 
@@ -254,13 +307,17 @@ class ModelRouter:
             provider = self.providers.get(route.provider)
             if provider is None:
                 continue
-            if route.provider != PROVIDER_OLLAMA and self.health.is_healthy(route):
+            if route.provider != PROVIDER_OLLAMA and self.health.is_healthy(route) and self.policy_engine.is_available(route):
                 continue
             try:
                 ok = bool(check(provider, route))
             except LoomError:
                 ok = False
             self.health.record_probe(route, ok)
+            if ok:
+                self.policy_engine.record_success(route)
+            else:
+                self.policy_engine.record_failure(route)
 
 
 def _metered(first: CompletionChunk | None, rest: Iterator[CompletionChunk], lease: Lease) -> Iterator[CompletionChunk]:

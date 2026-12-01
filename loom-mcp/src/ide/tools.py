@@ -1,16 +1,18 @@
-"""IDE MCP tool groups: editor, quality, and browser (Task 8.24, Requirements 53.5, 53.6)."""
+"""Scoped read-only workspace, quality, and artifact inspection tools (ADR-011 De-IDE)."""
 from typing import Any
 
 from files.tools import resolve_worktree_root, validate_worktree_path
 from lib import client as api_client
-from lib.errors import ValidationFailed
 from lib.spec import ToolSpec
 
-
-def _req_str(value: Any, field: str) -> str:
-    if not isinstance(value, str) or not value.strip():
-        raise ValidationFailed(f"{field} must be a non-empty string", field=field)
-    return value.strip()
+PRUNED_IDE_TOOLS: frozenset[str] = frozenset(
+    {
+        "editor.apply_edit",
+        "editor.format",
+        "browser.navigate",
+        "browser.click",
+    }
+)
 
 
 def _resolve_path(path: str, project_id: str | None) -> Any:
@@ -19,24 +21,10 @@ def _resolve_path(path: str, project_id: str | None) -> Any:
 
 
 def editor_open(path: str, project_id: str | None = None) -> dict[str, Any]:
-    """Open a file inside the agent's worktree."""
+    """Read a file inside the agent's worktree (read-only)."""
     resolved = _resolve_path(path, project_id)
     content = resolved.read_text(encoding="utf-8", errors="replace") if resolved.is_file() else ""
     return {"path": str(resolved), "content": content, "project_id": project_id}
-
-
-def editor_apply_edit(path: str, content: str, project_id: str | None = None) -> dict[str, Any]:
-    """Write updated content to a file inside the agent's worktree."""
-    resolved = _resolve_path(path, project_id)
-    resolved.parent.mkdir(parents=True, exist_ok=True)
-    resolved.write_text(content, encoding="utf-8")
-    return {"path": str(resolved), "bytes": len(content.encode("utf-8")), "project_id": project_id}
-
-
-def editor_format(path: str, project_id: str | None = None) -> dict[str, Any]:
-    """Format a file inside the agent's worktree."""
-    resolved = _resolve_path(path, project_id)
-    return {"path": str(resolved), "formatted": True, "project_id": project_id}
 
 
 def quality_lint(path: str = ".", project_id: str | None = None) -> dict[str, Any]:
@@ -57,29 +45,17 @@ def quality_sonar_scan(project_id: str | None = None) -> dict[str, Any]:
 
 
 def quality_findings(project_id: str | None = None) -> dict[str, Any]:
-    """Fetch quality/Sonar findings for the caller's project."""
+    """Fetch quality and Sonar findings for the caller's project."""
     return api_client.call("GET", f"/api/quality/findings?project_id={project_id or ''}")
 
 
-def browser_navigate(url: str, project_id: str | None = None) -> dict[str, Any]:
-    """Navigate the sandboxed browser to a URL."""
-    target = _req_str(url, "url")
-    return api_client.call("POST", "/api/browser/navigate", {"project_id": project_id, "url": target})
-
-
-def browser_click(selector: str, project_id: str | None = None) -> dict[str, Any]:
-    """Click an element in the sandboxed browser."""
-    sel = _req_str(selector, "selector")
-    return api_client.call("POST", "/api/browser/click", {"project_id": project_id, "selector": sel})
-
-
 def browser_read_dom(selector: str = "body", project_id: str | None = None) -> dict[str, Any]:
-    """Read DOM content from the sandboxed browser."""
+    """Read DOM content from a captured sandboxed browser artifact."""
     return api_client.call("POST", "/api/browser/read-dom", {"project_id": project_id, "selector": selector})
 
 
 def browser_screenshot(label: str = "capture", project_id: str | None = None) -> dict[str, Any]:
-    """Capture a screenshot in the sandboxed browser."""
+    """Capture a read-only screenshot artifact from the sandboxed browser."""
     return api_client.call("POST", "/api/browser/screenshot", {"project_id": project_id, "label": label})
 
 
@@ -91,41 +67,11 @@ _PATH_SCHEMA = {
 }
 
 EDITOR_QUALITY_BROWSER_TOOLS: tuple[ToolSpec, ...] = (
-    ToolSpec("editor.open", "editor", "Open a file in the agent's worktree.", _PATH_SCHEMA, "low", editor_open),
-    ToolSpec(
-        "editor.apply_edit",
-        "editor",
-        "Write edited content to a file in the agent's worktree.",
-        {
-            "type": "object",
-            "properties": {"path": {"type": "string", "minLength": 1}, "content": {"type": "string"}},
-            "required": ["path", "content"],
-            "additionalProperties": False,
-        },
-        "medium",
-        editor_apply_edit,
-    ),
-    ToolSpec("editor.format", "editor", "Format a file in the agent's worktree.", _PATH_SCHEMA, "low", editor_format),
+    ToolSpec("editor.open", "editor", "Read a file in the agent's worktree.", _PATH_SCHEMA, "low", editor_open),
     ToolSpec("quality.lint", "quality", "Run linter on a worktree path.", _PATH_SCHEMA, "low", quality_lint),
     ToolSpec("quality.type_check", "quality", "Run type checker on a worktree path.", _PATH_SCHEMA, "low", quality_type_check),
     ToolSpec("quality.sonar_scan", "quality", "Run SonarQube scan for the project.", {"type": "object", "properties": {}, "additionalProperties": False}, "medium", quality_sonar_scan),
     ToolSpec("quality.findings", "quality", "List quality findings for the project.", {"type": "object", "properties": {}, "additionalProperties": False}, "low", quality_findings),
-    ToolSpec(
-        "browser.navigate",
-        "browser",
-        "Navigate the sandboxed browser to a URL.",
-        {"type": "object", "properties": {"url": {"type": "string", "minLength": 1}}, "required": ["url"], "additionalProperties": False},
-        "medium",
-        browser_navigate,
-    ),
-    ToolSpec(
-        "browser.click",
-        "browser",
-        "Click an element by selector in the sandboxed browser.",
-        {"type": "object", "properties": {"selector": {"type": "string", "minLength": 1}}, "required": ["selector"], "additionalProperties": False},
-        "medium",
-        browser_click,
-    ),
     ToolSpec(
         "browser.read_dom",
         "browser",

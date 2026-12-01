@@ -8,9 +8,7 @@ import {
 import { NAV_GROUPS, ROUTES, navigate } from "../routes.ts";
 import { api } from "../core/api-client.ts";
 import {
-  THEME_OPTIONS,
-  pushToast, setProjectId, setState, setTheme, setToken, toggleSidebar, useConsoleStore,
-  type ThemeMode,
+  pushToast, setProjectId, setState, setToken, toggleSidebar, useConsoleStore,
 } from "../core/store.ts";
 import { SearchableSelect } from "../ui/searchable-select.tsx";
 import { Modal, ToastStack } from "../ui/shared.tsx";
@@ -35,18 +33,62 @@ const ICONS: Record<string, ReactNode> = {
   "/settings": <Settings size={16} />,
 };
 
-function HealthPills({ health }: { health: Record<string, unknown> | null }) {
-  if (!health) return <div className="pills"><span className="pill"><span className="dot" />Connecting...</span></div>;
+function SystemStatusPill({ health }: { health: Record<string, unknown> | null }) {
+  const [open, setOpen] = useState(false);
+
+  if (!health) {
+    return (
+      <div className="pills" aria-live="polite">
+        <span className="pill">
+          <span className="dot" />
+          Connecting...
+        </span>
+      </div>
+    );
+  }
+
   const apiOk = health.status === "ok" || health.ok === true;
   const dbOk = health.db !== false;
   const ollamaOk = health.ollama === true || health.ollama === "ok";
   const runnerCount = Number(health.runners_online ?? 0);
+  const healthy = apiOk && dbOk;
+  const tone = !healthy ? "bad" : ollamaOk && runnerCount > 0 ? "good" : "warn";
+  const summary = !healthy ? "Degraded" : "Healthy";
+  const breakdown = `API: ${apiOk ? "OK" : "Down"} | DB: ${dbOk ? "OK" : "Err"} | Ollama: ${ollamaOk ? "OK" : "Offline"} | Runners: ${runnerCount}`;
+
   return (
-    <div className="pills" aria-live="polite">
-      <span className={`pill ${apiOk ? "good" : "bad"}`}><span className={`dot ${apiOk ? "good" : "bad"}`} />API: <strong>{apiOk ? "OK" : "Down"}</strong></span>
-      <span className={`pill ${dbOk ? "good" : "bad"}`}><span className={`dot ${dbOk ? "good" : "bad"}`} />DB: <strong>{dbOk ? "OK" : "Err"}</strong></span>
-      <span className={`pill ${ollamaOk ? "good" : "warn"}`}><span className={`dot ${ollamaOk ? "good" : "warn"}`} />Ollama: <strong>{ollamaOk ? "OK" : "Offline"}</strong></span>
-      <span className={`pill ${runnerCount > 0 ? "good" : "warn"}`}><span className={`dot ${runnerCount > 0 ? "good" : "warn"}`} />Runners: <strong>{runnerCount}</strong></span>
+    <div className="pills status-wrap" aria-live="polite">
+      <button
+        type="button"
+        className={`pill ${tone}`}
+        title={breakdown}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span className={`dot ${tone}`} />
+        <span>System:</span>
+        <strong>{summary}</strong>
+      </button>
+      {open ? (
+        <div className="status-popover" role="status">
+          <div className="status-row">
+            <span>API</span>
+            <strong>{apiOk ? "OK" : "Down"}</strong>
+          </div>
+          <div className="status-row">
+            <span>Database</span>
+            <strong>{dbOk ? "OK" : "Err"}</strong>
+          </div>
+          <div className="status-row">
+            <span>Ollama</span>
+            <strong>{ollamaOk ? "OK" : "Offline"}</strong>
+          </div>
+          <div className="status-row">
+            <span>Runners</span>
+            <strong>{runnerCount}</strong>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -181,7 +223,6 @@ export function AppShell({
             <Menu size={16} />
           </button>
           <div className="project-switch">
-            <span>Workspace</span>
             <SearchableSelect
               ariaLabel="Project context"
               value={store.projectId}
@@ -205,22 +246,9 @@ export function AppShell({
             <span>Search or jump...</span>
             <span className="kbd">Ctrl+K</span>
           </button>
-          <HealthPills health={store.health} />
-          <div className="theme-switch">
-            <span>Theme</span>
-            <SearchableSelect
-              ariaLabel="Color theme"
-              value={store.theme}
-              onChange={(val) => setTheme(val as ThemeMode)}
-              options={THEME_OPTIONS.map((t) => ({
-                value: t.id,
-                label: t.label,
-                subtitle: t.subtitle,
-              }))}
-            />
-          </div>
+          <SystemStatusPill health={store.health} />
           <button
-            className={`btn danger-outline ${store.estopActive ? "on" : ""}`}
+            className={store.estopActive ? "btn danger-outline on" : "btn ghost small"}
             type="button"
             onClick={() => setEstopModal(true)}
           >

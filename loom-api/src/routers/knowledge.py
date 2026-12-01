@@ -5,10 +5,13 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from knowledge import store
+from knowledge import ast_indexer, store
 from lib.db import get_db
+from services import projects
 
-router = APIRouter(prefix="/api/knowledge", tags=["knowledge"])
+router = APIRouter(tags=["knowledge"])
+_knowledge_router = APIRouter(prefix="/api/knowledge", tags=["knowledge"])
+_project_knowledge_router = APIRouter(prefix="/api/projects/{project_id}/knowledge", tags=["knowledge"])
 
 
 class KnowledgeRecordOut(BaseModel):
@@ -74,7 +77,42 @@ class ConsolidateOut(BaseModel):
     removed_count: int
 
 
-@router.get(
+class GraphNodeOut(BaseModel):
+    """AST symbol node scoped to a single project."""
+
+    project_id: str
+    symbol: str
+    name: str
+    kind: str
+    file_path: str
+    lineno: int
+    end_lineno: int | None = None
+
+
+class GraphEdgeOut(BaseModel):
+    """AST import or call edge scoped to a single project."""
+
+    project_id: str
+    source: str
+    target: str
+    kind: str
+    file_path: str
+    lineno: int
+
+
+class CodeGraphOut(BaseModel):
+    """Project-scoped AST symbol and call/import graph response."""
+
+    project_id: str
+    symbol: str | None = None
+    depth: int
+    nodes: list[GraphNodeOut]
+    edges: list[GraphEdgeOut]
+    total_nodes: int
+    total_edges: int
+
+
+@_knowledge_router.get(
     "/search",
     response_model=KnowledgeSearchOut,
     summary="Search project-scoped knowledge truncated to a token budget",
@@ -104,7 +142,7 @@ def search_knowledge(
     }
 
 
-@router.post(
+@_knowledge_router.post(
     "/findings",
     status_code=201,
     response_model=KnowledgeRecordOut,
@@ -124,7 +162,7 @@ def write_finding(body: WriteFindingIn, db: Session = Depends(get_db)) -> dict[s
     return store.serialize_record(record)
 
 
-@router.post(
+@_knowledge_router.post(
     "/index",
     status_code=201,
     response_model=KnowledgeRecordOut,
@@ -144,7 +182,7 @@ def index_knowledge(body: IndexKnowledgeIn, db: Session = Depends(get_db)) -> di
     return store.serialize_record(record)
 
 
-@router.post(
+@_knowledge_router.post(
     "/consolidate",
     response_model=ConsolidateOut,
     summary="Consolidate duplicate knowledge records within a project",
@@ -154,7 +192,7 @@ def consolidate_knowledge(body: ConsolidateIn, db: Session = Depends(get_db)) ->
     return store.consolidate_duplicates(db, project_id=body.project_id)
 
 
-@router.get(
+@_knowledge_router.get(
     "/{record_id}",
     response_model=KnowledgeRecordOut,
     summary="Get a single knowledge record scoped to a project",
@@ -167,3 +205,46 @@ def get_knowledge_entry(
     """Retrieve one knowledge record strictly within project_id."""
     record = store.get_record(db, project_id=project_id, record_id=record_id)
     return store.serialize_record(record)
+
+
+@_project_knowledge_router.get(
+    "/graph",
+    response_model=CodeGraphOut,
+    summary="Query the project-scoped AST symbol and call/import graph",
+)
+def get_project_knowledge_graph(
+    project_id: str,
+    symbol: str | None = Query(default=None, max_length=240),
+    depth: int = Query(default=1, ge=0, le=5),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Return AST symbol nodes and call/import edges strictly for project_id."""
+    project = projects.get(db, project_id)
+    graph = ast_indexer.index_project_directory(project.root_path, project_id=project.id)
+    if symbol and symbol.strip():
+        result = ast_indexer.query_graph_neighbors(
+            graph,
+            project_id=project.id,
+            symbol=symbol.strip(),
+            depth=depth,
+        )
+        nodes = [*result["matched_nodes"], *result["neighbor_nodes"]]
+        edges = result["edges"]
+        queried_symbol: str | None = result["symbol"]
+    else:
+        nodes = graph["nodes"]
+        edges = graph["edges"]
+        queried_symbol = None
+    return {
+        "project_id": project.id,
+        "symbol": queried_symbol,
+        "depth": depth,
+        "nodes": nodes,
+        "edges": edges,
+        "total_nodes": len(nodes),
+        "total_edges": len(edges),
+    }
+
+
+router.include_router(_knowledge_router)
+router.include_router(_project_knowledge_router)

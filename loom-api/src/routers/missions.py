@@ -10,21 +10,21 @@ from rbac import accounts
 router = APIRouter(prefix="/api/missions", tags=["missions"])
 
 
-@router.get("")
+@router.get("", summary="List missions visible to the caller")
 def list_missions(request: Request, project_id: str | None = None, db: Session = Depends(get_db)) -> list[dict]:
     return missions.list_missions(db, project_id, accounts.visible_project_ids(db, request.state.principal))
 
 
-@router.post("")
+@router.post("", summary="Submit a new mission")
 def submit_mission(body: MissionIn, db: Session = Depends(get_db)) -> dict:
     return missions.submit(db, body)
 
 
-@router.get("/{mission_id}")
+@router.get("/{mission_id}", summary="Get mission details")
 def mission_detail(mission_id: str, db: Session = Depends(get_db)) -> dict:
     return missions.detail(db, mission_id)
 
 
-@router.post("/{mission_id}/cancel")
+@router.post("/{mission_id}/cancel", summary="Cancel a mission")
 def cancel_mission(mission_id: str, db: Session = Depends(get_db)) -> dict:
     return missions.cancel(db, mission_id)
