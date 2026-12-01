@@ -702,7 +702,7 @@ Ordering principles:
 
   - [ ] 9.1e Enforce 4-rule button hierarchy and UX micro-interactions across all views
     - Audit every view in `loom-console/src/views/` to enforce 1 Primary CTA per card/view, clear Secondary/Ghost/Destructive separation, Doherty-threshold (<400ms) loading/toast feedback, Fitts's law hit targets (>=36px), and WCAG contrast across all 13 themes
-    - Replace remaining raw `<select>` controls in `orchestrator-view.tsx` and `tasks-board.tsx` with `SearchableSelect` (done: no raw `<select>` remains in `loom-console/src`; the button hierarchy, 400 ms feedback and contrast audit of every view is still open, so this task stays unticked)
+    - Replace remaining raw `<select>` controls in `orchestrator-view.tsx` and `tasks-board.tsx` with `SearchableSelect` (done: no raw `<select>` remains in `loom-console/src`; the button hierarchy, 400 ms feedback and contrast audit of every view is still open, so this task stays unticked) (done: no raw `<select>` remains in `loom-console/src`; the button hierarchy, 400 ms feedback and contrast audit of every view is still open, so this task stays unticked)
     - _Prerequisites: 9.1c, 9.1d_
     - _Requirements: 37.4, 37.6_
 
@@ -714,7 +714,7 @@ Ordering principles:
 
   - [x] 9.3 Build the global Command Center dashboard view
     - Backend (`loom-api/src/routers/operations.py`, `telemetry.py`): expose aggregated `/api/dashboard/summary` returning active runs, per-project agent/worktree map, pending approvals count, failed executions, container health, AI token/cost totals, recent Git commits, and recent screenshots in a single query-optimized payload
-    - Backend delivered in FEAT-006 as `loom-api/src/routers/dashboard.py` (not `operations.py`) with `services/dashboard.py`; verified by `loom-api/tests/test_dashboard.py` (shape, project scope, 401). Frontend still open
+    - Backend delivered in FEAT-006 as `loom-api/src/routers/dashboard.py` (not `operations.py`) with `services/dashboard.py`; verified by `loom-api/tests/test_dashboard.py` (shape, project scope, 401). Frontend delivered in FEAT-007: `command-center.tsx` reads this one payload, refreshes 500 ms after a live SSE event and every 30 s
     - Frontend (`loom-console/src/views/command-center.tsx`): render glassmorphic KPI cards with radial health gauges, live Parallel Agent Map (agent, role, project, active worktree), Daily Brief (closed, stalled, pending approvals), recent screenshots, and SSE live-refresh within 2 seconds; load interactive within 3 seconds for 20 projects and alert within 10 seconds on failing service health
     - _Prerequisites: 9.1, 8.23_
     - _Requirements: 37.1, 33.5, 33.6, 37.7_
