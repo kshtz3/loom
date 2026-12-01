@@ -24,6 +24,7 @@ Every section below is owned by a milestone. A page is complete only when its li
 | Security | [security.md](security.md) | M10 |
 | Testing | [testing.md](testing.md) | M10 |
 | Deployment and operations | [operations.md](operations.md) | M10 |
+| Working environment | [environment.md](environment.md) | M10 |
 | Roadmap | [roadmap.md](roadmap.md) | M1 |
 | ADRs | [adr.md](adr.md) | M2 |
 | Risk register | [risk-register.md](risk-register.md) | M1 |
