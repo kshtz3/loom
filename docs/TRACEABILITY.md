@@ -37,11 +37,11 @@ Do not edit by hand. Regenerate with `python scripts/gen_traceability.py`.
 | 30 | BR-APPR-001 | Risk-classified approvals | `approvals` table; RBAC and Approval Model section; risk-classification table; separation-of-duties check | 5.1, 5.13, 9.6 | none |
 | 31 | BR-KILL-001 | Global kill switch | `kill_switch_state` table; Kill Switch section; Redis-mirrored hot-path check | 5.1, 5.12, 9.6 | none |
 | 32 | BR-AUD-001 | Audit log | `audit_log` table with restricted database role; indexed query path for BR-AUD-001.3's latency target | 4.4, 4.8, 9.10, 15.2 | 4.8, 9.10, 15.2 |
-| 33 | BR-OBS-001 | Observability | OpenTelemetry instrumentation (Decision 8); structured logging; Redis pub/sub event delivery (D-11 fix); health-check notification | 4.3, 4.11, 9.3, 10.12, 11.1, 14.2, 15.3 | 4.3, 4.11, 15.3 |
+| 33 | BR-OBS-001 | Observability | OpenTelemetry instrumentation (Decision 8); structured logging; Redis pub/sub event delivery (D-11 fix); health-check notification | 4.3, 4.11, 9.3, 10.12, 11.1, 14.2, 15.3 | 4.3, 4.11, 9.3, 15.3 |
 | 34 | BR-COST-001 | Cost management | `credential_usage` tracking; budget fields on `tasks`/`missions`/`credentials`; Property 9; console cost display | 6.8, 6.9, 9.10, 14.2 | 6.9, 9.10 |
 | 35 | BR-DR-001 | Backup and disaster recovery | Backup and Disaster Recovery section; encrypted/checksum-verified backups; CI restore test | 1.1, 1.5, 11.3 | 1.5, 11.3 |
 | 36 | BR-DATA-001 | Database migrations and ownership | Alembic migration strategy subsection; Hygiene_CI model/migration diff check; service-owned data boundaries | 4.4, 4.5, 8.34 | 4.5, 8.34 |
-| 37 | BR-UI-001 | Dashboard experience | `loom-console` component list; Decision 7; uniform response envelope (D-13 fix); provider/credential management UI | 4.3, 9.1, 9.3, 9.4, 9.6, 9.10, 9.11, 9.23, 12.3, 12.4 | 4.3, 9.10, 9.11 |
+| 37 | BR-UI-001 | Dashboard experience | `loom-console` component list; Decision 7; uniform response envelope (D-13 fix); provider/credential management UI | 4.3, 9.1, 9.3, 9.4, 9.6, 9.10, 9.11, 9.23, 12.3, 12.4 | 4.3, 9.3, 9.10, 9.11 |
 | 38 | BR-GOV-001 | Governance Rulebook and CI hygiene | `.agents/` Rulebook structure; Hygiene_CI checks (em-dash, root allow-list, line/function limits, env-var access, router layering); dependency register | 1.2, 1.3, 1.4, 3.2, 4.15, 4.16, 8.36 | 1.2, 1.4, 4.15, 4.16 |
 | 39 | BR-LIC-001 | Original code and licensing | Stack Research and Decision section; dependency register table; license-scan Hygiene_CI step | 1.3, 1.4, 3.1, 3.2 | 1.4 |
 | 40 | BR-DOC-001 | Documentation | OpenAPI auto-generation; ADR list below; documentation index (tracked as a deliverable, not a design artifact itself) | 2.1, 2.2, 3.1, 3.3, 8.29, 11.5, 11.8, 15.5 | 2.2, 3.3, 15.5 |
