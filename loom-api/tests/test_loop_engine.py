@@ -10,6 +10,7 @@ from main import app
 from models.coordination import Approval, WorkflowCheckpoint
 from models.comms import Event
 from models.project import Project
+from models.work import Mission
 from orchestrator import loop_engine
 from orchestrator.loop_engine import LOOP_PHASES, LoopConfig, PhaseResult
 
@@ -195,3 +196,36 @@ def test_orchestration_loop_routes(db) -> None:
     status_resp = client.get("/api/orchestrator/loop/status", params={"project_id": PROJ, "loop_id": "lp-route"})
     assert status_resp.status_code == 200
     assert status_resp.json()["phase"] == "research"
+
+
+def test_project_autonomy_mode_patch_route(db) -> None:
+    """PATCH /api/projects/{id}/autonomy-mode normalizes and persists every canonical mode."""
+    client = TestClient(app, headers=OPERATOR_HEADERS)
+    for mode in ("manual", "assisted", "supervised_autonomous", "autonomous_within_policy"):
+        resp = client.patch(f"/api/projects/{PROJ}/autonomy-mode", json={"autonomy_mode": mode})
+        assert resp.status_code == 200
+        assert resp.json() == {"project_id": PROJ, "autonomy_mode": mode}
+    assert client.patch(f"/api/projects/{PROJ}/autonomy-mode", json={"autonomy_mode": "reckless"}).status_code == 422
+    assert client.patch("/api/projects/missing-proj/autonomy-mode", json={"autonomy_mode": "manual"}).status_code == 404
+
+
+def test_mission_loop_route_reports_phases_and_checkpoints(db) -> None:
+    """GET /api/missions/{id}/loop exposes the phase list, state and recorded checkpoints for the stepper."""
+    db.add(Mission(id="m-loop", project_id=PROJ, goal="Loop mission", status="planning"))
+    db.commit()
+    client = TestClient(app, headers=OPERATOR_HEADERS)
+
+    before = client.get("/api/missions/m-loop/loop")
+    assert before.status_code == 200
+    assert before.json()["started"] is False
+    assert before.json()["phases"] == list(LOOP_PHASES)
+    assert before.json()["mission_id"] == "m-loop"
+
+    client.post("/api/orchestrator/loop/start", json={"project_id": PROJ, "goal": "g", "autonomy_mode": "manual"})
+    client.post("/api/orchestrator/loop/step", json={"project_id": PROJ, "operator_action": True})
+    after = client.get("/api/missions/m-loop/loop").json()
+    assert after["started"] is True
+    assert after["phase"] == "research"
+    assert [c["phase"] for c in after["checkpoints"]][0] == "initialized"
+
+    assert client.get("/api/missions/nope/loop").status_code == 404

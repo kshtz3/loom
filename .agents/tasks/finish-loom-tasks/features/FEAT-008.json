@@ -1,0 +1,22 @@
+{
+    "id":  "FEAT-008",
+    "type":  "feat",
+    "description":  "M9: 10.5 autonomous loop engine (fixes test_loop_engine), 10.6 wiring with autonomy-mode and loop endpoints and console stepper, optional 10.7 and 10.10, checkpoint 10.8.",
+    "status":  "completed",
+    "steps":  [
+                  "Read loom-api/src/loop and loom-api/tests/test_loop_engine.py; implement phases, modes and stopping conditions with persisted checkpoints.",
+                  "Add PATCH /api/projects/{id}/autonomy-mode and GET /api/missions/{id}/loop in routers/.",
+                  "Console autonomy selector and phase stepper.",
+                  "Table-driven tests plus one end-to-end test with a deterministic fake model; meta-skill gate test."
+              ],
+    "acceptance_criteria":  [
+                                "Every mode and stopping condition is tested"
+                            ],
+    "verification":  [
+                         "docker exec loom-api python -m pytest /app/tests -q -p no:cacheprovider",
+                         "cd loom-console; npm run build; npm test",
+                         "python -m hygiene.run_all"
+                     ],
+    "blocked_reason":  null,
+    "findings":  "Added PATCH /api/projects/{id}/autonomy-mode, GET /api/missions/{id}/loop (loop_engine.loop_view), console ui/loop-stepper.tsx in orchestrator-view, tests in test_loop_engine.py and loop-stepper.test.tsx. Ticked 10.6, 10.8, 10.10 (test_skill_meta_approval.py already covered the gate). Added open task 10.6a: default plan/verify/integrate handlers still generic, not wired to mission planner, verification, merge queue. Env lesson: a timed-out docker exec pytest leaves orphan pytest processes and loom_test sessions that deadlock later runs; kill them in the container (scan /proc for pytest) and pg_terminate_backend on loom_test only before rerunning."
+}

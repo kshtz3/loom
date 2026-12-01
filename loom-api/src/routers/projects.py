@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from lib.db import get_db
 from lib.exceptions import ValidationFailed
 from lib.schemas import ProjectIn, ProjectPatch
-from orchestrator import context
+from orchestrator import context, loop_engine
 from rbac import accounts
 from services import projects
 from workspace import vscode_workspace
@@ -19,6 +19,10 @@ router = APIRouter(prefix="/api/projects", tags=["projects"])
 
 class AgentIds(BaseModel):
     agent_ids: list[str]
+
+
+class AutonomyModeBody(BaseModel):
+    autonomy_mode: str
 
 
 class WorkspaceFolderIn(BaseModel):
@@ -117,6 +121,12 @@ def get_project(project_id: str, db: Session = Depends(get_db)) -> dict:
 def update_project(project_id: str, body: ProjectPatch, request: Request,
                    db: Session = Depends(get_db)) -> dict:
     return projects.update(db, project_id, body, _actor(request))
+
+
+@router.patch("/{project_id}/autonomy-mode", summary="Set the autonomy mode of a project")
+def set_autonomy_mode(project_id: str, body: AutonomyModeBody, request: Request,
+                      db: Session = Depends(get_db)) -> dict:
+    return loop_engine.set_autonomy_mode(db, project_id, body.autonomy_mode, actor=_actor(request))
 
 
 @router.post("/{project_id}/archive", summary="Archive a project")

@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from lib.db import get_db
 from lib.schemas import MissionIn
-from orchestrator import missions
+from orchestrator import loop_engine, missions
 from rbac import accounts
 
 router = APIRouter(prefix="/api/missions", tags=["missions"])
@@ -30,6 +30,10 @@ def mission_roster(mission_id: str, db: Session = Depends(get_db)) -> dict:
     return missions.roster(db, mission_id)
 
 
+@router.get("/{mission_id}/loop", summary="Autonomous loop state and phase checkpoints for the mission's project")
+def mission_loop(mission_id: str, loop_id: str | None = None, db: Session = Depends(get_db)) -> dict:
+    mission = missions.get(db, mission_id)
+    return {**loop_engine.loop_view(db, mission.project_id, loop_id), "mission_id": mission.id}
 @router.get("/{mission_id}", summary="Get mission details")
 def mission_detail(mission_id: str, db: Session = Depends(get_db)) -> dict:
     return missions.detail(db, mission_id)

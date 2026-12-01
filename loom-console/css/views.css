@@ -319,3 +319,8 @@ tr.expand-row td { background: var(--surface-subtle); }
 .tx-banner { display: flex; align-items: center; gap: var(--space-2); }
 .board-col.drop-target { border-color: var(--accent); }
 .gauge-row { display: flex; align-items: center; gap: var(--space-2); }
+.loop-stepper { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-3); }
+.loop-steps { display: flex; flex-wrap: wrap; gap: var(--space-1); list-style: none; margin: 0; padding: 0; }
+.loop-step { padding: var(--space-1) var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-pill); font-size: var(--text-xs); color: var(--muted); }
+.loop-step.done { color: var(--good); background: var(--good-soft); }
+.loop-step.current { color: var(--accent-2); background: var(--accent-soft); border-color: var(--accent); }

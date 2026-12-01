@@ -4,6 +4,7 @@ import { api } from "../core/api-client.ts";
 import { relTime } from "../core/format.ts";
 import { pushToast, useConsoleStore } from "../core/store.ts";
 import { navigate } from "../routes.ts";
+import { LoopStepper } from "../ui/loop-stepper.tsx";
 import { SearchableSelect } from "../ui/searchable-select.tsx";
 import { Badge, Card, EmptyState } from "../ui/shared.tsx";
 import { CollapsibleStepCard, TrajectoryPanel, type ReasoningStep } from "../ui/trajectory-panel.tsx";
@@ -279,6 +280,9 @@ export function OrchestratorView({
         </Card>
 
         <div className="stack">
+          <Card title="Autonomous Loop" sub="Ten-phase loop with persisted checkpoints">
+            <LoopStepper projectId={activePid} />
+          </Card>
           <Card title="Launch Mission" sub="Decompose an objective into milestones and parallel SDLC lanes">
             <form className="form" onSubmit={startMission}>
               <div className="field">

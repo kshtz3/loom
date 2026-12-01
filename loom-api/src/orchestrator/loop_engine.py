@@ -3,6 +3,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from approvals import risk as risk_policy
@@ -11,7 +12,7 @@ from killswitch import state as killswitch_state
 from lib.exceptions import ValidationFailed
 from lib.timeutil import utcnow
 from metering import budgets
-from models.coordination import Approval
+from models.coordination import Approval, WorkflowCheckpoint
 from models.project import Project
 from orchestrator import dispatcher
 from services import events, projects as project_service
@@ -291,6 +292,19 @@ def get_status(db: Session, project_id: str, loop_id: str | None = None) -> dict
     project = project_service.get(db, project_id)
     key = loop_key_for(project_id, loop_id)
     return _load_state(db, project, key, LoopConfig())
+
+
+def loop_view(db: Session, project_id: str, loop_id: str | None = None) -> dict[str, Any]:
+    """Loop state plus the ordered phase list and recorded checkpoints, for the console stepper."""
+    state = get_status(db, project_id, loop_id)
+    key = loop_key_for(project_id, loop_id)
+    rows = db.scalars(
+        select(WorkflowCheckpoint)
+        .where(WorkflowCheckpoint.workflow_type == LOOP_WORKFLOW, WorkflowCheckpoint.workflow_key == key)
+        .order_by(WorkflowCheckpoint.id)
+    )
+    recorded = [{"phase": r.phase, "at": r.created_at.isoformat() if r.created_at else None} for r in rows]
+    return {**state, "phases": list(LOOP_PHASES), "started": bool(recorded), "checkpoints": recorded}
 
 
 def step(

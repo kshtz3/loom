@@ -866,7 +866,7 @@ Ordering principles:
     - _Prerequisites: 8.11, 8.13, 10.4_
     - _Requirements: 20.1, 20.2, 20.3, 20.4, 20.5, 20.6, 20.7_
 
-  - [ ] 10.6 Wire the loop to the orchestrator, approvals, and console
+  - [x] 10.6 Wire the loop to the orchestrator, approvals, and console
     - Today the loop is reachable only through `PUT /api/orchestrator/loop/mode` and `POST /api/orchestrator/loop/start|step|run`, `GET /api/orchestrator/loop/status` in `routers/orchestration.py`; the two routes below do not exist yet
     - Backend (`loom-api/src/routers/missions.py`, `orchestrator/`): connect loop phases to Mission planning, task dispatch, independent verification, and task-branch integration; expose `PATCH /api/projects/{id}/autonomy-mode` and `GET /api/missions/{id}/loop`
     - Frontend (`loom-console/src/views/orchestrator-view.tsx`, `projects-view.tsx`): add autonomy mode selector (`SearchableSelect`) and live phase-stepper loop status indicator
@@ -875,13 +875,17 @@ Ordering principles:
 
   - [x]* 10.7 Write tests for loop modes and stopping conditions
     - Table-driven unit tests for every autonomy mode and stopping condition, plus one end-to-end loop integration test with a deterministic fake model
-    - Verified by `loom-api/tests/test_loop_engine.py` (`test_autonomy_mode_gating_table`, `test_stopping_conditions_escalate_with_summary`, `test_full_loop_integration_with_fake_model_and_checkpoints`). The 10.6 routes still need their own tests when 10.6 lands
+    - Verified by `loom-api/tests/test_loop_engine.py` (`test_autonomy_mode_gating_table`, `test_stopping_conditions_escalate_with_summary`, `test_full_loop_integration_with_fake_model_and_checkpoints`). 10.6 route tests are in the same file
     - _Prerequisites: 10.5, 10.6_
     - _Requirements: 20.3, 20.4, 20.5, 20.6, 20.7_
 
-  - [ ] 10.8 Checkpoint - Ensure autonomous loop tests and hygiene pass
+  - [x] 10.8 Checkpoint - Ensure autonomous loop tests and hygiene pass
     - Run `docker exec loom-api python -m pytest`, `python -m hygiene.run_all`, and verify Sonar quality gate on modified files
     - _Prerequisites: 10.5, 10.6, 10.7_
+
+  - [ ] 10.6a Drive Mission planning, integration and verification from the loop phases
+    - Replace the generic default handlers for plan, erify, integrate with calls into the mission planner, verification and merge queue; keep injected handlers for tests
+    - _Prerequisites: 10.6_
 
   - [x] 10.9 Implement skill outcome tracking and the meta-skill proposal workflow
     - Backend (`loom-api/src/skills/outcomes.py`, `routers/skills.py`): on every Attempt terminal state that activated one or more Skills, write one `skill_outcomes` row per `Skill_Activation` with Quality_Gate pass/fail, tokens consumed, cost, and retry count
@@ -890,7 +894,7 @@ Ordering principles:
     - _Prerequisites: 6.13, 6.16, 9.13_
     - _Requirements: 48.1, 48.2, 48.3_
 
-  - [ ]* 10.10 Write unit tests for the meta-skill approval gate
+  - [x]* 10.10 Write unit tests for the meta-skill approval gate
     - Assert a `pending` `Skill_Version` is never returned by `route_skills` before Approval and is eligible immediately after Approval
     - _Prerequisites: 10.9_
     - _Requirements: 48.3_
