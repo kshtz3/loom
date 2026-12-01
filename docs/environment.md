@@ -17,7 +17,7 @@ Verified on Windows 11 with PowerShell, branch `master`, on the day this file wa
 
 The full stack is already running and healthy: `loom-db`, `loom-redis` (Valkey), `loom-api`, `loom-api-scheduler`, `loom-mcp`, `loom-gateway`, `loom-console`, `loom-egress-proxy`, `loom-docker-proxy`, `loom-ollama`. Start missing services with `docker compose up -d <service>`. The SonarQube profile starts with `docker compose -f docker-compose.yml -f docker-compose.sonar.yml up -d`.
 
-Rules: never run `docker compose down -v`, never remove or recreate `loom_pg_data`, `loom_valkey_data` or any legacy-system volume. Volumes with the `content-factory_` and `conductor_` prefixes belong to other projects and are left alone.
+Rules: never run `docker compose down -v`, never remove or recreate `loom_pg_data`, `loom_valkey_data` or any legacy-system volume. Volumes that do not start with `loom_` belong to other projects and are left alone.
 
 SonarQube answers on `http://localhost:9100` (status UP, version 26.11). Its container health probe reports unhealthy even though the API is up. This was not investigated.
 
