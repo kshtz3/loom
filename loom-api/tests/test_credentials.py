@@ -30,12 +30,12 @@ def encryption_key(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def db():
     session = SessionLocal()
-    session.execute(text(f"TRUNCATE {CREDENTIAL_TABLES}"))
+    session.execute(text(f"TRUNCATE {CREDENTIAL_TABLES} CASCADE"))
     if session.get(Project, PROJECT) is None:
         session.add(Project(id=PROJECT, name="Cred", root_path="/projects/cred"))
     session.commit()
     yield session
-    session.execute(text(f"TRUNCATE {CREDENTIAL_TABLES}"))
+    session.execute(text(f"TRUNCATE {CREDENTIAL_TABLES} CASCADE"))
     session.commit()
     session.close()
 

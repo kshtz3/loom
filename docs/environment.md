@@ -58,27 +58,53 @@ Plain `python -m hygiene.run_all` without the three `LOOM_` variables fails with
 
 ## Baseline results
 
+After the FEAT-001 triage (current sources copied into the running `loom-api` container, see below):
+
 | Check | Result |
 |---|---|
 | `hygiene.run_all` | `hygiene: 0 finding(s)` (with the env above) |
-| `hygiene/tests` | 68 passed |
-| `scripts/automation/tests` | 10 passed |
-| `loom-mcp/tests` (host) | 59 passed, 3 errors (see below) |
-| loom-api (container) | 600 passed, 12 failed, 23 errors, 1 skipped |
-| loom-gateway (container) | 86 passed, 1 skipped |
-| loom-console `npm run build` | passes |
-| loom-console `npm test` | 39 passed in 7 files |
+| `hygiene/tests` | 69 passed |
+| `loom-mcp/tests` (host, `--basetemp`) | 62 passed |
+| loom-api (container) | 731 passed, 1 skipped |
+| Repository property tests (in the loom-api container) | 76 passed |
+| Repository backup and Sonar tests (host) | 19 passed |
 
-## Pre-existing failures (not caused by new work)
+## Triage of the earlier failures
 
-- loom-api, 12 failed: `test_loop_engine::test_orchestration_loop_routes`, `test_migration_roundtrip`, `test_starter_skills`, and five `test_sandbox_integration` tests (cross-sandbox isolation, mount path rejection, host path read and write, docker socket).
-- loom-api, 23 errors: setup errors in `test_credentials`, `test_gateway_internal` and `test_workspace_clone`. The first cause seen is a fixture that truncates `credential_pools` while `agents` references it (`cannot truncate a table referenced in a foreign key constraint`). The tests run against the live compose database, so they depend on its state. Not yet diagnosed further.
-- loom-mcp host run: 3 errors in `test_ide_tools` and `test_skills_tools`. They are `PermissionError` on pytest's temp directory, an environment ACL issue under the sandbox, not a code defect. The same tests may pass in the loom-mcp container or with a writable `--basetemp`.
+The earlier 12 failures and 23 errors had these causes. None was an assertion that got weaker.
 
+- Stale container image. The running `loom-api` image was built before the last commit, so 12 test modules failed at collection (`skills.outcomes`, `scheduler.throttle` and others missing). Copy current sources in before running tests until the image is rebuilt: `docker cp loom-api/src/. loom-api:/app/src/`, `docker cp loom-common/src/. loom-api:/app/src/`, `docker cp loom-api/tests/. loom-api:/app/tests/`, `docker cp skills loom-api:/app/skills`. Rebuilding is not free: the image runs `alembic upgrade head` at start and the live `loom` database is at `0019` while the code head is `0020`, so take a verified backup first.
+- Fixtures truncating credential tables while `agents` references `credential_pools` (`test_credentials`, `test_gateway_internal`, `test_workspace_clone`): the truncates now use `CASCADE`, like the other suites.
+- Code defect: worker containers asked for `seccomp=RuntimeDefault`, which Docker rejects (`Decoding seccomp profile failed`). Docker's name for its default filter is `builtin`; `containers/spec.py` now uses `seccomp=builtin`.
+- Test defects: `test_sandbox_integration` called an undefined `spec` and `pytest`, and asserted that the image's own `/etc/passwd` is unreadable and that the private `/tmp` tmpfs is read-only; it now checks that host and control-plane paths are absent and that the root filesystem refuses writes. `test_durable_engine` inserted `mission_runs` before flushing `missions`. `test_loop_engine` added middleware to the shared app after start; it now uses the operator header. `test_migration_roundtrip` hard-coded head `0018`, compared table totals with seeded counts and held a read lock that blocked the downgrade. `test_projects` posted to the stream-cookie route that was deliberately removed (see `test_stream_auth`). `test_checkpoint_replay_property` passed arguments in the wrong order.
+- Environment: `test_starter_skills` needs `skills/` in the image (the Dockerfile now copies it to `/app/skills`). The CetusGuard compose check moved to `hygiene/tests/test_compose_cetusguard.py`, because `docker-compose.yml` is excluded from every image.
+- Deadlocks: two suites running against `loom_test` at the same time deadlock. Run one suite at a time.
+- loom-mcp host errors were `PermissionError` on the default pytest temp directory. Use `--basetemp` (below).
+
+## More commands
+
+```powershell
+# loom-mcp on the host with a writable temp directory
+$env:LOOM_API_TOKEN = "test-operator-token-0001"
+$env:PYTHONPATH = "$PWD\loom-mcp\src;$PWD\loom-common\src"
+python -m pytest loom-mcp/tests -q -p no:cacheprovider --basetemp "$env:LOCALAPPDATA\Temp\loom-mcp-pytest"
+
+# Repository tests that import loom-api modules: run them in the loom-api container against loom_test
+docker exec loom-api sh -c "rm -rf /tmp/repo-tests && mkdir -p /tmp/repo-tests"
+docker cp tests/. loom-api:/tmp/repo-tests/
+docker cp scripts/verification/run_repo_tests.sh loom-api:/tmp/run_repo_tests.sh
+docker exec loom-api sh /tmp/run_repo_tests.sh test_leases_cas_property.py   # or any tests/*.py names
+
+# Repository tests for scripts (backup and Sonar) on the host
+$env:PYTHONPATH = "$PWD\scripts;$PWD\scripts\verification"
+python -m pytest tests/test_backup_tooling.py tests/test_sonar_bootstrap.py tests/test_sonar_gate.py -q -p no:cacheprovider --basetemp "$env:LOCALAPPDATA\Temp\loom-repo-pytest"
+```
+
+`run_repo_tests.sh` rewrites the database name to `loom_test` and refuses to run otherwise, because the repository tests have no conftest guarding the live database. `tests/security` and `tests/acceptance` import modules from several components and still do not run in one place.
 ## Not run, and why
 
-- `python scripts/verification/dod.py`: not run. It would run the loom-api suite again (about 3 minutes), the loom-agent image tests and the Sonar scan, and the loom-api step is known to fail until the failures above are triaged. Run it with `--skip-sonar` for local iteration only.
-- `tests/` (repository tests): fail at collection on the host (`No module named 'lib'`, `cannot import name 'settings' from 'config'`). They need per-component import paths and dependencies that the host Python 3.13 does not have. Not yet working outside `dod.py`'s own environment, so this is unresolved.
+- `python scripts/verification/dod.py`: not run. It would run the loom-api suite again (about 3 minutes), the loom-agent image tests and the Sonar scan, and its `pytest tests` step still fails at collection on the host (next item). Run it with `--skip-sonar` for local iteration only.
+- `tests/` (repository tests) as one host run: fails at collection (`No module named 'lib'`, `cannot import name 'settings' from 'config'`), so `dod.py`'s `Repository tests` step fails. The property tests and the script tests run with the commands above; `tests/security` and `tests/acceptance` are still unresolved.
 - Project virtualenv with each component's dev dependencies: not created. Host Python is 3.13 and there is no 3.12 interpreter on the host. Options: install Python 3.12 and create `.venv`, or keep running backend tests in containers.
 - Compose start for integration tests: the stack was already up, so no start or stop was attempted.
 - Sonar scan: not run. Only the server status was checked.

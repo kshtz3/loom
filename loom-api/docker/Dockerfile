@@ -10,6 +10,7 @@ COPY loom-api/migrations /app/migrations
 COPY loom-common/src /app/src
 COPY loom-api/src /app/src
 COPY loom-api/tests /app/tests
+COPY skills /app/skills
 COPY loom-console /app/console
 COPY scripts/require_verified_backup.py /app/scripts/require_verified_backup.py
 COPY .agents/approved_licenses.txt /app/approved_licenses.txt

@@ -29,7 +29,7 @@ async def _public(host: str, port: int) -> list[str]:
 def db(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "encryption_key", KEY)
     session = SessionLocal()
-    session.execute(text("TRUNCATE credential_usage, credential_pool_members, credential_pools, credentials"))
+    session.execute(text("TRUNCATE credential_usage, credential_pool_members, credential_pools, credentials CASCADE"))
     root = tmp_path / "workspaces"
     for pid in (PROJECT, OTHER):
         row = session.get(Project, pid) or Project(id=pid, name=pid, root_path=f"/projects/{pid}")

@@ -54,11 +54,11 @@ def test_run_step_runs_action_once_and_replays_result() -> None:
             calls["n"] += 1
             return {"value": calls["n"]}
 
-        result1 = checkpoints.run_step(session, WF, KEY, "step-2", "phase", action)
+        result1 = checkpoints.run_step(session, WF, KEY, "step-2", action, phase="phase")
         assert result1 == {"value": 1}
         assert calls["n"] == 1
 
-        result2 = checkpoints.run_step(session, WF, KEY, "step-2", "phase", action)
+        result2 = checkpoints.run_step(session, WF, KEY, "step-2", action, phase="phase")
         assert result2 == {"value": 1}  # stored result, action not re-run
         assert calls["n"] == 1  # zero additional side effects
     finally:

@@ -107,6 +107,7 @@ def test_same_transaction_rollback_covers_all_three_tables() -> None:
         session.add(Project(id=PROJ_A, name="Durable A", root_path="/projects/dur-a", status="active"))
         session.flush()
         session.add(Mission(id="dur-m1", project_id=PROJ_A, goal="Goal A", status="running"))
+        session.flush()
         durable_engine.create_mission_run(session, "dur-m1", PROJ_A, run_id="dur-run-tx")
 
     with session_scope() as session:
@@ -189,6 +190,7 @@ def test_sse_last_event_id_replay_from_mission_events() -> None:
         session.flush()
         session.add(Mission(id="dur-m1", project_id=PROJ_A, goal="Goal A", status="running"))
         session.add(Mission(id="dur-m2", project_id=PROJ_B, goal="Goal B", status="running"))
+        session.flush()
         run_a = durable_engine.create_mission_run(session, "dur-m1", PROJ_A, run_id="dur-run-sse-a")
         run_b = durable_engine.create_mission_run(session, "dur-m2", PROJ_B, run_id="dur-run-sse-b")
         durable_engine.append_mission_event(session, run_a.id, "mission.one", {"n": 1}, "fp-1")

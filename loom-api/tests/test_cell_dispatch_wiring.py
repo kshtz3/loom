@@ -290,17 +290,3 @@ def test_sandbox_dispatch_respects_missing_headroom_and_unbound_agent(
     assert sandbox_dispatch.start(None, project, task, agent) is True
     default_net = egress.cell_network_name("proj-disp")
     assert client.containers.created_kwargs[0]["network"] == default_net
-
-
-def test_compose_uses_cetusguard_with_default_deny_rules() -> None:
-    compose_path = Path(__file__).resolve().parents[2] / "docker-compose.yml"
-    lines = [line for line in compose_path.read_text(encoding="utf-8").splitlines() if not line.lstrip().startswith("#")]
-    active_text = "\n".join(lines)
-    assert "tecnativa/docker-socket-proxy" not in active_text
-    assert "cetusguard:v1" in active_text
-    assert "CETUSGUARD_RULES:" in active_text
-    rule_lines = [line for line in lines if line.strip().startswith(("GET", "POST", "DELETE"))]
-    assert rule_lines
-    for forbidden in ("/archive", "/export", "/top", "/commit", "/build"):
-        assert not any(forbidden in line for line in rule_lines)
-

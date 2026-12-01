@@ -1,11 +1,10 @@
 """Tests for Tasks 10.5, 10.6, 10.7: autonomous 10-phase loop engine, modes, and stopping conditions."""
-from types import SimpleNamespace
-
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 
 from approvals import service as approvals
+from config import settings
 from lib.db import SessionLocal
 from main import app
 from models.coordination import Approval, WorkflowCheckpoint
@@ -13,9 +12,9 @@ from models.comms import Event
 from models.project import Project
 from orchestrator import loop_engine
 from orchestrator.loop_engine import LOOP_PHASES, LoopConfig, PhaseResult
-from rbac import middleware as rbac_middleware
 
 PROJ = "loop-proj"
+OPERATOR_HEADERS = {"x-loom-token": settings.api_token}
 TABLES = "workflow_checkpoints, approvals, events, kill_switch_state, tasks, missions, projects"
 
 
@@ -170,20 +169,9 @@ def test_full_loop_integration_with_fake_model_and_checkpoints(db) -> None:
     assert "completed" in recorded_phases
 
 
-def test_orchestration_loop_routes(db, monkeypatch) -> None:
+def test_orchestration_loop_routes(db) -> None:
     """Verify the FastAPI routes for autonomy mode, starting, stepping (manual mode), and status."""
-    client = TestClient(app)
-
-    # Bypass real auth so the routes can be exercised through HTTP.
-    def _fake_authorize(*args, **kwargs):
-        return rbac_middleware.Verdict(200, SimpleNamespace(user_id="op-test", role="admin"), PROJ, "viewer")
-
-    monkeypatch.setattr(rbac_middleware, "authorize", _fake_authorize)
-
-    @app.middleware("http")
-    async def _inject_principal(request, call_next):
-        request.state.principal = SimpleNamespace(user_id="op-test", role="admin")
-        return await call_next(request)
+    client = TestClient(app, headers=OPERATOR_HEADERS)
 
     mode_resp = client.put("/api/orchestrator/loop/mode", json={"project_id": PROJ, "autonomy_mode": "manual"})
     assert mode_resp.status_code == 200

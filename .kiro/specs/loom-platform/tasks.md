@@ -47,8 +47,9 @@ Ordering principles:
     - Create `hygiene/check_legacy_name.py` with tests
     - _Requirements: 38.5, 39.2, 39.4, 28.5, 1.2_
 
-  - [ ]* 1.5 Write unit tests for backup tooling
+  - [x]* 1.5 Write unit tests for backup tooling
     - Test checksum mismatch detection, missing marker refusal and stale marker refusal using temporary files (no database required)
+    - Verified by `tests/test_backup_tooling.py` (6 tests, host run with `PYTHONPATH=scripts;scripts/verification`)
     - _Requirements: 43.3, 35.2_
 
   - [x] 1.6 Checkpoint - Ensure all tests pass
@@ -127,8 +128,9 @@ Ordering principles:
     - Include a working `downgrade()` or a documented recovery step
     - _Requirements: 36.1, 36.2, 36.4, 3.1, 32.2_
 
-  - [ ]* 4.5 Write migration upgrade and downgrade tests with seeded data
+  - [x]* 4.5 Write migration upgrade and downgrade tests with seeded data
     - Seed a database at the previous revision, apply the new revision, assert zero row loss in every affected table, then downgrade and re-check
+    - Verified by `loom-api/tests/test_migration_roundtrip.py` (reads the head and its parent from the Alembic script directory, so it follows every new migration) and `test_migrations_wave20.py`
     - _Requirements: 36.3, 36.4_
 
   - [x] 4.6 Implement the legacy Conductor to Loom migration tool
@@ -174,8 +176,9 @@ Ordering principles:
     - Write tests for membership denial with audit entry and cross-project reference rejection
     - _Requirements: 3.1, 3.2, 3.3, 3.5_
 
-  - [ ]* 4.13 Write unit tests for auth and RBAC edge cases
+  - [x]* 4.13 Write unit tests for auth and RBAC edge cases
     - Cover expired idle sessions, expired absolute sessions, viewer attempting writes, and forged tokens
+    - Verified by `loom-api/tests/test_auth.py` (idle expiry, absolute expiry, viewer write forbidden and audited, tampered and foreign tokens) and `test_projects.py::test_forged_stream_token_is_rejected`
     - _Requirements: 27.2, 27.3, 27.4_
 
   - [x] 4.14 Checkpoint - Ensure all tests pass
@@ -434,8 +437,9 @@ Ordering principles:
     - Dispatch refuses while the kill switch is active or the registry is rebuilding
     - _Requirements: 7.1, 7.6, 13.3, 13.4, 11.6_
 
-  - [ ]* 7.9 Write integration tests for the sandbox
+  - [x]* 7.9 Write integration tests for the sandbox
     - Two projects concurrently with no file readable across Sandboxes, denied read and write outside the Worktree, no Docker socket inside a Sandbox, OOM recorded, mount path rejection
+    - Verified by `loom-api/tests/test_sandbox_integration.py` and `test_containers_sandbox.py::test_oom_kill_fails_the_attempt_and_records_limit_and_peak` against the real engine through `loom-docker-proxy`
     - _Requirements: 3.4, 5.3, 7.2, 7.4, 7.7_
 
   - [x] 7.10 Checkpoint - Ensure all tests pass and the Sonar quality gate passes
@@ -575,15 +579,37 @@ Ordering principles:
     - _Prerequisites: 8.28_
     - _Requirements: 1.3, 40.1_
 
-  - [~] 8.30 Implement Credential-Scoped Execution Cells and CetusGuard Socket Hardening (Phase 1)
-    - Provision an isolated `--internal` Docker bridge network, independent Valkey RPM/TPM/cost quota ledger, and Project/Role ACLs per API key/pool (zero silent cross-project fallback)
-    - Harden ephemeral worker containers (`--cap-drop=ALL`, `--security-opt=no-new-privileges:true`, `--user 10001:10001`, `--read-only`, `--tmpfs /tmp:rw,noexec,nosuid,size=64m`, `seccomp=RuntimeDefault`, `gVisor (runsc)` where supported) with zero plaintext provider keys inside
-    - Implement `loom-gateway` 7-step fail-closed Gatehouse proxy (out-of-band caller verification, reviewed host/path/method catalog, vault secret swap, fail-closed pre-log audit, redirect stripping, response secret-echo screening, post-call accounting)
-    - Replace `Tecnativa/docker-socket-proxy <= 0.5.0` (`CVE-2026-78122`) with `CetusGuard` mTLS + default-deny ABNF allowlist
+  - [ ] 8.30 Implement Credential-Scoped Execution Cells and CetusGuard Socket Hardening (Phase 1)
+    - Split into 8.30a to 8.30d below. 8.30 is done when all four are ticked.
     - _Prerequisites: 8.29_
     - _Requirements: 16.8, 27.6, 28.1, 28.3_
 
-  - [~] 8.31 Harden Zero-IDE Streamable HTTP loom-mcp and CaMeL / AST10 Security (Phase 2 & 3)
+  - [ ] 8.30a Provision the per-credential Execution Cell: network, quota ledger and ACLs
+    - Provision an isolated `--internal` Docker bridge network per API key or pool, an independent Valkey RPM/TPM/cost quota ledger per Cell, and Project/Role ACLs per key or pool, with zero silent cross-project fallback
+    - Existing parts to audit first: `loom-api/src/containers/egress.py` (`cell_network_name`), `containers/spec.py` (`resolve_cell_networks`), `loom-api/tests/test_cell_dispatch_wiring.py`
+    - _Prerequisites: 8.29_
+    - _Requirements: 16.8, 27.6_
+
+  - [ ] 8.30b Harden ephemeral worker containers
+    - `--cap-drop=ALL`, `no-new-privileges`, `--user 10001:10001`, `--read-only`, private `/tmp` tmpfs (`rw,noexec,nosuid`, size bounded), the runtime default seccomp filter, bounded PIDs/CPU/memory, and `gVisor (runsc)` where supported, with zero plaintext provider keys inside
+    - Docker spells the runtime default seccomp filter `seccomp=builtin`. The Kubernetes name `RuntimeDefault` is rejected by the engine at container start, so `containers/spec.py` uses `builtin`
+    - Existing parts to audit first: `loom-api/src/containers/spec.py`, `sandbox_dispatch`, `loom-api/tests/test_containers_isolation.py`
+    - _Prerequisites: 8.30a_
+    - _Requirements: 28.1, 28.3_
+
+  - [ ] 8.30c Complete the 7-step fail-closed Gatehouse proxy in `loom-gateway`
+    - Out-of-band caller verification, reviewed host/path/method catalog, vault secret swap, fail-closed pre-log audit, redirect stripping, response secret-echo screening, post-call accounting
+    - Existing parts to audit first: `loom-gateway/src/gatehouse/{caller,proxy,screening}.py`, `tests/security/test_camel_and_gatehouse.py`
+    - _Prerequisites: 8.30a_
+    - _Requirements: 16.8, 28.1, 28.3_
+
+  - [ ] 8.30d Finish the CetusGuard socket proxy: mTLS and default-deny rules
+    - `loom-docker-proxy` already runs `ghcr.io/hectorm/cetusguard:v1` with a default-deny rule list (checked by `hygiene/tests/test_compose_cetusguard.py`). Missing: frontend and backend mTLS (the frontend listens on plain `tcp://:2375` today)
+    - `Tecnativa/docker-socket-proxy <= 0.5.0` (`CVE-2026-78122`) must not reappear
+    - _Prerequisites: 8.29_
+    - _Requirements: 27.6, 28.3_
+
+  - [ ] 8.31 Harden Zero-IDE Streamable HTTP loom-mcp and CaMeL / AST10 Security (Phase 2 & 3)
     - Enforce Streamable HTTP only on `loom-mcp` (reject legacy HTTP+SSE), Layer 1 scoped per-client API keys (and OAuth 2.1 CIMD + PKCE `S256`), RFC 8707 `resource`/`aud` binding, zero token passthrough, `HTTP 403` bad-`Origin` rejection, SSRF IP blocklist, and SHA-256 hashed tool pinning
     - Implement CaMeL-inspired Dual-LLM privilege separation (Quarantined read-only Explorer emitting strict Pydantic schemas tagged `provenance=untrusted_repo`) and OWASP AST10 skill pinning (SHA-256 content hashes, blocking AST05 runtime URL fetches, downward-only subagent attenuation `P_child <= P_parent`)
     - _Prerequisites: 8.24, 8.30_
@@ -602,7 +628,7 @@ Ordering principles:
     - _Prerequisites: 8.23, 8.26, 8.31_
     - _Requirements: 14.1, 14.2, 14.3, 21.2, 21.3, 44.5, 47.1_
 
-  - [~] 8.34 Harden Parallel Worktree Guards, Ephemeral Test DBs, and Single-Writer Schema Lock
+  - [ ] 8.34 Harden Parallel Worktree Guards, Ephemeral Test DBs, and Single-Writer Schema Lock
     - Add pre-flight stale `index.lock` reaping before task dispatch, tool/runner guards blocking `git checkout`/`git switch`/`rm -rf` inside worktrees, isolated ephemeral test databases (`app_attempt_<short_id>`) per attempt, exclusive `db-migration-owner` lock on `models/**` and `migrations/**`, and mandatory `alembic heads == 1` merge-queue gate
     - _Prerequisites: 7.4, 8.33, 12.1_
     - _Requirements: 7.1, 23.2, 23.4, 36.2_
@@ -644,7 +670,7 @@ Ordering principles:
     - _Prerequisites: 9.1_
     - _Requirements: 37.4_
 
-  - [~] 9.1e Enforce 4-rule button hierarchy and UX micro-interactions across all views
+  - [ ] 9.1e Enforce 4-rule button hierarchy and UX micro-interactions across all views
     - Audit every view in `loom-console/src/views/` to enforce 1 Primary CTA per card/view, clear Secondary/Ghost/Destructive separation, Doherty-threshold (<400ms) loading/toast feedback, Fitts's law hit targets (>=36px), and WCAG contrast across all 13 themes
     - Replace remaining raw `<select>` controls in `orchestrator-view.tsx` and `tasks-board.tsx` with `SearchableSelect`
     - _Prerequisites: 9.1c, 9.1d_
@@ -656,33 +682,33 @@ Ordering principles:
     - Add `git` MCP tools (stage, commit, diff, branch_create) and routers
     - _Requirements: 23.2, 23.3, 23.4, 23.5, 23.6, 23.7, 23.8_
 
-  - [~] 9.3 Build the global Command Center dashboard view
+  - [ ] 9.3 Build the global Command Center dashboard view
     - Backend (`loom-api/src/routers/operations.py`, `telemetry.py`): expose aggregated `/api/dashboard/summary` returning active runs, per-project agent/worktree map, pending approvals count, failed executions, container health, AI token/cost totals, recent Git commits, and recent screenshots in a single query-optimized payload
     - Frontend (`loom-console/src/views/command-center.tsx`): render glassmorphic KPI cards with radial health gauges, live Parallel Agent Map (agent, role, project, active worktree), Daily Brief (closed, stalled, pending approvals), recent screenshots, and SSE live-refresh within 2 seconds; load interactive within 3 seconds for 20 projects and alert within 10 seconds on failing service health
     - _Prerequisites: 9.1, 8.23_
     - _Requirements: 37.1, 33.5, 33.6, 37.7_
 
-  - [~] 9.4 Build the project workspace shell and container lifecycle views
+  - [ ] 9.4 Build the project workspace shell and container lifecycle views
     - Backend (`loom-api/src/routers/projects.py`, `sandbox.py`): add container lifecycle endpoints (`GET /api/projects/{id}/containers`, `POST /api/containers/{id}/start|stop|restart`, `GET /api/containers/{id}/logs` SSE/tail, `GET /api/containers/{id}/stats` CPU/mem) and project worktree switcher metadata
-    - Frontend (`loom-console/src/views/projects-view.tsx`, `containers-panel.tsx`): per-project scoped workspace view with quick-switch across active worktrees, VS Code/Antigravity `.code-workspace` import trigger, container lifecycle controls, live log tailer, and 5-second resource polling
+    - Frontend (`loom-console/src/views/project-autopilot-view.tsx` containers panel, `projects-view.tsx`): per-project scoped workspace view with quick-switch across active worktrees, VS Code/Antigravity `.code-workspace` import trigger, container lifecycle controls, live log tailer, and 5-second resource polling
     - _Prerequisites: 9.1, 7.3_
     - _Requirements: 37.2, 6.3, 4.1_
 
-  - [~] 9.5 Build the Kanban board and Task detail drawer
+  - [ ] 9.5 Build the Kanban board and Task detail drawer
     - Backend (`loom-api/src/routers/tasks.py`): support full Task detail payload (dependencies, subtasks, milestones, epics, acceptance criteria, attachments, linked Evidence, quality gate results, Git commit/branch links, screenshot Evidence, and chronological message trail) plus `PATCH /api/tasks/{id}/transition` with structured precondition error codes
     - Frontend (`loom-console/src/views/tasks-board.tsx`): drag-and-drop columns mapped to Task statuses with priority/label badges, live SSE updates within 2 seconds, structured transition error banners, and slide-over Task Detail Drawer displaying Evidence, gates, and message trail
     - _Prerequisites: 9.1, 8.13_
     - _Requirements: 22.1, 22.2, 22.3, 22.4, 22.6, 21.6, 15.4_
 
-  - [~] 9.6 Build the agent control center, approvals inbox, and kill switch views
+  - [ ] 9.6 Build the agent control center, approvals inbox, and kill switch views
     - Backend (`loom-api/src/routers/agents.py`, `approvals.py`): expose live agent telemetry (identity, role, project, task, model, credential label, container ID, duration, token count, recent tool calls, blockers) and lifecycle actions (`pause`, `resume`, `restart`, `reassign`, `context`, `stop`) plus scoped kill switches (agent, project, platform)
     - Frontend (`loom-console/src/views/agents-view.tsx`, `approvals-view.tsx`): fleet table + agent inspector drawer (context, tool call trail, logs), Approval inbox with approve/reject + rationale, and 3-scope kill switch controls
     - _Prerequisites: 9.1, 8.1, 8.12_
     - _Requirements: 37.3, 14.5, 30.2, 31.1_
 
-  - [~] 9.7 Build the Git workbench and original diff renderer
+  - [ ] 9.7 Build the Git workbench and original diff renderer
     - Backend (`loom-api/src/routers/git.py`): expose worktree status, branch list/create/delete, commit log, unified diff per file, conflict report, stage/unstage, commit, merge, and approval-gated rollback endpoints
-    - Frontend (`loom-console/src/views/git-view.tsx`, `loom-console/src/ui/diff-viewer.tsx`): original unified/split diff-to-HTML renderer with syntax line numbers and add/del tokens, branch switcher, staging checklist, commit box, conflict resolver banner, and rollback trigger
+    - Frontend (`GitView` in `loom-console/src/views/platform-views.tsx`, new `loom-console/src/ui/diff-viewer.tsx`): original unified/split diff-to-HTML renderer with syntax line numbers and add/del tokens, branch switcher, staging checklist, commit box, conflict resolver banner, and rollback trigger
     - _Prerequisites: 9.2_
     - _Requirements: 23.2, 23.3_
 
@@ -696,9 +722,9 @@ Ordering principles:
     - Console view for collections, analysis and comparison
     - _Requirements: 25.1, 25.2, 25.3, 25.4, 25.5, 25.6_
 
-  - [~] 9.10 Build provider, credential, cost, and audit log views
+  - [ ] 9.10 Build provider, credential, cost, and audit log views
     - Backend (`loom-api/src/routers/credentials.py`, `telemetry.py`, `operations.py`): masked credential listing, pool-binding CRUD, `POST /api/credentials/{id}/test` connection probe, cost/token aggregation by project/agent/model/credential/date-range, and paginated/filtered `/api/audit` endpoint
-    - Frontend (`loom-console/src/views/credentials-view.tsx`, `activity-view.tsx`): credential & pool manager with masked secrets and live probe status, cost breakdown cards/table, and filterable audit trail viewer
+    - Frontend (`CredentialsView` and `ActivityView` in `loom-console/src/views/platform-views.tsx`, Cells tab of `governance-view.tsx`): credential & pool manager with masked secrets and live probe status, cost breakdown cards/table, and filterable audit trail viewer
     - _Prerequisites: 9.1, 5.1, 5.14_
     - _Requirements: 37.5, 34.6, 32.3_
 
@@ -707,13 +733,13 @@ Ordering principles:
     - _Prerequisites: 9.1d, 9.5, 9.7_
     - _Requirements: 37.4, 27.5, 22.1_
 
-  - [~] 9.12 Checkpoint - Ensure M8 core console tests and hygiene pass
+  - [ ] 9.12 Checkpoint - Ensure M8 core console tests and hygiene pass
     - Run `npm run build && npm test` in `loom-console`, `python -m hygiene.run_all`, and relevant `loom-api` pytests; verify zero findings and green quality gate
     - _Prerequisites: 9.3, 9.4, 9.5, 9.6, 9.7, 9.10, 9.11_
 
-  - [~] 9.13 Build the skills, presets, and skill-activations dashboard views
+  - [ ] 9.13 Build the skills, presets, and skill-activations dashboard views
     - Backend (`loom-api/src/routers/skills.py`): verify endpoints for listing Skills with version history, enable/disable toggle, re-import from `skills/`, Model_Preset CRUD (global and project-scoped) rejecting disabled Skills, and `GET /api/projects/{id}/skill-activations` with reasoning summary and `used_fallback`
-    - Frontend (`loom-console/src/views/skills-view.tsx`): 3-tab view for Skills Registry, Model Presets Editor, and Recent Skill Activations with inline disabled-skill error surfacing
+    - Frontend (`SkillsView` in `loom-console/src/views/platform-views.tsx`, Skills tab of `governance-view.tsx`): 3-tab view for Skills Registry, Model Presets Editor, and Recent Skill Activations with inline disabled-skill error surfacing
     - _Prerequisites: 6.13, 6.16, 9.1_
     - _Requirements: 50.1, 50.2, 50.3_
 
@@ -722,35 +748,35 @@ Ordering principles:
     - _Prerequisites: 9.13_
     - _Requirements: 50.1, 50.2, 50.3_
 
-  - [~] 9.15 Checkpoint - Ensure skills/presets views and tests pass
+  - [ ] 9.15 Checkpoint - Ensure skills/presets views and tests pass
     - Run `npm run build && npm test`, `python -m hygiene.run_all`, and `loom-api` skill router tests
     - _Prerequisites: 9.13, 9.14_
 
-  - [~] 9.16 Build the Project Autopilot Read-Only Artifact & Diff Inspector (Zero Manual IDE)
+  - [ ] 9.16 Build the Project Autopilot Read-Only Artifact & Diff Inspector (Zero Manual IDE)
     - Backend (`loom-api/src/routers/ide.py`, `files.py`): project-scoped read-only file tree, file viewer, and cross-file search (`files.search`) with path validator and audit logging (no LSP, DAP, or external IDE bridges per `ADR-011`)
     - Frontend (`loom-console/src/views/ide-workbench.tsx`): slide-over Read-Only Artifact Inspector drawer inside Project Autopilot (`/projects/:id`) displaying syntax-highlighted file contents, Git diffs, and search results for human supervision of autonomous agents
     - _Prerequisites: 8.24, 9.1, 9.8_
     - _Requirements: 53.1_
 
-  - [~] 9.17 Build the Artifact Inspector Diff, Problems, and Sonar Evidence Panel
+  - [ ] 9.17 Build the Artifact Inspector Diff, Problems, and Sonar Evidence Panel
     - Backend (`loom-api/src/routers/ide.py`): expose `/api/projects/{id}/quality/findings` aggregating `quality.lint`, `quality.type_check`, and `quality.sonar_scan` results grouped by file and severity
     - Frontend (`loom-console/src/views/ide-workbench.tsx`): reuse `diff-viewer.tsx` (task 9.7) and add read-only Problems + Sonar Evidence tabs for the 4-gate verification audit
     - _Prerequisites: 8.24, 9.7, 9.16_
     - _Requirements: 53.1, 52.2_
 
-  - [~] 9.18 Build the Multi-Tab Container Log Streamer and Test Evidence Runner
+  - [ ] 9.18 Build the Multi-Tab Container Log Streamer and Test Evidence Runner
     - Backend (`loom-api/src/routers/terminal.py`, `ide.py`): container-scoped session logs and `/api/projects/{id}/tests/discover|run|results` backed by `tests` MCP tools
-    - Frontend (`loom-console/src/views/ide-workbench.tsx`, `terminal-view.tsx`): multi-tab xterm.js log/terminal viewer and Test Evidence panel showing suite pass/fail, coverage, and real stdout
+    - Frontend (`loom-console/src/views/ide-workbench.tsx`, `TerminalView` in `platform-views.tsx`): multi-tab xterm.js log/terminal viewer and Test Evidence panel showing suite pass/fail, coverage, and real stdout
     - _Prerequisites: 8.24, 9.8, 9.16_
     - _Requirements: 53.1, 24.1_
 
-  - [~] 9.19 Build the Sandbox App Preview, Screenshot Evidence Capture, and Command Palette
+  - [ ] 9.19 Build the Sandbox App Preview, Screenshot Evidence Capture, and Command Palette
     - Backend (`loom-api/src/routers/ide.py`): expose `build_run.start_app`, `build_run.logs`, `browser.navigate`, and `browser.screenshot` bridged to `screenshots.store`
-    - Frontend (`loom-console/src/views/ide-preview.tsx`, `command-palette.tsx`): live sandbox preview frame with Capture-to-Evidence action and `Ctrl+K` Command Palette over the 4 consolidated surfaces (`/command`, `/projects/:id`, `/approvals`, `/governance`)
+    - Frontend (preview pane in `loom-console/src/views/ide-workbench.tsx`, `loom-console/src/shell/command-palette.tsx`): live sandbox preview frame with Capture-to-Evidence action and `Ctrl+K` Command Palette over the 4 consolidated surfaces (`/command`, `/projects/:id`, `/approvals`, `/governance`)
     - _Prerequisites: 8.24, 9.9, 9.16_
     - _Requirements: 53.1_
 
-  - [~] 9.20 Build the Project Autopilot Orchestrator Cockpit (Swarm Roster, Message Board, Trajectory Graph)
+  - [ ] 9.20 Build the Project Autopilot Orchestrator Cockpit (Swarm Roster, Message Board, Trajectory Graph)
     - Backend (`loom-api/src/routers/missions.py`, `operations.py`): expose `fetch()`-based authenticated SSE (`Authorization: Bearer` + `Last-Event-ID`) streaming `plan_versions`, `agent_messages`, and 13-role SDLC allocations (`8.23`, `8.26`) plus `POST /api/missions`
     - Frontend (`loom-console/src/views/orchestrator-view.tsx`): unified 3-pane Project Autopilot cockpit with Objective/DAG brief, live Swarm Roster, Append-Only Agent Message Board, Interactive Trajectory Graph, and `openapi-typescript`/`openapi-fetch` typed client (zero mocked UI state)
     - _Prerequisites: 8.23, 8.26, 9.1, 8.29_
@@ -761,7 +787,7 @@ Ordering principles:
     - _Prerequisites: 9.16, 9.17, 9.18, 9.19, 9.20_
     - _Requirements: 53.1, 53.2_
 
-  - [~] 9.22 Checkpoint - Ensure M8 IDE workbench tests and hygiene pass
+  - [ ] 9.22 Checkpoint - Ensure M8 IDE workbench tests and hygiene pass
     - Run `npm run build && npm test`, `python -m hygiene.run_all`, and verify all M8 routes in live browser
     - _Prerequisites: 9.16, 9.17, 9.18, 9.19, 9.20, 9.21_
 
@@ -790,25 +816,28 @@ Ordering principles:
     - Add `knowledge` tools (search_knowledge, write_finding) and use retrieval in Mission planning and agent context assembly, project-scoped only
     - _Requirements: 26.3, 12.1_
 
-  - [~] 10.5 Implement the autonomous loop engine
-    - Backend (`loom-api/src/loop/engine.py`, `models/loop.py`): implement state machine across phases `understand -> research -> requirements -> plan -> execute -> verify -> repair -> integrate -> evaluate -> continue` with a persisted DB checkpoint per phase
+  - [x] 10.5 Implement the autonomous loop engine
+    - Delivered in `loom-api/src/orchestrator/loop_engine.py` and `loop_transitions.py` (not `loop/engine.py`), with per-phase checkpoints in `workflow_checkpoints`; verified by `loom-api/tests/test_loop_engine.py` (20 tests: mode gating table, all five stopping conditions, completion report, full loop with a fake model, `/api/orchestrator/loop/*` routes)
+    - Backend: implement state machine across phases `understand -> research -> requirements -> plan -> execute -> verify -> repair -> integrate -> evaluate -> continue` with a persisted DB checkpoint per phase
     - Support modes `Manual`, `Assisted`, `Supervised_Autonomous` (pause for Medium and High risk), and `Autonomous_Within_Policy` (pause for High risk and out-of-policy)
     - Enforce stopping conditions (budget exhausted, iteration limit reached, no measurable progress across N cycles, repeated gate failure, kill switch) that halt cleanly, emit an escalation summary, and generate a completion report when no accepted requirements remain
     - _Prerequisites: 8.11, 8.13, 10.4_
     - _Requirements: 20.1, 20.2, 20.3, 20.4, 20.5, 20.6, 20.7_
 
-  - [~] 10.6 Wire the loop to the orchestrator, approvals, and console
+  - [ ] 10.6 Wire the loop to the orchestrator, approvals, and console
+    - Today the loop is reachable only through `PUT /api/orchestrator/loop/mode` and `POST /api/orchestrator/loop/start|step|run`, `GET /api/orchestrator/loop/status` in `routers/orchestration.py`; the two routes below do not exist yet
     - Backend (`loom-api/src/routers/missions.py`, `orchestrator/`): connect loop phases to Mission planning, task dispatch, independent verification, and task-branch integration; expose `PATCH /api/projects/{id}/autonomy-mode` and `GET /api/missions/{id}/loop`
     - Frontend (`loom-console/src/views/orchestrator-view.tsx`, `projects-view.tsx`): add autonomy mode selector (`SearchableSelect`) and live phase-stepper loop status indicator
     - _Prerequisites: 10.5, 9.20_
     - _Requirements: 20.2, 20.6, 12.1, 21.4_
 
-  - [ ]* 10.7 Write tests for loop modes and stopping conditions
+  - [x]* 10.7 Write tests for loop modes and stopping conditions
     - Table-driven unit tests for every autonomy mode and stopping condition, plus one end-to-end loop integration test with a deterministic fake model
+    - Verified by `loom-api/tests/test_loop_engine.py` (`test_autonomy_mode_gating_table`, `test_stopping_conditions_escalate_with_summary`, `test_full_loop_integration_with_fake_model_and_checkpoints`). The 10.6 routes still need their own tests when 10.6 lands
     - _Prerequisites: 10.5, 10.6_
     - _Requirements: 20.3, 20.4, 20.5, 20.6, 20.7_
 
-  - [~] 10.8 Checkpoint - Ensure autonomous loop tests and hygiene pass
+  - [ ] 10.8 Checkpoint - Ensure autonomous loop tests and hygiene pass
     - Run `docker exec loom-api python -m pytest`, `python -m hygiene.run_all`, and verify Sonar quality gate on modified files
     - _Prerequisites: 10.5, 10.6, 10.7_
 
@@ -839,13 +868,13 @@ Ordering principles:
     - _Requirements: 10.2, 10.6, 41.3_
 
 - [ ] 11. M10: Hardening, security, observability, backup and DR, live acceptance, final recommendation
-  - [~] 11.1 Implement OpenTelemetry observability and metrics pipeline
+  - [ ] 11.1 Implement OpenTelemetry observability and metrics pipeline
     - Instrument FastAPI (`loom-api`), SQLAlchemy, and redis-py (`loom-gateway`, `loom-mcp`, `loom-agent`) with OpenTelemetry tracing and W3C `traceparent` propagation from console through API, MCP, gateway, and agent
     - Expose Prometheus/OTLP metrics for queue depth, Claim count, Attempt outcomes, container CPU/mem, credential usage, model latency, error rates, and cost, plus default OTLP collector config in `docker-compose.yml`
     - _Prerequisites: 9.3, 10.8_
     - _Requirements: 33.1, 33.2, 33.3_
 
-  - [~] 11.2 Write and run the security hardening test suite
+  - [ ] 11.2 Write and run the security hardening test suite
     - Automated sweep of every FastAPI route asserting unauthenticated requests are rejected (401/403), scan logs/events/API responses for plaintext secrets, assert startup refusal on insecure defaults, and run repo-wide secret scan
     - _Prerequisites: 5.1, 11.1_
     - _Requirements: 27.6, 28.1, 28.3, 28.4, 28.5, 16.8_
@@ -856,7 +885,7 @@ Ordering principles:
     - _Prerequisites: 1.1, 10.11_
     - _Requirements: 35.1, 35.2, 35.3, 35.4, 35.5_
 
-  - [~] 11.4 Write performance and reliability load tests
+  - [ ] 11.4 Write performance and reliability load tests
     - Load suite (`tests/perf/`) simulating 10 concurrent agents across 5 projects asserting API p95 < 500 ms for non-model endpoints, 50 concurrent SSE clients with p95 event delay < 2 seconds, mid-run `loom-api` restart losing zero state, and provider-outage queueing
     - _Prerequisites: 11.1_
     - _Requirements: 42.1, 42.2, 42.3, 42.4_
@@ -866,13 +895,13 @@ Ordering principles:
     - _Prerequisites: 8.24, 9.22_
     - _Requirements: 40.1, 40.2, 40.4, 18.8_
 
-  - [~] 11.6 Implement the live end-to-end acceptance suite
+  - [ ] 11.6 Implement the live end-to-end acceptance suite
     - Isolated `docker compose` project (`loom-acceptance`) driven strictly via public HTTP API: create project, connect repo, add credentials, set autonomy mode, submit objective; assert plan creation, sandbox Task execution, independent verification, and task-branch merge with Evidence
     - Run two projects concurrently asserting zero cross-project data/file/credential/token leakage; record timestamped evidence; never touch pre-existing Postgres volumes
     - _Prerequisites: 10.6, 11.2, 11.3_
     - _Requirements: 41.1, 41.2, 41.4, 41.6, 3.4_
 
-  - [~] 11.7 Implement chaos failure scenarios and D-01 to D-13 regression tests
+  - [ ] 11.7 Implement chaos failure scenarios and D-01 to D-13 regression tests
     - Chaos suite: kill agent container, restart Valkey, restart `loom-api`, revoke credential mid-run, inject 429 rate-limit from primary provider, and cancel run; assert safe recovery with zero orphaned running/claimed Tasks and zero duplicate commits
     - Populate `tests/acceptance/test_defects.py` covering D-01 through D-13 so every regression test fails on Conductor patterns and passes on Loom
     - _Prerequisites: 11.6_
@@ -883,7 +912,7 @@ Ordering principles:
     - _Prerequisites: 11.4, 11.5, 11.7_
     - _Requirements: 40.5, 41.6_
 
-  - [~] 11.9 Final checkpoint - Ensure all tests, security, and acceptance gates pass
+  - [ ] 11.9 Final checkpoint - Ensure all tests, security, and acceptance gates pass
     - Run full unit, property, integration, hygiene, and live acceptance suites; confirm zero findings and green Sonar quality gate
     - _Prerequisites: 11.8_
 
@@ -928,15 +957,26 @@ Ordering principles:
     - _Requirements: 53.1_
 
 - [ ] 14. M13: Semantic Codebase Graph, Smart Multi-Provider Routing & Self-Healing CI
-  - [x] 14.1 Implement AST symbol indexing and hybrid BM25 + pgvector codebase graph
-    - Backend (`loom-api/src/knowledge/ast_indexer.py`, `models/knowledge.py`): migration `0021_code_graph` storing symbol definitions, call/import edges, and chunk embeddings per `project_id`; incremental re-indexing on Git commit and file save
-    - Expose `knowledge.graph_neighbors` MCP tool and `/api/projects/{id}/knowledge/graph` endpoint so planner and coding agents traverse call graphs without reading entire repos
+  - [ ] 14.1 Implement AST symbol indexing and hybrid BM25 + pgvector codebase graph
+    - Split into 14.1a (done) and 14.1b (open). The earlier tick was premature: no `0021_code_graph` migration and no code-graph table exist; the graph is computed on request from the worktree
     - _Prerequisites: 10.3, 10.4_
     - _Requirements: 26.1, 26.2, 26.3, 26.4_
 
+  - [x] 14.1a Build the on-request AST graph, the graph endpoint and the MCP tool
+    - `loom-api/src/knowledge/ast_indexer.py` extracts Python symbols and call/import edges per `project_id`; `GET /api/projects/{id}/knowledge/graph` (`routers/knowledge.py`) and the `knowledge.graph_neighbors` MCP tool (`loom-mcp/src/knowledge/tools.py`) traverse neighbors with depth limits and project isolation
+    - Verified by `loom-api/tests/test_ast_and_adr.py` (symbol and edge extraction, syntax errors, depth and isolation, endpoint isolation)
+    - _Prerequisites: 10.3, 10.4_
+    - _Requirements: 26.3, 26.4_
+
+  - [ ] 14.1b Persist the code graph with hybrid BM25 + pgvector retrieval and incremental re-indexing
+    - Migration `0021_code_graph` (the next free revision after `0020`; see the migration chain in Notes) storing symbol definitions, call/import edges and chunk embeddings per `project_id`; hybrid BM25 + pgvector query; incremental re-indexing on Git commit and file save
+    - Take a verified backup first (`scripts/backup_db.py`, then `scripts/require_verified_backup.py`); one migration per session; `alembic heads` must stay 1
+    - _Prerequisites: 14.1a_
+    - _Requirements: 26.1, 26.2, 26.4_
+
   - [ ] 14.2 Implement smart multi-provider model router and cost/latency fallback chains
     - Backend (`loom-gateway/src/router/policy_router.py`, `loom-api/src/routers/credentials.py`): route inference requests by task role, required context length, latency SLA, and remaining credential budget across Ollama, OpenAI, Anthropic, and Gemini with automatic circuit-breaker fallback on 429/5xx
-    - Frontend (`loom-console/src/views/credentials-view.tsx`): visual fallback-chain editor per Model_Preset with live provider latency/error sparklines and per-project daily spend caps
+    - Frontend (`CredentialsView` in `loom-console/src/views/platform-views.tsx`, Cells tab of `governance-view.tsx`): visual fallback-chain editor per Model_Preset with live provider latency/error sparklines and per-project daily spend caps
     - _Prerequisites: 9.10, 11.1_
     - _Requirements: 34.6, 33.1_
 
@@ -948,7 +988,7 @@ Ordering principles:
 
   - [x] 14.4 Implement automatic ADR and architectural decision extraction
     - Backend (`loom-api/src/knowledge/adr_extractor.py`): on Mission completion, synthesize key design choices, schema changes, and tradeoffs into structured Markdown ADRs linked to `knowledge_records` and indexed in `docs/adr/`
-    - _Prerequisites: 10.3, 14.1_
+    - _Prerequisites: 10.3, 14.1a_
     - _Requirements: 26.5, 26.7_
 
   - [ ]* 14.5 Write property and integration tests for code-graph isolation and fallback routing
@@ -962,20 +1002,23 @@ Ordering principles:
 
 - [ ] 15. M14: Signed Plugin Ecosystem, Governance Exports & Multi-Node Runner Federation
   - [ ] 15.1 Implement signed `loom-plugin` packaging, manifest validation, and marketplace sync
-    - Backend (`loom-api/src/plugins/registry.py`, `routers/skills.py`): migration `0021_plugins` for versioned plugin bundles (skills, agent roles, MCP definitions, UI panels) with Ed25519 signature verification, `approved_licenses.txt` enforcement, and sandboxed hook execution
-    - Frontend (`loom-console/src/views/skills-view.tsx`): Plugin & Skill Marketplace tab with enable/disable, version pinning, license badge, and signature verification status
+    - Existing parts to audit first: manifest validation with Ed25519 signatures, checksum and license gate in `loom-api/src/skills/plugins.py` (verified by `loom-api/tests/test_plugins_and_audit_export.py`). Missing: storage, marketplace sync, hook sandbox, console tab
+    - Backend (`loom-api/src/plugins/registry.py` or the existing `skills/plugins.py`, `routers/skills.py`): migration `0022_plugins` (after `0021_code_graph`) for versioned plugin bundles (skills, agent roles, MCP definitions, UI panels) with Ed25519 signature verification, `approved_licenses.txt` enforcement, and sandboxed hook execution
+    - Frontend (`SkillsView` in `loom-console/src/views/platform-views.tsx`, Skills tab of `governance-view.tsx`): Plugin & Skill Marketplace tab with enable/disable, version pinning, license badge, and signature verification status
     - _Prerequisites: 9.13, 10.9_
     - _Requirements: 44.1, 44.4, 50.1_
 
   - [ ] 15.2 Build compliance-grade audit exports and zero-downtime secrets rotation
-    - Backend (`loom-api/src/services/audit_export.py`, `credentials/rotator.py`): export tamper-evident signed JSONL/CSV audit + Evidence bundles per project/date-range; implement credential rotation endpoint (`POST /api/credentials/{id}/rotate`) updating Valkey/gateway leases without killing active agent runs
-    - Frontend (`loom-console/src/views/activity-view.tsx`, `credentials-view.tsx`): Export Evidence Bundle button with SHA-256 manifest download and Rotate Secret modal
+    - Existing parts to audit first: deterministic JSONL/CSV audit bundle export with SHA-256 manifest in `loom-api/src/audit/exporter.py` (verified by `loom-api/tests/test_plugins_and_audit_export.py`). Rotation endpoint and console actions are not verified yet
+    - Backend (`loom-api/src/audit/exporter.py`, `credentials/service.py` or a new `credentials/rotator.py`): export tamper-evident signed JSONL/CSV audit + Evidence bundles per project/date-range; implement credential rotation endpoint (`POST /api/credentials/{id}/rotate`) updating Valkey/gateway leases without killing active agent runs
+    - Frontend (`ActivityView` and `CredentialsView` in `loom-console/src/views/platform-views.tsx`): Export Evidence Bundle button with SHA-256 manifest download and Rotate Secret modal
     - _Prerequisites: 9.10, 11.2_
     - _Requirements: 27.6, 28.3, 32.3_
 
   - [ ] 15.3 Implement multi-node runner federation and capability-aware scheduling
-    - Backend (`loom-api/src/runners/federation.py`, `scheduler/engine.py`): migration `0022_runners` registering remote Docker/SSH/cloud runner nodes with mTLS/token auth, heartbeats, GPU/arch capability tags, and drain mode for zero-downtime rolling upgrades
-    - Frontend (`loom-console/src/views/agents-view.tsx`, `settings-view.tsx`): Runner Fleet status cards showing node CPU/RAM/GPU, active sandboxes, and Drain / Uncordon controls
+    - Existing parts to audit first: in-memory capability matching, load balancing, drain and heartbeat logic in `loom-api/src/scheduler/federation.py` (verified by `loom-api/tests/test_runner_federation.py`), and the existing `runners` table in `models/run.py`. Missing: persisted node registry, mTLS/token auth, console cards
+    - Backend (`loom-api/src/scheduler/federation.py`, `scheduler/engine.py`): migration `0023_runners` (after `0022_plugins`; extend the existing `runners` table rather than adding a second one) registering remote Docker/SSH/cloud runner nodes with mTLS/token auth, heartbeats, GPU/arch capability tags, and drain mode for zero-downtime rolling upgrades
+    - Frontend (`loom-console/src/views/agents-view.tsx`, `settings-view.tsx` or the scheduler tab of `governance-view.tsx`): Runner Fleet status cards showing node CPU/RAM/GPU, active sandboxes, and Drain / Uncordon controls
     - _Prerequisites: 11.1, 12.4_
     - _Requirements: 33.5, 42.1, 42.3_
 
@@ -996,6 +1039,11 @@ Ordering principles:
 - Checkpoints close each milestone. Milestone mapping: 1 is M0, 2 is M1, 3 is M2, 4 is M3, 5 is M4, 6 is M5, 7 is M6, 8 is M7, 9 is M8, 10 is M9, 11 is M10, 12 is M11, 13 is M12, 14 is M13, 15 is M14.
 - Property tests use Hypothesis with at least 100 iterations and the tag format `Feature: loom-platform, Property N: <title>`.
 - No task may remove the existing Postgres volume. Destructive or migrating scripts must call the verified-backup check from task 1.1.
+- Migration chain: the head is `0020_durable_and_cells`. The next revisions are assigned in this order, one per session, each after a verified backup: `0021_code_graph` (14.1b), `0022_plugins` (15.1), `0023_runners` (15.3). `alembic heads` must equal 1 after each. The live `loom` database is still at `0019`: rebuilding the `loom-api` image runs `alembic upgrade head` at start and applies `0020`, so take a verified backup before the first rebuild. The `loom_test` database is already at `0020`.
+- Console file names: the console has 4 supervisor surfaces (`/command`, `/projects/:id`, `/approvals`, `/governance`). Hidden routes render `GitView`, `TerminalView`, `ScreenshotsView`, `CredentialsView`, `SkillsView`, `SchedulerView`, `MessagesView` and `ActivityView` from `loom-console/src/views/platform-views.tsx`; Governance tabs live in `governance-view.tsx`. There are no `credentials-view.tsx`, `git-view.tsx`, `terminal-view.tsx`, `skills-view.tsx`, `activity-view.tsx` or `ide-preview.tsx` files; ticked tasks that name them refer to those components.
+- Ordering exceptions: 8.32, 8.33 and 10.12 were delivered before their prerequisites 8.30 and 8.31 closed. When 8.30a to 8.30d and 8.31 close, re-run the 8.32, 8.33 and 10.12 tests.
+- Optional property tests 4.10, 5.5, 5.7, 5.9, 5.11, 6.6, 6.9, 6.14, 6.15, 6.17, 6.18, 7.2, 8.9, 8.18 and 8.25 have files in `tests/` and pass (run inside the `loom-api` container against `loom_test`), but none uses Hypothesis or carries the `Feature: loom-platform, Property N` tag, so they stay open until they are rewritten as Hypothesis properties with at least 100 examples.
+- Test environment: backend suites run in the containers. Until the `loom-api` image is rebuilt, copy current sources in first (`docker cp loom-api/src/. loom-api:/app/src/`, the same for `loom-common/src`, `loom-api/tests` and `skills`); the image now copies `skills/` to `/app/skills`. Never run two suites against `loom_test` at the same time: they deadlock on the shared tables.
 
 ## Task Dependency Graph
 
@@ -1060,7 +1108,9 @@ Ordering principles:
     { "id": 55, "tasks": ["8.27"] },
     { "id": 56, "tasks": ["8.28"] },
     { "id": 56.5, "tasks": ["8.29"] },
-    { "id": 56.6, "tasks": ["8.30"] },
+    { "id": 56.6, "tasks": ["8.30a", "8.30d"] },
+    { "id": 56.65, "tasks": ["8.30b", "8.30c"] },
+    { "id": 56.66, "tasks": ["8.30"] },
     { "id": 56.7, "tasks": ["8.31"] },
     { "id": 56.8, "tasks": ["8.32", "8.33"] },
     { "id": 56.9, "tasks": ["8.34", "8.35", "8.36"] },
@@ -1102,11 +1152,14 @@ Ordering principles:
     { "id": 89, "tasks": ["12.5"] },
     { "id": 90, "tasks": ["12.6"] },
     { "id": 91, "tasks": ["13.1"] },
-    { "id": 95, "tasks": ["14.1", "14.2"] },
+    { "id": 95, "tasks": ["14.1a", "14.2"] },
+    { "id": 95.5, "tasks": ["14.1b"] },
+    { "id": 95.6, "tasks": ["14.1"] },
     { "id": 96, "tasks": ["14.3", "14.4"] },
     { "id": 97, "tasks": ["14.5"] },
     { "id": 98, "tasks": ["14.6"] },
-    { "id": 99, "tasks": ["15.1", "15.2", "15.3"] },
+    { "id": 99, "tasks": ["15.1", "15.2"] },
+    { "id": 99.5, "tasks": ["15.3"] },
     { "id": 100, "tasks": ["15.4"] },
     { "id": 101, "tasks": ["15.5"] }
   ]

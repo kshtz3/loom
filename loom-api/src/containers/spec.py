@@ -23,7 +23,8 @@ MIB = 1024 * 1024
 SPEC_LABEL = "loom.spec"
 DISK_LABEL = "loom.disk_limit_mb"
 MIRRORS_LABEL = "loom.egress_mirrors"
-SECCOMP_PROFILE = "seccomp=RuntimeDefault"
+# Docker spells the runtime default seccomp filter "builtin"; "RuntimeDefault" is the Kubernetes name.
+SECCOMP_PROFILE = "seccomp=builtin"
 GVISOR_RUNTIME = "runsc"
 DEFAULT_SECURITY_OPT = ("no-new-privileges", SECCOMP_PROFILE)
 ALLOWED_RUNTIMES = frozenset({GVISOR_RUNTIME, "runc"})

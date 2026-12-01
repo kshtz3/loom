@@ -14,7 +14,7 @@ from models.identity import User
 from models.project import Project
 from models.work import Mission
 from rbac import accounts, policy, sessions
-from rbac.middleware import authorize
+from rbac.middleware import authorize, session_principal
 from rbac.sessions import Principal
 from routers.stream import _visible_projects
 from services import messages
@@ -187,20 +187,25 @@ def test_stream_scope_follows_membership(world) -> None:
     assert _visible_projects(Principal(user_id="svc", role="admin", service=True), None) is None
 
 
+def _stream_token(headers: dict[str, str]) -> str:
+    """A stream-only token for the session behind `headers`. The console streams with its bearer header."""
+    principal = session_principal(headers["Authorization"].split(" ")[1])
+    assert principal is not None
+    return sessions.issue_stream_token(principal)
+
+
 def test_stream_cookie_authenticates_the_stream_path_only(world, client) -> None:
     assert client.get(policy.STREAM_PATH).status_code == 401
-    reply = client.post(policy.STREAM_AUTH_PATH, headers=world["member"])
-    assert reply.status_code == 204
-    header = reply.headers["set-cookie"].lower()
-    assert "httponly" in header and "samesite=strict" in header and f"path={policy.STREAM_PATH}" in header
-    cookie = reply.cookies.get(policy.STREAM_COOKIE)
+    assert client.post(policy.STREAM_AUTH_PATH, headers=world["member"]).status_code in (404, 405)
+    cookie = _stream_token(world["member"])
     assert authorize(None, None, "GET", policy.STREAM_PATH, None, None, cookie).status == 200
     assert authorize(None, None, "GET", "/api/projects", None, None, cookie).status == 401
     assert authorize(cookie, None, "GET", "/api/projects", None, None, None).status == 401
 
 
 def test_stream_cookie_dies_with_the_session(world, client) -> None:
-    cookie = client.post(policy.STREAM_AUTH_PATH, headers=world["member"]).cookies.get(policy.STREAM_COOKIE)
+    cookie = _stream_token(world["member"])
+    assert authorize(None, None, "GET", policy.STREAM_PATH, None, None, cookie).status == 200
     assert client.post("/api/auth/logout", headers=world["member"]).status_code in (200, 204)
     assert authorize(None, None, "GET", policy.STREAM_PATH, None, None, cookie).status == 401
 

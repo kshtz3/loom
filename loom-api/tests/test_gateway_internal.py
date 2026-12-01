@@ -32,7 +32,7 @@ def configured(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def world():
     with SessionLocal() as db:
-        db.execute(text(f"TRUNCATE {TABLES}"))
+        db.execute(text(f"TRUNCATE {TABLES} CASCADE"))
         for pid in (PROJECT, OTHER):
             if db.get(Project, pid) is None:
                 db.add(Project(id=pid, name=pid, root_path=f"/projects/{pid}"))
@@ -44,7 +44,7 @@ def world():
         service.bind(db, pool, a)
         service.bind(db, pool, b)
         yield {"a": a, "b": b, "outside": outside, "pool": pool, "db": db}
-        db.execute(text(f"TRUNCATE {TABLES}"))
+        db.execute(text(f"TRUNCATE {TABLES} CASCADE"))
         db.commit()
 
 

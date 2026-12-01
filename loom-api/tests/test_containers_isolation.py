@@ -1,4 +1,8 @@
-"""Container isolation tests: seccomp=RuntimeDefault, optional gVisor runtime, and per-cell networks."""
+"""Container isolation tests: the runtime default seccomp filter, optional gVisor runtime, and per-cell networks.
+
+Docker names the runtime default seccomp filter "builtin". The Kubernetes name "RuntimeDefault" is not a
+valid Docker value: the engine rejects it with "Decoding seccomp profile failed" at container start.
+"""
 import pytest
 
 from containers import egress, policy, spec
@@ -17,7 +21,8 @@ PROFILE: dict = {
 def test_create_kwargs_includes_seccomp_runtime_default() -> None:
     kwargs = spec.create_kwargs("loom-sbx-iso", PROFILE, {}, [], [], ["loom-p1-cell-default"], None)
     assert "no-new-privileges" in kwargs["security_opt"]
-    assert "seccomp=RuntimeDefault" in kwargs["security_opt"]
+    assert "seccomp=builtin" in kwargs["security_opt"]
+    assert not any("RuntimeDefault" in opt or "unconfined" in opt for opt in kwargs["security_opt"])
 
 
 def test_create_kwargs_optional_gvisor_runtime() -> None:

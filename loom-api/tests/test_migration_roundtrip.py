@@ -10,14 +10,22 @@ from __future__ import annotations
 
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 from sqlalchemy import text
 
 from lib.db import SessionLocal
 
 ALEMBIC_INI = "/app/alembic.ini"
 SCRIPT_DIR = "/app/migrations"
-HEAD = "0018"
-PREVIOUS = "0017"
+def _head_and_previous() -> tuple[str, str]:
+    """The single migration head and the revision it builds on, read from the script directory."""
+    script = ScriptDirectory(SCRIPT_DIR)
+    head = script.get_revision(script.get_current_head())
+    return head.revision, head.down_revision
+
+
+HEAD, PREVIOUS = _head_and_previous()
+CORE_TABLES = ("projects", "users", "missions", "tasks")
 
 
 def _config() -> Config:
@@ -86,29 +94,42 @@ def _counts(session, tables) -> dict[str, int]:
     return out
 
 
+def _remove_seed(session) -> None:
+    """Delete the rows this test seeds, children first, so reruns start clean."""
+    for statement in ("DELETE FROM tasks WHERE id = 'task-mig'", "DELETE FROM missions WHERE id = 'mission-mig'",
+                      "DELETE FROM users WHERE id = 'usr-mig'", "DELETE FROM projects WHERE id = 'proj-mig'"):
+        session.execute(text(statement))
+
+
 def test_migration_roundtrip_preserves_seed_data() -> None:
     session = SessionLocal()
     try:
         # Sanity: schema starts at head.
         assert _current_revision(session) == HEAD, _current_revision(session)
 
-        before = _seed_core_tables(session)
+        _remove_seed(session)
+        _seed_core_tables(session)
+        session.commit()
+        # Other tests may leave rows behind, so compare whole-table counts, not the seeded rows alone.
+        before = _counts(session, CORE_TABLES)
+        # End the read transaction: its table locks would block the DROP TABLE in the downgrade.
         session.commit()
 
-        # Downgrade to the previous revision (drops knowledge_records only).
+        # Downgrade to the previous revision (drops only the tables the head migration adds).
         command.downgrade(_config(), PREVIOUS)
         assert _current_revision(session) == PREVIOUS
 
         # Core tables that exist across the boundary must still hold their rows.
-        after_downgrade = _counts(session, ["projects", "users", "missions", "tasks"])
+        after_downgrade = _counts(session, CORE_TABLES)
         assert after_downgrade == before, after_downgrade
+        session.commit()
 
         # Re-apply the new revision.
         command.upgrade(_config(), HEAD)
         assert _current_revision(session) == HEAD
 
         # Zero row loss across the full roundtrip.
-        after_upgrade = _counts(session, ["projects", "users", "missions", "tasks"])
+        after_upgrade = _counts(session, CORE_TABLES)
         assert after_upgrade == before, after_upgrade
     finally:
         # Always leave the schema at head so sibling tests are unaffected.
@@ -116,4 +137,7 @@ def test_migration_roundtrip_preserves_seed_data() -> None:
             command.upgrade(_config(), HEAD)
         except Exception:  # noqa: BLE001 - best-effort recovery
             pass
+        session.rollback()
+        _remove_seed(session)
+        session.commit()
         session.close()
