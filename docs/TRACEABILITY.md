@@ -8,9 +8,9 @@ Do not edit by hand. Regenerate with `python scripts/gen_traceability.py`.
 | 1 | BR-PLAT-001 | Rebrand and naming | Docker Compose service naming; Hygiene_CI string scan; migration tooling (Alembic strategy); startup deprecation-warning check | 1.4, 4.1, 4.2, 4.6, 9.1 | 1.4, 4.1, 4.2, 4.6 |
 | 2 | BR-DOCK-001 | One-command Docker deployment | Deployment architecture table; Compose health checks and `depends_on`; startup secret validation; no published DB/cache ports | 4.1, 4.2, 7.7 | 4.1, 4.2 |
 | 3 | BR-PROJ-001 | Multi-project isolation | `project_id` on every table; `rbac` membership check; per-project worktree/network/Knowledge_Store partition; two-project isolation integration test; archive/delete flows with Approval gate | 4.4, 4.7, 4.12, 5.13, 7.9, 11.6 | 4.7, 4.12, 7.9 |
-| 4 | BR-WS-001 | Workspace configuration and profiles | `execution_profiles`, `workspace_configs` tables; versioned-config retention trigger; remote Docker host support in `containers` module | 7.3, 9.4 | 7.3, 9.4 |
+| 4 | BR-WS-001 | Workspace configuration and profiles | `execution_profiles`, `workspace_configs` tables; versioned-config retention trigger; remote Docker host support in `containers` module | 7.3, 9.4 | 7.3 |
 | 5 | BR-WS-002 | Mount path and filesystem validation | `workspace` module path validation; Property 1 (idempotence); no Docker-socket/host-root/home-dir mounts; clone-only repository connection | 7.1, 7.2, 7.9, 8.7 | 7.2, 7.9 |
-| 6 | BR-CTR-001 | Container lifecycle management | `containers` module Docker Engine API wrapper; health-check restart logic; Claim release on unexpected exit; container pooling reset; port/volume/network policy validation | 5.14, 7.5, 9.4 | 9.4 |
+| 6 | BR-CTR-001 | Container lifecycle management | `containers` module Docker Engine API wrapper; health-check restart logic; Claim release on unexpected exit; container pooling reset; port/volume/network policy validation | 5.14, 7.5, 9.4 | none |
 | 7 | BR-SBX-001 | Execution sandbox | Container and Worktree Lifecycle section; non-root/read-only Sandbox; default-deny egress; Agent_Role tool restriction; OOM handling | 7.4, 7.6, 7.7, 7.8, 7.9 | 7.9 |
 | 8 | BR-REG-001 | Durable task registry | `tasks`/`claims`/`attempts` tables; Task status state machine; Property 2, Property 3, Property 4; retry-eligibility error-handling rule | 5.1, 5.2, 5.3, 5.6, 5.7, 5.8, 5.9, 5.15, 5.16 | 5.2, 5.3, 5.7, 5.9, 5.16 |
 | 9 | BR-LOCK-001 | Leases, locks and Redis state | Redis lease/lock design; Property 5; sliding-window rate counters; Redis pub/sub event fan-out; Redis-restart rebuild from Postgres | 4.11, 5.4, 5.5, 5.12, 5.14, 5.16 | 4.11, 5.4, 5.5, 5.16 |
@@ -41,7 +41,7 @@ Do not edit by hand. Regenerate with `python scripts/gen_traceability.py`.
 | 34 | BR-COST-001 | Cost management | `credential_usage` tracking; budget fields on `tasks`/`missions`/`credentials`; Property 9; console cost display | 6.8, 6.9, 9.10 | 6.9, 9.10 |
 | 35 | BR-DR-001 | Backup and disaster recovery | Backup and Disaster Recovery section; encrypted/checksum-verified backups; CI restore test | 1.1, 1.5, 11.3 | 1.5, 11.3 |
 | 36 | BR-DATA-001 | Database migrations and ownership | Alembic migration strategy subsection; Hygiene_CI model/migration diff check; service-owned data boundaries | 4.4, 4.5 | 4.5 |
-| 37 | BR-UI-001 | Dashboard experience | `loom-console` component list; Decision 7; uniform response envelope (D-13 fix); provider/credential management UI | 4.3, 9.1, 9.3, 9.4, 9.6, 9.10, 9.11 | 4.3, 9.4, 9.10, 9.11 |
+| 37 | BR-UI-001 | Dashboard experience | `loom-console` component list; Decision 7; uniform response envelope (D-13 fix); provider/credential management UI | 4.3, 9.1, 9.3, 9.4, 9.6, 9.10, 9.11 | 4.3, 9.10, 9.11 |
 | 38 | BR-GOV-001 | Governance Rulebook and CI hygiene | `.agents/` Rulebook structure; Hygiene_CI checks (em-dash, root allow-list, line/function limits, env-var access, router layering); dependency register | 1.2, 1.3, 1.4, 3.2, 4.15, 4.16 | 1.2, 1.4, 4.15, 4.16 |
 | 39 | BR-LIC-001 | Original code and licensing | Stack Research and Decision section; dependency register table; license-scan Hygiene_CI step | 1.3, 1.4, 3.1, 3.2 | 1.4 |
 | 40 | BR-DOC-001 | Documentation | OpenAPI auto-generation; ADR list below; documentation index (tracked as a deliverable, not a design artifact itself) | 2.1, 2.2, 3.1, 3.3, 11.5, 11.8 | 2.2, 3.3 |
@@ -175,43 +175,43 @@ Do not edit by hand. Regenerate with `python scripts/gen_traceability.py`.
 | 8.28 | Checkpoint - Ensure all tests pass and the Sonar quality gate passes |
 | 9.1 | Build the console shell and global design system |
 | 9.2 | Implement the Git backend and git tool group |
-| 9.3 | Build the global dashboard view |
-| 9.4 | Build the project workspace shell and container views |
-| 9.5 | Build the Kanban board view |
-| 9.6 | Build the agent control center, approvals and kill switch views |
-| 9.7 | Build the Git views |
+| 9.3 | Build the global Command Center dashboard view |
+| 9.4 | Build the project workspace shell and container lifecycle views |
+| 9.5 | Build the Kanban board and Task detail drawer |
+| 9.6 | Build the agent control center, approvals inbox, and kill switch views |
+| 9.7 | Build the Git workbench and original diff renderer |
 | 9.8 | Implement terminal sessions and the file browser |
 | 9.9 | Implement screenshot intelligence |
-| 9.10 | Build provider, credential, cost and audit views |
-| 9.11 | Write console tests |
-| 9.12 | Checkpoint - Ensure all tests pass and the Sonar quality gate passes |
-| 9.13 | Build the skills, presets and skill-activations dashboard views |
+| 9.10 | Build provider, credential, cost, and audit log views |
+| 9.11 | Write console unit and snapshot tests |
+| 9.12 | Checkpoint - Ensure M8 core console tests and hygiene pass |
+| 9.13 | Build the skills, presets, and skill-activations dashboard views |
 | 9.14 | Write console tests for the skills and presets views |
-| 9.15 | Checkpoint - Ensure all tests pass and the Sonar quality gate passes |
-| 9.16 | Build the IDE editor, file tree and search views |
-| 9.17 | Build the IDE diff view, problems panel and Sonar findings panel |
+| 9.15 | Checkpoint - Ensure skills/presets views and tests pass |
+| 9.16 | Build the IDE editor, file tree, and cross-file search views |
+| 9.17 | Build the IDE diff view, problems panel, and Sonar findings panel |
 | 9.18 | Build the IDE multi-tab terminal and test runner views |
-| 9.19 | Build the IDE browser preview, screenshot capture and command palette |
+| 9.19 | Build the IDE browser preview, screenshot capture, and command palette |
 | 9.20 | Build the orchestrator chat (project-manager) view |
 | 9.21 | Write console tests for the IDE views |
-| 9.22 | Checkpoint - Ensure all tests pass and the Sonar quality gate passes |
+| 9.22 | Checkpoint - Ensure M8 IDE workbench tests and hygiene pass |
 | 10.1 | Implement the Knowledge_Store |
 | 10.2 | Write property test for knowledge isolation |
 | 10.3 | Implement indexing, task findings and consolidation |
 | 10.4 | Wire knowledge into MCP and the orchestrator |
 | 10.5 | Implement the autonomous loop engine |
-| 10.6 | Wire the loop to the orchestrator, approvals and console |
+| 10.6 | Wire the loop to the orchestrator, approvals, and console |
 | 10.7 | Write tests for loop modes and stopping conditions |
-| 10.8 | Checkpoint - Ensure all tests pass and the Sonar quality gate passes |
+| 10.8 | Checkpoint - Ensure autonomous loop tests and hygiene pass |
 | 10.9 | Implement skill outcome tracking and the meta-skill proposal workflow |
 | 10.10 | Write unit tests for the meta-skill approval gate |
-| 10.11 | Checkpoint - Ensure all tests pass and the Sonar quality gate passes |
-| 11.1 | Implement observability |
-| 11.2 | Write the security hardening test suite |
-| 11.3 | Implement scheduled backup, encryption and restore |
-| 11.4 | Write performance and reliability tests |
-| 11.5 | Finalize generated documentation |
+| 10.11 | Checkpoint - Ensure skill outcome and M9 tests pass |
+| 11.1 | Implement OpenTelemetry observability and metrics pipeline |
+| 11.2 | Write and run the security hardening test suite |
+| 11.3 | Implement scheduled backup, encryption, and verified restore |
+| 11.4 | Write performance and reliability load tests |
+| 11.5 | Finalize generated OpenAPI, MCP, and traceability documentation |
 | 11.6 | Implement the live end-to-end acceptance suite |
-| 11.7 | Implement failure scenarios and the D-01 to D-13 regression tests |
-| 11.8 | Generate the final acceptance report and recommendation |
-| 11.9 | Final checkpoint - Ensure all tests pass and the Sonar quality gate passes |
+| 11.7 | Implement chaos failure scenarios and D-01 to D-13 regression tests |
+| 11.8 | Generate the final acceptance report and go/no-go recommendation |
+| 11.9 | Final checkpoint - Ensure all tests, security, and acceptance gates pass |

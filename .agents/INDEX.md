@@ -1,6 +1,6 @@
-﻿# Loom Agent Index
+# Loom Agent Index
 
-Every human and every automated agent must read this directory before changing anything in the repository. All agent-related files live in `.agents/`. There is no `.labour` folder and none may be created.
+Every human and every automated agent must read this directory before changing anything in the repository. All agent-related files live in `.agents/`. 
 
 ## Documents
 

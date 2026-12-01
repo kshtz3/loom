@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Plus, RefreshCw } from "lucide-react";
 import { api } from "../core/api-client.ts";
 import { pushToast, useConsoleStore } from "../core/store.ts";
+import { SearchableSelect } from "../ui/searchable-select.tsx";
 import { Badge, Drawer, EmptyState, ErrorState, LoadingState, Modal } from "../ui/shared.tsx";
 
 interface TaskItem {
@@ -151,14 +152,20 @@ export function TasksBoardView() {
       {createOpen ? (
         <Modal title="New Task" onClose={() => setCreateOpen(false)}>
           <form className="form" onSubmit={createTask}>
-            <label className="field">
+            <div className="field">
               <span>Project</span>
-              <select value={targetProj || projectId || projects[0]?.id || ""} onChange={(e) => setTargetProj(e.target.value)}>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
-                ))}
-              </select>
-            </label>
+              <SearchableSelect
+                ariaLabel="Task project"
+                value={targetProj || projectId || projects[0]?.id || ""}
+                onChange={(val) => setTargetProj(val)}
+                placeholder="No projects"
+                options={projects.map((p) => ({
+                  value: p.id,
+                  label: p.name,
+                  subtitle: p.root_path,
+                }))}
+              />
+            </div>
             <label className="field">
               <span>Title</span>
               <input value={title} onChange={(e) => setTitle(e.target.value)} required />

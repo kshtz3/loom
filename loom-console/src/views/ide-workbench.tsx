@@ -4,6 +4,7 @@ import { api, apiRequest } from "../core/api-client.ts";
 import { pushToast, setProjectId, useConsoleStore } from "../core/store.ts";
 import { navigate } from "../routes.ts";
 import { Badge, EmptyState, LoadingState } from "../ui/shared.tsx";
+import { SearchableSelect } from "../ui/searchable-select.tsx";
 
 interface TaskRow {
   id: string;
@@ -154,17 +155,16 @@ export function IdeWorkbenchView() {
         <h1>{activeProject.name}</h1>
         <span className="path">{activeProject.root_path}</span>
         <span className="spacer" />
-        <select
-          aria-label="Switch IDE workspace"
+        <SearchableSelect
+          ariaLabel="Switch IDE workspace"
           value={activeProject.id}
-          onChange={(e) => setProjectId(e.target.value)}
-        >
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
+          onChange={(val) => setProjectId(val)}
+          options={projects.map((p) => ({
+            value: p.id,
+            label: p.name,
+            subtitle: p.root_path,
+          }))}
+        />
         <button className="btn small" type="button" onClick={() => navigate("/tasks")}>
           Kanban ({tasks.length})
         </button>

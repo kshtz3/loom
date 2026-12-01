@@ -3,6 +3,7 @@ import { Send, Sparkles } from "lucide-react";
 import { api } from "../core/api-client.ts";
 import { pushToast, useConsoleStore } from "../core/store.ts";
 import { navigate } from "../routes.ts";
+import { SearchableSelect } from "../ui/searchable-select.tsx";
 import { Card, EmptyState } from "../ui/shared.tsx";
 
 interface ChatEntry {
@@ -91,15 +92,20 @@ export function OrchestratorView() {
 
       <Card title="Launch Mission" sub="Decompose an objective into milestones, tasks, and parallel agent lanes">
         <form className="form" onSubmit={startMission}>
-          <label className="field">
+          <div className="field">
             <span>Workspace</span>
-            <select value={activePid} onChange={(e) => setTargetProject(e.target.value)}>
-              {projects.length === 0 ? <option value="">No projects</option> : null}
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </select>
-          </label>
+            <SearchableSelect
+              ariaLabel="Mission workspace"
+              value={activePid}
+              onChange={(val) => setTargetProject(val)}
+              placeholder="No projects"
+              options={projects.map((p) => ({
+                value: p.id,
+                label: p.name,
+                subtitle: p.root_path,
+              }))}
+            />
+          </div>
           <label className="field">
             <span>Objective</span>
             <textarea

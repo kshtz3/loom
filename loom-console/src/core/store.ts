@@ -1,7 +1,20 @@
 import { useSyncExternalStore } from "react";
 import { setApiToken } from "./api-client.ts";
 
-export type ThemeMode = "dark" | "medium" | "light" | "emerald" | "sapphire" | "champagne";
+export type ThemeMode =
+  | "dark"
+  | "medium"
+  | "light"
+  | "emerald"
+  | "sapphire"
+  | "champagne"
+  | "ruby"
+  | "aqua"
+  | "forest"
+  | "plum"
+  | "monochrome"
+  | "slate"
+  | "serenity";
 
 export const THEME_OPTIONS: { id: ThemeMode; label: string; subtitle: string }[] = [
   { id: "dark", label: "Amethyst Dark", subtitle: "Deep obsidian purple" },
@@ -10,6 +23,13 @@ export const THEME_OPTIONS: { id: ThemeMode; label: string; subtitle: string }[]
   { id: "emerald", label: "Midnight Emerald", subtitle: "Obsidian emerald green" },
   { id: "sapphire", label: "Royal Sapphire", subtitle: "Deep cobalt & slate" },
   { id: "champagne", label: "Champagne Slate", subtitle: "Warm charcoal & gold" },
+  { id: "ruby", label: "Ruby Crimson", subtitle: "Deep burgundy & rose" },
+  { id: "aqua", label: "Deep Aqua", subtitle: "Abyssal teal & cyan" },
+  { id: "forest", label: "Verdant Forest", subtitle: "Rich pine & moss" },
+  { id: "plum", label: "Midnight Plum", subtitle: "Velvet plum & orchid" },
+  { id: "monochrome", label: "Obsidian Mono", subtitle: "Pure graphite & silver" },
+  { id: "slate", label: "Nordic Slate", subtitle: "Cool steel & ice" },
+  { id: "serenity", label: "Serenity Mist", subtitle: "Soft daylight sage" },
 ];
 
 export interface ToastItem {
@@ -37,16 +57,18 @@ export interface ConsoleState {
   health: Record<string, unknown> | null;
   paletteOpen: boolean;
   navOpen: boolean;
+  sidebarCollapsed: boolean;
   toasts: ToastItem[];
 }
 
 const STORAGE_TOKEN = "loom_api_token";
 const STORAGE_THEME = "loom_theme";
 const STORAGE_PROJECT = "loom_project";
+const STORAGE_SIDEBAR_COLLAPSED = "loom_sidebar_collapsed";
 
 function loadTheme(): ThemeMode {
   const saved = typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_THEME) : null;
-  const valid = new Set<string>(["dark", "medium", "light", "emerald", "sapphire", "champagne"]);
+  const valid = new Set<string>(THEME_OPTIONS.map((t) => t.id));
   return saved && valid.has(saved) ? (saved as ThemeMode) : "dark";
 }
 
@@ -72,6 +94,7 @@ let state: ConsoleState = {
   health: null,
   paletteOpen: false,
   navOpen: false,
+  sidebarCollapsed: typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_SIDEBAR_COLLAPSED) === "1" : false,
   toasts: [],
 };
 
@@ -113,6 +136,14 @@ export function setProjectId(projectId: string): void {
     else localStorage.removeItem(STORAGE_PROJECT);
   }
   setState({ projectId });
+}
+
+export function toggleSidebar(): void {
+  const next = !state.sidebarCollapsed;
+  if (typeof localStorage !== "undefined") {
+    localStorage.setItem(STORAGE_SIDEBAR_COLLAPSED, next ? "1" : "0");
+  }
+  setState({ sidebarCollapsed: next });
 }
 
 export function pushToast(message: string, kind: "good" | "bad" | "info" = "info"): void {

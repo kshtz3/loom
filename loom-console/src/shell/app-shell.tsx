@@ -9,9 +9,10 @@ import { NAV_GROUPS, ROUTES, navigate } from "../routes.ts";
 import { api } from "../core/api-client.ts";
 import {
   THEME_OPTIONS,
-  pushToast, setProjectId, setState, setTheme, setToken, useConsoleStore,
+  pushToast, setProjectId, setState, setTheme, setToken, toggleSidebar, useConsoleStore,
   type ThemeMode,
 } from "../core/store.ts";
+import { SearchableSelect } from "../ui/searchable-select.tsx";
 import { Modal, ToastStack } from "../ui/shared.tsx";
 import { CommandPalette } from "./command-palette.tsx";
 
@@ -113,7 +114,14 @@ export function AppShell({
   };
 
   return (
-    <div className="app">
+    <div className={`app ${store.sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
+      {store.navOpen ? (
+        <div
+          className="sidebar-backdrop"
+          aria-hidden="true"
+          onClick={() => setState({ navOpen: false })}
+        />
+      ) : null}
       <aside className={`sidebar glass ${store.navOpen ? "open" : ""}`} aria-label="Primary">
         <div className="brand">
           <svg className="brand-logo" viewBox="0 0 32 32" aria-hidden="true">
@@ -142,6 +150,7 @@ export function AppShell({
                 <a
                   key={r.path}
                   href={`#${r.path}`}
+                  title={r.label}
                   className={activePath === r.path ? "active" : ""}
                   onClick={() => setState({ navOpen: false })}
                 >
@@ -159,26 +168,34 @@ export function AppShell({
           <button
             className="btn ghost small"
             type="button"
-            aria-label="Toggle navigation"
-            onClick={() => setState({ navOpen: !store.navOpen })}
+            aria-label={store.sidebarCollapsed ? "Expand navigation" : "Collapse navigation"}
+            aria-expanded={!store.sidebarCollapsed}
+            onClick={() => {
+              if (typeof window !== "undefined" && window.innerWidth < 900) {
+                setState({ navOpen: !store.navOpen });
+              } else {
+                toggleSidebar();
+              }
+            }}
           >
             <Menu size={16} />
           </button>
-          <label className="project-switch">
+          <div className="project-switch">
             <span>Workspace</span>
-            <select
-              aria-label="Project context"
+            <SearchableSelect
+              ariaLabel="Project context"
               value={store.projectId}
-              onChange={(e) => setProjectId(e.target.value)}
-            >
-              <option value="">All workspaces</option>
-              {store.projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={(val) => setProjectId(val)}
+              options={[
+                { value: "", label: "All workspaces", subtitle: "Combined control plane" },
+                ...store.projects.map((p) => ({
+                  value: p.id,
+                  label: p.name,
+                  subtitle: p.root_path,
+                })),
+              ]}
+            />
+          </div>
           <button
             className="cmd-trigger"
             type="button"
@@ -189,18 +206,19 @@ export function AppShell({
             <span className="kbd">Ctrl+K</span>
           </button>
           <HealthPills health={store.health} />
-          <label className="theme-switch">
+          <div className="theme-switch">
             <span>Theme</span>
-            <select
-              aria-label="Color theme"
+            <SearchableSelect
+              ariaLabel="Color theme"
               value={store.theme}
-              onChange={(e) => setTheme(e.target.value as ThemeMode)}
-            >
-              {THEME_OPTIONS.map((t) => (
-                <option key={t.id} value={t.id}>{t.label}</option>
-              ))}
-            </select>
-          </label>
+              onChange={(val) => setTheme(val as ThemeMode)}
+              options={THEME_OPTIONS.map((t) => ({
+                value: t.id,
+                label: t.label,
+                subtitle: t.subtitle,
+              }))}
+            />
+          </div>
           <button
             className={`btn danger-outline ${store.estopActive ? "on" : ""}`}
             type="button"
