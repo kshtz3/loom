@@ -596,7 +596,7 @@ Ordering principles:
     - _Prerequisites: 9.1_
     - _Requirements: 37.4_
 
-  - [x] 9.1e Enforce 4-rule button hierarchy and UX micro-interactions across all views
+  - [~] 9.1e Enforce 4-rule button hierarchy and UX micro-interactions across all views
     - Audit every view in `loom-console/src/views/` to enforce 1 Primary CTA per card/view, clear Secondary/Ghost/Destructive separation, Doherty-threshold (<400ms) loading/toast feedback, Fitts's law hit targets (>=36px), and WCAG contrast across all 13 themes
     - Replace remaining raw `<select>` controls in `orchestrator-view.tsx` and `tasks-board.tsx` with `SearchableSelect`
     - _Prerequisites: 9.1c, 9.1d_
@@ -822,11 +822,141 @@ Ordering principles:
     - Run full unit, property, integration, hygiene, and live acceptance suites; confirm zero findings and green Sonar quality gate
     - _Prerequisites: 11.8_
 
+- [ ] 12. M11: Multi-Workspace Parallel Orchestration, Worktree Isolation & Conflict Resolution
+  - [ ] 12.1 Implement automated per-agent Git worktree lifecycle and merge queue
+    - Backend (`loom-api/src/git/worktree_manager.py`, `models/worktree.py`): migration `0019_worktrees` tracking worktree path, branch, base SHA, owning Agent/Task/Attempt, and lock state; create isolated `git worktree add` per concurrent Task/Attempt so parallel agents never collide on index or working tree
+    - Implement serialized merge queue (`loom-api/src/git/merge_queue.py`) that rebases finished task branches onto target integration branch, runs fast-forward/merge verification gates, and garbage-collects merged worktrees automatically
+    - _Prerequisites: 9.2, 10.6_
+    - _Requirements: 23.2, 23.4, 23.5_
+
+  - [ ] 12.2 Build visual 3-way merge conflict resolution in Git workbench and IDE
+    - Backend (`loom-api/src/routers/git.py`): expose `/api/projects/{id}/git/conflicts` returning base/ours/theirs hunks per conflicted file and `POST /api/projects/{id}/git/conflicts/resolve` writing resolved content, staging, and resuming blocked Tasks
+    - Frontend (`loom-console/src/views/git-view.tsx`, `ide-workbench.tsx`): 3-pane conflict resolver UI with one-click Accept Ours / Accept Theirs / Accept Both / Custom Edit and automatic Task unblock notification
+    - _Prerequisites: 9.7, 12.1_
+    - _Requirements: 23.2, 23.3_
+
+  - [ ] 12.3 Implement bidirectional VS Code / Antigravity `.code-workspace` sync and hot-mount
+    - Backend (`loom-api/src/workspace/vscode_workspace.py`, `routers/projects.py`): add filesystem watcher / on-demand resync endpoint (`POST /api/projects/sync-workspace`) detecting added/removed folders in `.code-workspace` files, updating `projects` rows, and hot-reloading container bind mounts via Docker/sandbox manager without manual restarts
+    - Frontend (`loom-console/src/views/projects-view.tsx`, `settings-view.tsx`): workspace group manager showing synced `.code-workspace` files, mount status badges, and one-click Sync Workspaces CTA
+    - _Prerequisites: 9.4_
+    - _Requirements: 4.1, 6.3, 37.2_
+
+  - [ ] 12.4 Build Parallel Swarm Map and per-workspace resource/budget throttling
+    - Backend (`loom-api/src/scheduler/throttle.py`, `routers/operations.py`): enforce per-workspace concurrent container/CPU/memory/token caps and expose live Swarm topology graph (`/api/swarms/topology`) linking Mission -> Tasks -> Agents -> Worktrees -> Containers
+    - Frontend (`loom-console/src/views/command-center.tsx`, `agents-view.tsx`): interactive Swarm Topology & Worktree Map with live per-workspace budget gauges and one-click throttle/pause per workspace
+    - _Prerequisites: 9.3, 9.6, 12.1_
+    - _Requirements: 37.1, 37.3, 13.5_
+
+  - [ ]* 12.5 Write property and integration tests for worktree isolation and merge queue
+    - Assert N concurrent agents editing overlapping files in separate worktrees never corrupt each other's working tree, and serialized merge queue detects conflicts deterministically and marks only the conflicting Task blocked
+    - _Prerequisites: 12.1, 12.2_
+    - _Requirements: 23.4, 23.5_
+
+  - [ ] 12.6 Checkpoint - Ensure M11 multi-workspace orchestration tests and hygiene pass
+    - Run `docker exec loom-api python -m pytest`, `npm run build && npm test` in `loom-console`, and `python -m hygiene.run_all`
+    - _Prerequisites: 12.3, 12.4, 12.5_
+
+- [ ] 13. M12: Deep IDE Intelligence (LSP, Inline AI Ghost-Diffs, DAP Debugger & Live Preview)
+  - [ ] 13.1 Implement containerized Language Server Protocol (LSP) bridge
+    - Backend (`loom-api/src/ide/lsp_bridge.py`, `routers/ide.py`): WebSocket JSON-RPC proxy routing LSP requests (`textDocument/definition`, `hover`, `completion`, `publishDiagnostics`) to containerized language servers (`pyright`, `typescript-language-server`, `gopls`) scoped strictly to project worktrees
+    - Frontend (`loom-console/src/views/ide-editor.tsx`): connect CodeMirror 6 LSP client plugin for live inline squiggles, hover type tooltips, symbol outline, and Ctrl+Click go-to-definition
+    - _Prerequisites: 9.16_
+    - _Requirements: 53.1, 24.1_
+
+  - [ ] 13.2 Build Inline AI Ghost-Diff and Composer inside IDE Workbench
+    - Backend (`loom-api/src/routers/ide.py`, `loom-gateway`): expose `POST /api/projects/{id}/ide/inline-edit` streaming targeted multi-hunk diffs from the active coding Model_Preset using open-file + selection + LSP diagnostics context
+    - Frontend (`loom-console/src/views/ide-editor.tsx`): `Ctrl+I` inline prompt bar over selected code rendering unified ghost-diff hunks with per-hunk Accept / Reject / Retry actions and audit logging
+    - _Prerequisites: 9.16, 13.1_
+    - _Requirements: 53.1, 18.6_
+
+  - [ ] 13.3 Implement interactive DAP Debugger panel
+    - Backend (`loom-api/src/ide/dap_bridge.py`, `routers/ide.py`): Debug Adapter Protocol proxy (`debugpy`, `node-debug2`) inside project sandbox containers with breakpoints, step-over/into/out, stack frames, and variable evaluation gated by project scope
+    - Frontend (`loom-console/src/views/ide-debugger.tsx`): IDE bottom/side Debugger dock with gutter breakpoint toggles, call stack tree, watch expressions, and debug console
+    - _Prerequisites: 9.18, 13.1_
+    - _Requirements: 53.1, 24.1_
+
+  - [ ] 13.4 Enhance Live Browser Preview with responsive device frames and DOM-to-Task capture
+    - Backend (`loom-api/src/routers/ide.py`, `screenshots`): add hot-reload proxy detection, console/network error capture from sandboxed headless browser, and one-click `POST /api/projects/{id}/screenshots/to-task` creating a linked UI fix Task with DOM selector + screenshot Evidence
+    - Frontend (`loom-console/src/views/ide-preview.tsx`): mobile/tablet/desktop viewport switcher (`375px`, `768px`, `1280px`), live console/network drawer, and Capture-to-Task action
+    - _Prerequisites: 9.19_
+    - _Requirements: 53.1, 25.1, 25.4_
+
+  - [ ]* 13.5 Write unit and integration tests for LSP, inline-edit, and DAP bridges
+    - Verify path traversal rejection on LSP/DAP URIs, inline-edit streaming envelope, and DAP session cleanup on container stop
+    - _Prerequisites: 13.1, 13.2, 13.3, 13.4_
+    - _Requirements: 53.1, 18.2_
+
+  - [ ] 13.6 Checkpoint - Ensure M12 IDE intelligence tests and hygiene pass
+    - Run `npm run build && npm test`, `docker exec loom-api python -m pytest`, and `python -m hygiene.run_all`
+    - _Prerequisites: 13.5_
+
+- [ ] 14. M13: Semantic Codebase Graph, Smart Multi-Provider Routing & Self-Healing CI
+  - [ ] 14.1 Implement AST symbol indexing and hybrid BM25 + pgvector codebase graph
+    - Backend (`loom-api/src/knowledge/ast_indexer.py`, `models/knowledge.py`): migration `0020_code_graph` storing symbol definitions, call/import edges, and chunk embeddings per `project_id`; incremental re-indexing on Git commit and file save
+    - Expose `knowledge.graph_neighbors` MCP tool and `/api/projects/{id}/knowledge/graph` endpoint so planner and coding agents traverse call graphs without reading entire repos
+    - _Prerequisites: 10.3, 10.4_
+    - _Requirements: 26.1, 26.2, 26.3, 26.4_
+
+  - [ ] 14.2 Implement smart multi-provider model router and cost/latency fallback chains
+    - Backend (`loom-gateway/src/router/policy_router.py`, `loom-api/src/routers/credentials.py`): route inference requests by task role, required context length, latency SLA, and remaining credential budget across Ollama, OpenAI, Anthropic, and Gemini with automatic circuit-breaker fallback on 429/5xx
+    - Frontend (`loom-console/src/views/credentials-view.tsx`): visual fallback-chain editor per Model_Preset with live provider latency/error sparklines and per-project daily spend caps
+    - _Prerequisites: 9.10, 11.1_
+    - _Requirements: 34.6, 33.1_
+
+  - [ ] 14.3 Build Self-Healing CI/CD & PR Autopilot
+    - Backend (`loom-api/src/routers/webhooks.py`, `loop/ci_healer.py`): verified-signature webhook receiver for GitHub Actions / GitLab CI failure payloads; automatically ingests failing job logs, creates a scoped repair Mission, runs `tdd-loop` + `independent-verifier` in an isolated worktree, and opens/updates a PR with Evidence (gated by Approval policy)
+    - Frontend (`loom-console/src/views/missions-view.tsx`, `activity-view.tsx`): CI Autopilot status panel showing incoming webhook triggers, repair diffs, and Approval cards
+    - _Prerequisites: 10.6, 12.1_
+    - _Requirements: 20.2, 21.4, 23.7_
+
+  - [ ] 14.4 Implement automatic ADR and architectural decision extraction
+    - Backend (`loom-api/src/knowledge/adr_extractor.py`): on Mission completion, synthesize key design choices, schema changes, and tradeoffs into structured Markdown ADRs linked to `knowledge_records` and indexed in `docs/adr/`
+    - _Prerequisites: 10.3, 14.1_
+    - _Requirements: 26.5, 26.7_
+
+  - [ ]* 14.5 Write property and integration tests for code-graph isolation and fallback routing
+    - Assert AST graph queries never cross `project_id` boundaries and circuit-breaker fallback switches provider within 2 seconds on simulated 429/timeout
+    - _Prerequisites: 14.1, 14.2, 14.3_
+    - _Requirements: 26.4, 42.4_
+
+  - [ ] 14.6 Checkpoint - Ensure M13 semantic memory, routing, and CI healer tests pass
+    - Run full pytest suite, `npm run build && npm test`, and `python -m hygiene.run_all`
+    - _Prerequisites: 14.4, 14.5_
+
+- [ ] 15. M14: Signed Plugin Ecosystem, Governance Exports & Multi-Node Runner Federation
+  - [ ] 15.1 Implement signed `loom-plugin` packaging, manifest validation, and marketplace sync
+    - Backend (`loom-api/src/plugins/registry.py`, `routers/skills.py`): migration `0021_plugins` for versioned plugin bundles (skills, agent roles, MCP definitions, UI panels) with Ed25519 signature verification, `approved_licenses.txt` enforcement, and sandboxed hook execution
+    - Frontend (`loom-console/src/views/skills-view.tsx`): Plugin & Skill Marketplace tab with enable/disable, version pinning, license badge, and signature verification status
+    - _Prerequisites: 9.13, 10.9_
+    - _Requirements: 44.1, 44.4, 50.1_
+
+  - [ ] 15.2 Build compliance-grade audit exports and zero-downtime secrets rotation
+    - Backend (`loom-api/src/services/audit_export.py`, `credentials/rotator.py`): export tamper-evident signed JSONL/CSV audit + Evidence bundles per project/date-range; implement credential rotation endpoint (`POST /api/credentials/{id}/rotate`) updating Valkey/gateway leases without killing active agent runs
+    - Frontend (`loom-console/src/views/activity-view.tsx`, `credentials-view.tsx`): Export Evidence Bundle button with SHA-256 manifest download and Rotate Secret modal
+    - _Prerequisites: 9.10, 11.2_
+    - _Requirements: 27.6, 28.3, 32.3_
+
+  - [ ] 15.3 Implement multi-node runner federation and capability-aware scheduling
+    - Backend (`loom-api/src/runners/federation.py`, `scheduler/engine.py`): migration `0022_runners` registering remote Docker/SSH/cloud runner nodes with mTLS/token auth, heartbeats, GPU/arch capability tags, and drain mode for zero-downtime rolling upgrades
+    - Frontend (`loom-console/src/views/agents-view.tsx`, `settings-view.tsx`): Runner Fleet status cards showing node CPU/RAM/GPU, active sandboxes, and Drain / Uncordon controls
+    - _Prerequisites: 11.1, 12.4_
+    - _Requirements: 33.5, 42.1, 42.3_
+
+  - [ ]* 15.4 Write security and federation failover tests
+    - Verify unsigned/unapproved-license plugins are rejected, rotated credentials take effect seamlessly, and draining a runner node migrates queued tasks to healthy nodes with zero lost state
+    - _Prerequisites: 15.1, 15.2, 15.3_
+    - _Requirements: 28.1, 42.3, 44.4_
+
+  - [ ] 15.5 Finalize M14 production readiness report and full regression gate
+    - Re-run full live acceptance, chaos, security, traceability, and `hygiene.run_all` checks across M0-M14 and update `docs/ACCEPTANCE_REPORT.md`
+    - _Prerequisites: 11.9, 12.6, 13.6, 14.6, 15.4_
+    - _Requirements: 40.5, 41.6_
+
 ## Notes
 
 - Tasks marked with `*` are optional test sub-tasks and can be skipped for a faster MVP, but every correctness property from the design (Properties 1 to 16, plus Property 17 added for the IDE tool catalog) has its own property-test sub-task.
 - Each task references granular acceptance criteria in `requirements.md` using the numeric form `<requirement number>.<criterion>`.
-- Checkpoints close each milestone. Milestone mapping: 1 is M0, 2 is M1, 3 is M2, 4 is M3, 5 is M4, 6 is M5, 7 is M6, 8 is M7, 9 is M8, 10 is M9, 11 is M10.
+- Checkpoints close each milestone. Milestone mapping: 1 is M0, 2 is M1, 3 is M2, 4 is M3, 5 is M4, 6 is M5, 7 is M6, 8 is M7, 9 is M8, 10 is M9, 11 is M10, 12 is M11, 13 is M12, 14 is M13, 15 is M14.
 - Property tests use Hypothesis with at least 100 iterations and the tag format `Feature: loom-platform, Property N: <title>`.
 - No task may remove the existing Postgres volume. Destructive or migrating scripts must call the verified-backup check from task 1.1.
 
@@ -921,7 +1051,22 @@ Ordering principles:
     { "id": 83, "tasks": ["11.6"] },
     { "id": 84, "tasks": ["11.7"] },
     { "id": 85, "tasks": ["11.8"] },
-    { "id": 86, "tasks": ["11.9"] }
+    { "id": 86, "tasks": ["11.9"] },
+    { "id": 87, "tasks": ["12.1", "12.3"] },
+    { "id": 88, "tasks": ["12.2", "12.4"] },
+    { "id": 89, "tasks": ["12.5"] },
+    { "id": 90, "tasks": ["12.6"] },
+    { "id": 91, "tasks": ["13.1", "13.4"] },
+    { "id": 92, "tasks": ["13.2", "13.3"] },
+    { "id": 93, "tasks": ["13.5"] },
+    { "id": 94, "tasks": ["13.6"] },
+    { "id": 95, "tasks": ["14.1", "14.2"] },
+    { "id": 96, "tasks": ["14.3", "14.4"] },
+    { "id": 97, "tasks": ["14.5"] },
+    { "id": 98, "tasks": ["14.6"] },
+    { "id": 99, "tasks": ["15.1", "15.2", "15.3"] },
+    { "id": 100, "tasks": ["15.4"] },
+    { "id": 101, "tasks": ["15.5"] }
   ]
 }
 ```
