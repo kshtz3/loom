@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from hypothesis import given, strategies as st
 
+from conftest import AUTH
 from config import Settings
 from main import app
 from providers.contracts import (
@@ -219,7 +220,7 @@ def test_embed_goes_through_the_router() -> None:
 @pytest.fixture
 def client():
     original = app.state.router
-    yield TestClient(app)
+    yield TestClient(app, headers=AUTH)
     app.state.router = original
 
 

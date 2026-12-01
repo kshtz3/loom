@@ -23,6 +23,7 @@ Every section below is owned by a milestone. A page is complete only when its li
 | Dashboard | [dashboard.md](dashboard.md) | M8 |
 | Security | [security.md](security.md) | M10 |
 | Testing | [testing.md](testing.md) | M10 |
+| Performance and reliability | [performance.md](performance.md) | M10 |
 | Deployment and operations | [operations.md](operations.md) | M10 |
 | Working environment | [environment.md](environment.md) | M10 |
 | Roadmap | [roadmap.md](roadmap.md) | M1 |

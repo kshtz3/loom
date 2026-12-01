@@ -173,7 +173,8 @@ def _default_vision_call(image_bytes: bytes, prompt: str, model_id: str) -> str:
             }
         ],
     }
-    resp = httpx.post(settings.gateway_url.rstrip("/") + "/v1/chat/completions", json=payload, timeout=15.0)
+    resp = httpx.post(settings.gateway_url.rstrip("/") + "/v1/chat/completions", json=payload, timeout=15.0,
+                      headers={"Authorization": f"Bearer {settings.gateway_token}"})
     resp.raise_for_status()
     data = resp.json()
     choices = data.get("choices") or []

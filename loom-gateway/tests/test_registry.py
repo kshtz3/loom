@@ -108,7 +108,8 @@ def test_provider_protocol_accepts_a_conforming_adapter() -> None:
 
 def test_http_endpoints_expose_registry_and_routes() -> None:
     from main import app
-    client = TestClient(app)
+    from conftest import AUTH
+    client = TestClient(app, headers=AUTH)
     assert client.get("/health").json() == {"status": "ok", "service": "loom-gateway"}
     models = client.get("/v1/models").json()["models"]
     assert models and all(m["tools"] == "unknown" and m["verified"] is False for m in models)

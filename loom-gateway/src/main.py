@@ -10,7 +10,9 @@ from config import settings
 from providers.factory import build_providers
 from registry import build_registry, role_routes
 from router import ModelRouter
-from routers import health, inference, models
+from routers import health, inference, metrics, models
+from loom_common.tracing import ObservabilityMiddleware
+from security.inbound import InboundAuthMiddleware
 
 
 async def _probe_loop(router: ModelRouter, interval: float) -> None:
@@ -41,6 +43,9 @@ app.state.router = ModelRouter(build_providers(settings), app.state.registry, ap
 app.include_router(health.router)
 app.include_router(models.router)
 app.include_router(inference.router)
+app.include_router(metrics.router)
+app.add_middleware(InboundAuthMiddleware, settings=settings)
+app.add_middleware(ObservabilityMiddleware)
 
 
 @app.exception_handler(LoomError)

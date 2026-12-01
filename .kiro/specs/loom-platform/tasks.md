@@ -915,13 +915,25 @@ Ordering principles:
 
 - [ ] 11. M10: Hardening, security, observability, backup and DR, live acceptance, final recommendation
   - [ ] 11.1 Implement OpenTelemetry observability and metrics pipeline
+    - Split into 11.1a (done) and 11.1b (open). 11.1a is dependency-free original code, so no dependency register row was needed; 11.1b adds the OpenTelemetry SDK and a collector image
     - Instrument FastAPI (`loom-api`), SQLAlchemy, and redis-py (`loom-gateway`, `loom-mcp`, `loom-agent`) with OpenTelemetry tracing and W3C `traceparent` propagation from console through API, MCP, gateway, and agent
     - Expose Prometheus/OTLP metrics for queue depth, Claim count, Attempt outcomes, container CPU/mem, credential usage, model latency, error rates, and cost, plus default OTLP collector config in `docker-compose.yml`
     - _Prerequisites: 9.3, 10.8_
     - _Requirements: 33.1, 33.2, 33.3_
 
-  - [ ] 11.2 Write and run the security hardening test suite
+  - [x] 11.1a Propagate W3C trace context and expose Prometheus HTTP metrics in loom-api and loom-gateway
+    - `loom-common/src/loom_common/tracing.py` (`ObservabilityMiddleware`: continues or starts a `traceparent`, echoes it, counts requests and latency) and `metrics.py` (registry with Prometheus text output); `GET /api/metrics` (admin, `routers/metrics.py`) and gateway `GET /metrics` (service token)
+    - Verified by `loom-api/tests/test_observability.py` (trace id kept with a new span id, malformed headers replaced, Property 20 with 100 examples, metrics auth and counts) and `loom-gateway/tests/test_inbound_auth.py`. The agent and loom-mcp already forwarded `traceparent` (`loom-agent/tests/test_clients.py`, `loom-mcp/tests/test_http_security.py`)
+    - _Requirements: 33.1_
+
+  - [ ] 11.1b Add OpenTelemetry SDK export, SQLAlchemy and redis-py instrumentation, domain metrics and the OTLP collector
+    - Open: queue depth, Claim count, Attempt outcomes, container CPU and memory, credential usage, model latency and cost gauges; SQLAlchemy and redis-py spans; an OTLP collector service in `docker-compose.yml`; `opentelemetry-*` rows in `.agents/DEPENDENCY_REGISTER.md` with approved licenses. Needs an image rebuild of each service, so it is left for a session that can rebuild and verify the stack
+    - _Prerequisites: 11.1a_
+    - _Requirements: 33.2, 33.3_
+
+  - [x] 11.2 Write and run the security hardening test suite
     - Automated sweep of every FastAPI route asserting unauthenticated requests are rejected (401/403), scan logs/events/API responses for plaintext secrets, assert startup refusal on insecure defaults, and run repo-wide secret scan
+    - Done: `loom-api/tests/test_security_hardening.py` (closed public list, forged bearer, service-token and basic headers on every route, log redaction, stored provider secret absent from responses, audit and metrics), `loom-gateway/tests/test_route_sweep.py` and `test_inbound_auth.py`, `tests/security/test_secret_scan.py` (tracked files), existing startup refusal in `loom-api/tests/test_config.py`. The sweep found that every gateway route except health accepted unauthenticated calls; the gateway now requires the service token or a signed agent Session_Token (`loom-gateway/src/security/inbound.py`, `LOOM_SIGNING_KEY` in compose, bearer header added to the loom-api gateway callers). The running gateway and loom-api containers still run the old code. Rebuild loom-api first (verified backup first, because its start runs `alembic upgrade head`), then `docker compose up -d --build loom-gateway`, so the gateway callers send the bearer header before the gateway starts requiring it
     - _Prerequisites: 5.1, 11.1_
     - _Requirements: 27.6, 28.1, 28.3, 28.4, 28.5, 16.8_
 
@@ -932,9 +944,19 @@ Ordering principles:
     - _Requirements: 35.1, 35.2, 35.3, 35.4, 35.5_
 
   - [ ] 11.4 Write performance and reliability load tests
+    - Split into 11.4a (done) and 11.4b (open)
     - Load suite (`tests/perf/`) simulating 10 concurrent agents across 5 projects asserting API p95 < 500 ms for non-model endpoints, 50 concurrent SSE clients with p95 event delay < 2 seconds, mid-run `loom-api` restart losing zero state, and provider-outage queueing
     - _Prerequisites: 11.1_
     - _Requirements: 42.1, 42.2, 42.3, 42.4_
+
+  - [x] 11.4a Write the in-process load suite with documented thresholds
+    - `tests/perf/test_load.py` (API p95 under 500 ms for 10 agents over 5 projects, 50 SSE clients with p95 delay under 2 seconds, state readable after the engine is disposed and the app rebuilt), thresholds in `tests/perf/load.py` and `docs/performance.md`; the provider-outage check (retryable 503, then recovery) is in `loom-gateway/tests/test_fallback_timing.py`. Runs in the loom-api container against `loom_test` through `scripts/verification/run_repo_tests.sh`
+    - _Requirements: 42.1, 42.2, 42.4_
+
+  - [ ] 11.4b Restart the real loom-api container mid-run and assert zero state loss
+    - Open: needs a rebuilt loom-api image and a verified backup first, because the image start runs `alembic upgrade head` against a database at `0019`. 11.4a covers the same property in process only
+    - _Prerequisites: 11.4a_
+    - _Requirements: 42.3_
 
   - [x] 11.5 Finalize generated OpenAPI, MCP, and traceability documentation
     - Generate OpenAPI JSON/Markdown and MCP tool catalog docs from code, run route & tool documentation checks in CI (`hygiene/check_openapi.py`, `check_mcp_docs.py`), regenerate traceability matrix, and link all generated docs from `docs/INDEX.md`
@@ -987,12 +1009,12 @@ Ordering principles:
     - _Prerequisites: 9.3, 9.6, 12.1_
     - _Requirements: 37.1, 37.3, 13.5_
 
-  - [ ]* 12.5 Write property and integration tests for worktree isolation and merge queue
+  - [x]* 12.5 Write property and integration tests for worktree isolation and merge queue
     - Assert N concurrent agents editing overlapping files in separate worktrees never corrupt each other's working tree, and serialized merge queue detects conflicts deterministically and marks only the conflicting Task blocked
     - _Prerequisites: 12.1, 12.2_
     - _Requirements: 23.4, 23.5_
 
-  - [ ] 12.6 Checkpoint - Ensure M11 multi-workspace orchestration tests and hygiene pass
+  - [x] 12.6 Checkpoint - Ensure M11 multi-workspace orchestration tests and hygiene pass
     - Run `docker exec loom-api python -m pytest`, `npm run build && npm test` in `loom-console`, and `python -m hygiene.run_all`
     - _Prerequisites: 12.3, 12.4, 12.5_
 
@@ -1021,9 +1043,19 @@ Ordering principles:
     - _Requirements: 26.1, 26.2, 26.4_
 
   - [ ] 14.2 Implement smart multi-provider model router and cost/latency fallback chains
+    - Split into 14.2a (done) and 14.2b (open). The policy router and circuit breaker live in `loom-gateway/src/routing/policy.py` and `router.py`, not in a `router/policy_router.py` module
     - Backend (`loom-gateway/src/router/policy_router.py`, `loom-api/src/routers/credentials.py`): route inference requests by task role, required context length, latency SLA, and remaining credential budget across Ollama, OpenAI, Anthropic, and Gemini with automatic circuit-breaker fallback on 429/5xx
     - Frontend (`CredentialsView` in `loom-console/src/views/platform-views.tsx`, Cells tab of `governance-view.tsx`): visual fallback-chain editor per Model_Preset with live provider latency/error sparklines and per-project daily spend caps
     - _Prerequisites: 9.10, 11.1_
+    - _Requirements: 34.6, 33.1_
+
+  - [x] 14.2a Gateway policy routing, circuit breaker and timed fallback
+    - Policies (default, lowest latency, lowest cost, balanced), EWMA latency, circuit breaker with half-open recovery, fallback on 429, 5xx and timeout, retryable 503 when every route fails. Verified by `loom-gateway/tests/test_policy_telemetry.py`, `test_router.py` and the new `test_fallback_timing.py` (fallback served well inside the 2 second budget, open circuit skips the failing provider without waiting, Property 19 with 100 examples)
+    - _Requirements: 34.6_
+
+  - [ ] 14.2b Fallback-chain editor, latency and error sparklines and per-project daily spend caps
+    - Open: no per-Model_Preset fallback chain is stored in loom-api yet (`routers/credentials.py` or `routers/presets.py` needs the field, which needs a migration with a verified backup), and the console editor in `CredentialsView` and the Cells tab of `governance-view.tsx` is not built
+    - _Prerequisites: 14.2a_
     - _Requirements: 34.6, 33.1_
 
   - [x] 14.3 Build Self-Healing CI/CD & PR Autopilot
@@ -1037,7 +1069,7 @@ Ordering principles:
     - _Prerequisites: 10.3, 14.1a_
     - _Requirements: 26.5, 26.7_
 
-  - [ ]* 14.5 Write property and integration tests for code-graph isolation and fallback routing
+  - [x]* 14.5 Write property and integration tests for code-graph isolation and fallback routing
     - Assert AST graph queries never cross `project_id` boundaries and circuit-breaker fallback switches provider within 2 seconds on simulated 429/timeout
     - _Prerequisites: 14.1, 14.2, 14.3_
     - _Requirements: 26.4, 42.4_
@@ -1187,8 +1219,8 @@ Ordering principles:
     { "id": 80, "tasks": ["10.11"] },
     { "id": 80.5, "tasks": ["10.12"] },
     { "id": 80.6, "tasks": ["10.13"] },
-    { "id": 81, "tasks": ["11.1", "11.2", "11.3"] },
-    { "id": 82, "tasks": ["11.4", "11.5"] },
+    { "id": 81, "tasks": ["11.1a", "11.1b", "11.1", "11.2", "11.3"] },
+    { "id": 82, "tasks": ["11.4a", "11.4b", "11.4", "11.5"] },
     { "id": 83, "tasks": ["11.6"] },
     { "id": 84, "tasks": ["11.7"] },
     { "id": 85, "tasks": ["11.8"] },
@@ -1198,7 +1230,7 @@ Ordering principles:
     { "id": 89, "tasks": ["12.5"] },
     { "id": 90, "tasks": ["12.6"] },
     { "id": 91, "tasks": ["13.1"] },
-    { "id": 95, "tasks": ["14.1a", "14.2"] },
+    { "id": 95, "tasks": ["14.1a", "14.2a", "14.2b", "14.2"] },
     { "id": 95.5, "tasks": ["14.1b"] },
     { "id": 95.6, "tasks": ["14.1"] },
     { "id": 96, "tasks": ["14.3", "14.4"] },

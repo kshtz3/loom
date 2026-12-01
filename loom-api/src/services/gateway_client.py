@@ -11,7 +11,8 @@ TIMEOUT_SECONDS = 3.0
 
 
 def _get(path: str) -> dict[str, Any]:
-    response = httpx.get(settings.gateway_url.rstrip("/") + path, timeout=TIMEOUT_SECONDS)
+    response = httpx.get(settings.gateway_url.rstrip("/") + path, timeout=TIMEOUT_SECONDS,
+                            headers={"Authorization": f"Bearer {settings.gateway_token}"})
     response.raise_for_status()
     return response.json()
 

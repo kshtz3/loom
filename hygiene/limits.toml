@@ -92,6 +92,8 @@ config_modules = [
     "loom-gateway/src/config.py",
     "loom-agent/src/config.py",
     "loom-api/tests/conftest.py",
+    # Load-suite bootstrap that pins the perf run to loom_test and Valkey database 15.
+    "tests/perf/conftest.py",
 ]
 forbidden_calls = ["os.getenv", "os.environ", "os.putenv"]
 

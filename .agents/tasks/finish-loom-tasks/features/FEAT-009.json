@@ -1,0 +1,26 @@
+{
+    "id":  "FEAT-009",
+    "type":  "feat",
+    "description":  "Observability and routing: 11.1 OpenTelemetry, 11.2 route auth sweep and secret scan, 11.4 load tests, 14.2 policy router and fallback chains with console editor, optional 12.5 and 14.5, checkpoints 12.6 and 14.6, and the 14.1 migration if FEAT-001 found it missing.",
+    "status":  "completed",
+    "steps":  [
+                  "Add OTel instrumentation configured only through config modules; register new dependencies in DEPENDENCY_REGISTER.md.",
+                  "Write a route sweep test over all FastAPI routes.",
+                  "Implement tests/perf load suite with documented thresholds.",
+                  "Complete loom-gateway/src/routing policy router and circuit breaker with tests.",
+                  "Write 12.5 and 14.5 tests. Any migration: verified backup first, alembic heads == 1."
+              ],
+    "acceptance_criteria":  [
+                                "Every route rejects unauthenticated requests",
+                                "Fallback switches provider within 2 seconds in tests"
+                            ],
+    "verification":  [
+                         "docker exec loom-gateway python -m pytest /app/tests -q -p no:cacheprovider",
+                         "docker exec loom-api python -m pytest /app/tests -q -p no:cacheprovider",
+                         "python -m pytest tests -q -p no:cacheprovider",
+                         "cd loom-console; npm run build; npm test",
+                         "python -m hygiene.run_all"
+                     ],
+    "blocked_reason":  null,
+    "findings":  "Done and ticked: 11.1a, 11.2, 11.4a, 12.5, 12.6, 14.2a, 14.5. Split, open: 11.1 (11.1b OTel SDK, domain metrics, collector, needs image rebuilds), 11.4 (11.4b real container restart, needs verified backup + rebuild), 14.2 (14.2b fallback-chain editor and spend caps, needs a presets migration + console work), 14.6 stays open until 14.1b (0021_code_graph, not created: no migration this session). Route sweep found loom-gateway had NO inbound auth; added loom-gateway/src/security/inbound.py (service token or signed agent Session_Token, /health public), LOOM_SIGNING_KEY in compose for the gateway, bearer header in loom-api gateway callers. LIVE STACK NOT REBUILT: running loom-api and loom-gateway still run old code (docker cp\u0027d sources only, lost on recreate). Rebuild order for a later step: verified backup (scripts/backup_db.py then require_verified_backup.py), rebuild loom-api (runs alembic upgrade head, live DB at 0019, code head 0020), then docker compose up -d --build loom-gateway. Existing loom-api callers hit /v1/embeddings and /v1/chat/completions which the gateway does not serve (pre-existing, not fixed). Results: gateway 123 passed 1 skipped; loom-api 796 passed 1 skipped; perf 3 passed; hygiene 0 findings; hygiene/tests + secret scan 72 passed; console build ok, 50 vitest passed. Tool note: back-to-back docker exec pytest runs can overlap and deadlock on loom_test; I killed two stuck pytest processes in loom-api. No new dependencies, no migration, alembic heads unchanged."
+}

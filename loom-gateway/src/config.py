@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     # Empty token means no remote credential is ever resolved, so only Ollama serves calls.
     api_url: str = "http://loom-api:8000"
     gateway_token: str = ""
+    # Base secret that verifies agent Session_Tokens (same derivation as loom-api). Empty accepts only the service token.
+    signing_key: str = ""
     # Seconds between background health probes of unhealthy and local models. 0 turns the loop off.
     health_interval_seconds: float = 30.0
 

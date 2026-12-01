@@ -15,6 +15,7 @@ from lib.db import session_scope
 from lib.error_handlers import register_error_handlers
 from lib.request_id import RequestIdMiddleware
 from loom_common.logging_setup import configure_logging
+from loom_common.tracing import ObservabilityMiddleware
 import models
 from rbac import accounts
 from rbac.middleware import RbacMiddleware
@@ -56,6 +57,7 @@ def create_app() -> FastAPI:
                   description="Local AI engineering command center")
     app.add_middleware(RbacMiddleware)
     app.add_middleware(RequestIdMiddleware)
+    app.add_middleware(ObservabilityMiddleware)
     register_error_handlers(app)
 
     for module in _router_modules():

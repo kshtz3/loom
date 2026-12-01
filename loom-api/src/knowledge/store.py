@@ -69,7 +69,8 @@ def request_embedding(text: str) -> list[float] | None:
         return None
     url = settings.gateway_url.rstrip("/") + "/v1/embeddings"
     try:
-        resp = httpx.post(url, json={"input": cleaned[:8000]}, timeout=EMBEDDING_TIMEOUT_SECONDS)
+        resp = httpx.post(url, json={"input": cleaned[:8000]}, timeout=EMBEDDING_TIMEOUT_SECONDS,
+                          headers={"Authorization": f"Bearer {settings.gateway_token}"})
         if resp.status_code != 200:
             return None
         data = resp.json()
