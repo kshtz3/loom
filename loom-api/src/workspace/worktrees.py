@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from config import settings
+from git.merge_queue import cleanup_stale_index_locks
 from lib.exceptions import ConflictError, LoomError, NotFoundError, ValidationFailed
 from lib.timeutil import iso, new_id, utcnow
 from models.agent import Agent
@@ -132,6 +133,8 @@ def create_worktree(db: Session, task_id: str, agent_id: str | None = None, acto
             raise ConflictError("the recorded worktree directory is missing; clean it up first", field="task_id")
         return _view(row)
     _require_clone(project, repo)
+    # Pre-flight: a crashed git process leaves index.lock behind and every later git call would fail.
+    cleanup_stale_index_locks(repo)
     if target.exists():
         raise ConflictError("the worktree directory already exists and was not created for this task", field="task_id")
     branch = branch_name(task_id)

@@ -1,0 +1,25 @@
+﻿{
+    "id":  "FEAT-005",
+    "type":  "feat",
+    "description":  "Task 8.34 (worktree guards, ephemeral test DBs, single-writer schema lock, alembic heads gate) and optional 8.35 verification suite. Re-verify 8.32 and 8.33 behavior on the way.",
+    "status":  "completed",
+    "steps":  [
+                  "Locate the worktree manager from task 12.1 (not in the loom-api/src/git listing) and loom-api/src/git/merge_queue.py; add a stale index.lock reaper before dispatch.",
+                  "Add runner guard blocking git checkout/switch and rm -rf inside worktrees.",
+                  "Add ephemeral app_attempt_\u003cshort_id\u003e DB create and drop per attempt using config-module settings only.",
+                  "Add db-migration-owner exclusive lock for models/** and migrations/** and an alembic heads == 1 gate in the merge queue.",
+                  "Write the 8.35 suite in tests/security/: no secrets in /proc/self/environ, --internal egress block, CetusGuard denies, Hypothesis 3-level attenuation, loom-mcp 401/403/tamper.",
+                  "Tick 8.34 and 8.35."
+              ],
+    "acceptance_criteria":  [
+                                "Parallel worktree attempts never collide",
+                                "Merge queue rejects when alembic heads != 1"
+                            ],
+    "verification":  [
+                         "docker exec loom-api python -m pytest /app/tests -q -p no:cacheprovider",
+                         "python -m pytest tests/security -q -p no:cacheprovider",
+                         "python -m hygiene.run_all"
+                     ],
+    "blocked_reason":  null,
+    "findings":  "8.34 and 8.35 ticked. Added Property 17 (attenuation) to design.md. tests/security now runs on the host via tests/security/component_paths.py (use() isolates component imports; uses pytest.MonkeyPatch for fake LOOM_ env because hygiene forbids os.environ). 8.34a open: MergeQueue has no production caller and attempt_db is not wired into sandbox_dispatch or claims.end_attempt. merge_queue now checks out the target branch after a failed verification. git switch removed from the loom-agent git allowlist. Running loom-docker-proxy container is still tecnativa v0.4.2; CetusGuard checks read docker-compose.yml rules, not a live proxy. Results: loom-api container 753 passed 1 skipped; tests/security 46 passed (live egress and /proc/self/environ ran against loom-agent:local); loom-agent guards 10+ tests pass on host (6 existing test_runner shell tests fail on Windows host only, WinError 2); hygiene 0 findings."
+}

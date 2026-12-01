@@ -7,6 +7,7 @@ from pathlib import PurePosixPath
 
 from config import Settings
 from tools.files import ToolError
+from tools.guards import check_argv
 from tools.permissions import Permissions
 from tools.process import run_argv
 from tools.workspace import Workspace
@@ -27,6 +28,7 @@ def run_shell(command: str, settings: Settings, workspace: Workspace, permission
     """Return (ok, text). Permission and scope are checked before anything starts."""
     argv = parse_command(command)
     program = argv[0]
+    check_argv(argv)
     if PurePosixPath(program).name == "git":
         raise ToolError("use the git action for git")
     permissions.check("shell", program)

@@ -5,12 +5,13 @@ from collections.abc import Callable
 
 from config import Settings
 from tools.files import ToolError
+from tools.guards import check_argv
 from tools.permissions import Permissions
 from tools.process import run_argv
 from tools.shell import format_result
 from tools.workspace import Workspace
 
-ALLOWED_SUBCOMMANDS = frozenset({"status", "diff", "log", "show", "add", "commit", "branch", "switch",
+ALLOWED_SUBCOMMANDS = frozenset({"status", "diff", "log", "show", "add", "commit", "branch",
                                  "restore", "rev-parse", "ls-files"})
 FORBIDDEN_OPTIONS = ("--force", "-f", "--hard", "--exec", "--upload-pack", "--receive-pack",
                      "--git-dir", "--work-tree", "--amend", "--force-with-lease", "-D")
@@ -50,5 +51,6 @@ def run_git(args: list[str], settings: Settings, workspace: Workspace,
 def run_git_action(args: list[str], settings: Settings, workspace: Workspace, permissions: Permissions,
                    should_stop: Callable[[], bool]) -> tuple[bool, str]:
     permissions.check("git", args[0])
+    check_argv(["git", *args])
     check_git_args(args, workspace)
     return run_git(args, settings, workspace, should_stop)

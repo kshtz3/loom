@@ -810,6 +810,12 @@ These properties test Loom's own pure decision/aggregation logic (extracted into
 
 **Validates: Requirements 49.2, 49.3**
 
+### Property 17: Sub-agent permissions only narrow down a spawn chain
+
+*For any* root permission set and any chain of three spawn levels whose requested permissions are arbitrary, clamped attenuation SHALL give every level a permission set that is a subset of its parent and of the root (tools, paths, write, network and depth), and strict attenuation SHALL reject any request that is not already a subset of its parent.
+
+**Validates: Requirements 16.8, 17.7**
+
 ## Error Handling
 
 - Every `loom-api` and `loom-mcp` error response uses the structured envelope (`code`, `message`, `field`, `retryable`), generated from one central exception-to-response mapping so that a backend failure can never be rendered as a console success (fixes D-13).

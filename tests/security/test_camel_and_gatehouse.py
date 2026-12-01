@@ -6,7 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from config import Settings
+from component_paths import use
+
+use("loom-agent", "loom-gateway", "loom-common")
+
+from config import Settings  # noqa: E402
 from gatehouse.screening import SecretEchoDetected, screen_response_body
 from loom_common.redaction import MASK
 from prompting.actions import Action

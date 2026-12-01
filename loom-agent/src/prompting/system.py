@@ -24,7 +24,7 @@ TOOL_HELP = {
     "file_read": '- {"action": "file_read", "path": "src/app.py"}',
     "file_list": '- {"action": "file_list", "path": "."}',
     "file_write": '- {"action": "file_write", "path": "src/app.py", "content": "full new file content"}',
-    "git": '- {"action": "git", "args": ["status", "--short"]}  (status, diff, log, show, add, commit, branch, switch, restore)',
+    "git": '- {"action": "git", "args": ["status", "--short"]}  (status, diff, log, show, add, commit, branch, restore)',
 }
 
 

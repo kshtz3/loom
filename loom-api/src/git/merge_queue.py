@@ -14,8 +14,12 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from lib.exceptions import LoomError
+
+if TYPE_CHECKING:
+    from workspace.schema_lock import SchemaLock
 
 logger = logging.getLogger(__name__)
 
@@ -178,7 +182,9 @@ class MergeQueue:
     """Thread-safe serialized rebase-and-verify queue for task branches."""
 
     def __init__(self, *, runner: CommandRunner = default_runner,
-                 lock_max_age_seconds: float = DEFAULT_LOCK_MAX_AGE_SECONDS) -> None:
+                 lock_max_age_seconds: float = DEFAULT_LOCK_MAX_AGE_SECONDS,
+                 schema_lock: "SchemaLock | None" = None) -> None:
+        self._schema_lock = schema_lock
         self._lock = threading.Lock()
         self._queue: deque[MergeQueueItem] = deque()
         self._runner = runner
@@ -215,6 +221,31 @@ class MergeQueue:
     def _process_item(self, item: MergeQueueItem, verify_hooks: list[VerifyHook] | None) -> MergeResult:
         cleaned = cleanup_stale_index_locks(item.repo_path, max_age_seconds=self._lock_max_age_seconds)
         cleaned_paths = tuple(str(p) for p in cleaned)
+        denied = self._schema_denied(item)
+        if denied:
+            return MergeResult(task_id=item.task_id, branch=item.branch, target_branch=item.target_branch,
+                               merged=False, error=denied, cleaned_locks=cleaned_paths)
+        try:
+            return self._merge_item(item, verify_hooks, cleaned_paths)
+        finally:
+            if self._schema_lock is not None:
+                self._schema_lock.release(item.task_id)
+
+    def _schema_denied(self, item: MergeQueueItem) -> str:
+        """Empty when the item may proceed. Schema changes need the `db-migration-owner` lock."""
+        if self._schema_lock is None:
+            return ""
+        diff = _git(item.repo_path, ["diff", "--name-only", f"{item.target_branch}...{item.branch}"],
+                    self._runner, check=False)
+        changed = [line.strip() for line in (diff.stdout or "").splitlines() if line.strip()]
+        try:
+            self._schema_lock.require(item.task_id, changed)
+        except LoomError as exc:
+            return exc.message
+        return ""
+
+    def _merge_item(self, item: MergeQueueItem, verify_hooks: list[VerifyHook] | None,
+                    cleaned_paths: tuple[str, ...]) -> MergeResult:
         rebase_err = self._rebase_branch(item)
         if rebase_err:
             return MergeResult(
@@ -226,10 +257,12 @@ class MergeQueue:
                 cleaned_locks=cleaned_paths,
             )
         head_sha = _git(item.repo_path, ["rev-parse", item.branch], self._runner).stdout.strip()
-        hooks = verify_hooks if verify_hooks is not None else _default_hooks(self._runner)
+        # The alembic single-head gate is mandatory: caller hooks run in addition to it, never instead.
+        hooks = [*(verify_hooks or []), *_default_hooks(self._runner)]
         for hook in hooks:
             verdict = hook(item)
             if not verdict.passed:
+                _git(item.repo_path, ["checkout", item.target_branch], self._runner, check=False)
                 return MergeResult(
                     task_id=item.task_id,
                     branch=item.branch,

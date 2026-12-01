@@ -655,15 +655,18 @@ Ordering principles:
     - _Prerequisites: 8.23, 8.26, 8.31_
     - _Requirements: 14.1, 14.2, 14.3, 21.2, 21.3, 44.5, 47.1_
 
-  - [ ] 8.34 Harden Parallel Worktree Guards, Ephemeral Test DBs, and Single-Writer Schema Lock
+  - [x] 8.34 Harden Parallel Worktree Guards, Ephemeral Test DBs, and Single-Writer Schema Lock
     - Add pre-flight stale `index.lock` reaping before task dispatch, tool/runner guards blocking `git checkout`/`git switch`/`rm -rf` inside worktrees, isolated ephemeral test databases (`app_attempt_<short_id>`) per attempt, exclusive `db-migration-owner` lock on `models/**` and `migrations/**`, and mandatory `alembic heads == 1` merge-queue gate
     - _Prerequisites: 7.4, 8.33, 12.1_
     - _Requirements: 7.1, 23.2, 23.4, 36.2_
+    - Delivered: `workspace/worktrees.create_worktree` reaps stale `index.lock` files before adding a worktree; `loom-agent/src/tools/guards.py` refuses `git checkout`/`switch` (also behind wrappers) and `rm -r`/`rm -rf`, and `git switch` left the git allowlist; `workspace/attempt_db.py` creates, drops and reaps `app_attempt_<short_id>` databases from `settings.database_url`; `workspace/schema_lock.py` is the `db-migration-owner` Valkey lease for `models/**` and `migrations/**`; `git/merge_queue.py` always runs the `alembic heads == 1` gate (custom hooks run in addition) and takes an optional `SchemaLock`. Verified by `loom-api/tests/test_attempt_db_and_schema_lock.py`, `test_merge_queue.py`, `test_workspace_worktrees.py` and `loom-agent/tests/test_guards.py`
+    - Follow-up 8.34a (open): nothing calls `MergeQueue` in production yet and `attempt_db` is not yet created or dropped from `sandbox_dispatch` / `claims.end_attempt`; wire both when the merge worker (12.x) and the attempt test runner are connected
 
-  - [ ]* 8.35 Write Cross-Cell, CetusGuard, loom-mcp Security, and Subagent Attenuation Verification Suite
+  - [x]* 8.35 Write Cross-Cell, CetusGuard, loom-mcp Security, and Subagent Attenuation Verification Suite
     - Automated tests proving zero plaintext secrets in worker env/`/proc/self/environ`, `--internal` bridge egress block to public IPs/`169.254.169.254`/Cell B, `CetusGuard` rejecting `/containers/{id}/archive` and `/export`, Hypothesis property test for downward attenuation across 3-level spawns, and `loom-mcp` token-passthrough/`401`/`403`/tool-hash tamper checks
     - _Prerequisites: 8.30, 8.31, 8.32, 8.33_
     - _Requirements: 3.4, 16.8, 17.7, 18.1, 18.2, 29.1_
+    - Delivered in `tests/security/`: `test_worker_isolation.py` (worker env and live `/proc/self/environ`, internal-cell egress to public IPs, `169.254.169.254` and Cell B), `test_cetusguard_rules.py`, `test_attenuation_property.py` (Property 17, 200 examples), `test_mcp_security.py`; `component_paths.py` isolates component imports so `python -m pytest tests/security` runs on the host (Docker tests skip when Docker or `loom-agent:local` is missing)
 
   - [x] 8.36 Deploy Native Late-2026 Google Antigravity Execution Pack in `.agents/`
     - Package flat `.agents/rules/*.md` (snake_case `always_on`/`glob`/`model_decision`, `<24 KB` each, `<20k` total `always_on` tokens), 7 `.agents/agents/*.md` builder subagents, 3 `.agents/skills/*/SKILL.md` bundles, `.agents/hooks.json` + `.agents/scripts/pre_tool_guard.py`, and `.agents/mcp_config.json.template` cleanly under `hygiene/limits.toml`

@@ -183,3 +183,16 @@ def test_worktree_cannot_land_in_another_projects_directory(world) -> None:
     world.commit()
     with pytest.raises(ValidationFailed):
         _create(world, task_id)
+
+
+def test_create_reaps_a_stale_index_lock_before_adding_the_worktree(world) -> None:
+    import os
+    import time
+
+    repo = world.info["repo"]
+    lock = repo / ".git" / "index.lock"
+    lock.write_text("stale")
+    old = time.time() - 3600
+    os.utime(lock, (old, old))
+    view = _create(world, _task(world))
+    assert not lock.exists() and Path(view["path"]).is_dir()
