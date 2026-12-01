@@ -53,6 +53,10 @@ class Settings(BaseSettings):
     # Docker Engine endpoint. Points at the least-privilege socket proxy, never at the raw socket.
     docker_host: str = "tcp://loom-docker-proxy:2375"
     docker_timeout_seconds: float = 30.0
+    # Client mTLS material for the socket proxy (CetusGuard frontend). All three set means TLS is used.
+    docker_tls_ca: str = ""
+    docker_tls_cert: str = ""
+    docker_tls_key: str = ""
     # Internal Docker network sandboxes join (no route out) and the named volume holding worktrees.
     sandbox_network: str = "loom_sandbox"
     workspaces_volume: str = "loom_workspaces"

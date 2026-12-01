@@ -28,6 +28,15 @@ SECCOMP_PROFILE = "seccomp=builtin"
 GVISOR_RUNTIME = "runsc"
 DEFAULT_SECURITY_OPT = ("no-new-privileges", SECCOMP_PROFILE)
 ALLOWED_RUNTIMES = frozenset({GVISOR_RUNTIME, "runc"})
+# Provider key shapes. A worker container never receives one: calls go through the gateway with a session token.
+PROVIDER_KEY = re.compile(r"(?:nvapi-|sk-ant-|sk-or-|sk-)[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z_-]{20,}")
+
+
+def refuse_provider_keys(env: dict[str, str]) -> None:
+    """Raise when any environment value looks like a plaintext provider key."""
+    for name, value in env.items():
+        if isinstance(value, str) and PROVIDER_KEY.search(value):
+            raise ValidationFailed(f"environment value {name} looks like a provider key", field="env")
 
 
 @dataclass
@@ -159,6 +168,7 @@ def create_kwargs(name: str, profile: dict, labels: dict[str, str], mounts: list
         raise ValidationFailed("an isolated internal network is required", field="networks")
     memory = f"{int(profile['memory_limit_mb'])}m"
     env = {**(profile.get("env") or {}), **(extra_env or {}), **egress_env(profile, proxy_url)}
+    refuse_provider_keys(env)
     kwargs: dict[str, Any] = {
         "image": profile["image"], "name": name, "labels": labels, "command": command, "environment": env,
         "user": SANDBOX_USER, "working_dir": WORKTREE_TARGET, "init": True,

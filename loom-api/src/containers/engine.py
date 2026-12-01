@@ -31,12 +31,28 @@ def check_endpoint(base_url: str) -> str:
     return text
 
 
+def tls_material() -> tuple[str, str, str] | None:
+    """Return (ca, cert, key) paths when mTLS is configured. A partial setting is refused."""
+    parts = (settings.docker_tls_ca, settings.docker_tls_cert, settings.docker_tls_key)
+    if not any(parts):
+        return None
+    if not all(parts):
+        raise ValidationFailed("docker mTLS needs the CA, certificate and key together", field="docker_tls")
+    return parts
+
+
 def connect(base_url: str | None = None) -> Any:
     """Build a docker-py client for the configured proxy (or the given remote host) and verify it answers."""
     endpoint = check_endpoint(base_url or settings.docker_host)
+    material = tls_material()
     try:
         import docker  # imported here so modules that only need labels and policy load without the SDK
-        client = docker.DockerClient(base_url=endpoint, timeout=settings.docker_timeout_seconds)
+        tls = None
+        if material is not None:
+            ca, cert, key = material
+            tls = docker.tls.TLSConfig(client_cert=(cert, key), ca_cert=ca, verify=True)
+            endpoint = endpoint.replace("tcp://", "https://", 1)
+        client = docker.DockerClient(base_url=endpoint, timeout=settings.docker_timeout_seconds, tls=tls)
         client.ping()
     except ImportError as exc:
         raise EngineUnavailable("the docker SDK is not installed") from exc

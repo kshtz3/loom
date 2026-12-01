@@ -188,6 +188,7 @@ class GatehouseProxy:
         allowlist: tuple[AllowlistRule, ...] = DEFAULT_ALLOWLIST,
         allowed_cidrs: tuple[str, ...] = DEFAULT_ALLOWED_CIDRS,
         audit_hook: Callable[[AuditRecord], bool | None] | None = None,
+        accounting_hook: Callable[[AuditRecord, int], None] | None = None,
         follow_redirects: bool = False,
         max_redirects: int = 3,
         screening_mode: str = "mask",
@@ -198,6 +199,7 @@ class GatehouseProxy:
         self._allowlist = allowlist
         self._allowed_cidrs = allowed_cidrs
         self._audit_hook = audit_hook
+        self._accounting_hook = accounting_hook
         self._follow_redirects = follow_redirects
         self._max_redirects = max_redirects
         self._screening_mode = screening_mode
@@ -234,6 +236,9 @@ class GatehouseProxy:
             agent_id=caller.agent_id,
             source_ip=caller.source_ip,
         )
+        if self._audit_hook is None:
+            # No audit sink configured: the call is refused rather than sent unlogged.
+            raise GatehouseAuditError("no pre-log audit hook configured")
         run_audit_hook(self._audit_hook, record)
 
         # Step 5 & 6: Dispatch with follow_redirects=False or credential-stripped redirect handling.
@@ -245,6 +250,12 @@ class GatehouseProxy:
             secrets=(real_secret,),
             mode=self._screening_mode,
         )
+        # Post-call accounting. A failure here is logged; the call already happened and cannot be undone.
+        if self._accounting_hook is not None:
+            try:
+                self._accounting_hook(record, response.status_code)
+            except Exception as exc:
+                logger.warning("gatehouse accounting hook raised %s", type(exc).__name__)
         return GatehouseResponse(
             status_code=response.status_code,
             headers=dict(response.headers),

@@ -607,17 +607,18 @@ Ordering principles:
   - [ ] 8.30a Provision the per-credential Execution Cell: network, quota ledger and ACLs
     - Provision an isolated `--internal` Docker bridge network per API key or pool, an independent Valkey RPM/TPM/cost quota ledger per Cell, and Project/Role ACLs per key or pool, with zero silent cross-project fallback
     - Existing parts to audit first: `loom-api/src/containers/egress.py` (`cell_network_name`), `containers/spec.py` (`resolve_cell_networks`), `loom-api/tests/test_cell_dispatch_wiring.py`
+    - Done: per-cell `--internal` network and no cross-project fallback (audited, tested); `containers/cell_quota.py` holds the Valkey RPM/TPM/daily-cost ledger (atomic Lua) and `CellAcl` (tested in `test_cell_quota.py`). Remaining before ticking: call `CellLedger.reserve` and `CellAcl.authorize` from `sandbox_dispatch` and the gateway credential path, and store each cell's limits and roles (needs a schema change: one migration after a verified backup)
     - _Prerequisites: 8.29_
     - _Requirements: 16.8, 27.6_
 
-  - [ ] 8.30b Harden ephemeral worker containers
+  - [x] 8.30b Harden ephemeral worker containers
     - `--cap-drop=ALL`, `no-new-privileges`, `--user 10001:10001`, `--read-only`, private `/tmp` tmpfs (`rw,noexec,nosuid`, size bounded), the runtime default seccomp filter, bounded PIDs/CPU/memory, and `gVisor (runsc)` where supported, with zero plaintext provider keys inside
     - Docker spells the runtime default seccomp filter `seccomp=builtin`. The Kubernetes name `RuntimeDefault` is rejected by the engine at container start, so `containers/spec.py` uses `builtin`
     - Existing parts to audit first: `loom-api/src/containers/spec.py`, `sandbox_dispatch`, `loom-api/tests/test_containers_isolation.py`
     - _Prerequisites: 8.30a_
     - _Requirements: 28.1, 28.3_
 
-  - [ ] 8.30c Complete the 7-step fail-closed Gatehouse proxy in `loom-gateway`
+  - [x] 8.30c Complete the 7-step fail-closed Gatehouse proxy in `loom-gateway`
     - Out-of-band caller verification, reviewed host/path/method catalog, vault secret swap, fail-closed pre-log audit, redirect stripping, response secret-echo screening, post-call accounting
     - Existing parts to audit first: `loom-gateway/src/gatehouse/{caller,proxy,screening}.py`, `tests/security/test_camel_and_gatehouse.py`
     - _Prerequisites: 8.30a_
@@ -625,6 +626,7 @@ Ordering principles:
 
   - [ ] 8.30d Finish the CetusGuard socket proxy: mTLS and default-deny rules
     - `loom-docker-proxy` already runs `ghcr.io/hectorm/cetusguard:v1` with a default-deny rule list (checked by `hygiene/tests/test_compose_cetusguard.py`). Missing: frontend and backend mTLS (the frontend listens on plain `tcp://:2375` today)
+    - Done: allowlist evaluation test proves archive, export, top, commit, build, secrets and swarm are denied; `loom-api` client mTLS settings (`LOOM_DOCKER_TLS_CA`, `_CERT`, `_KEY`) and TLS in `containers/engine.py`. Remaining before ticking: generate certificates, mount them, and set `CETUSGUARD_FRONTEND_TLS_*` and `CETUSGUARD_BACKEND_TLS_*` in `docker-compose.yml` (needs a stack restart, not done in this session)
     - `Tecnativa/docker-socket-proxy <= 0.5.0` (`CVE-2026-78122`) must not reappear
     - _Prerequisites: 8.29_
     - _Requirements: 27.6, 28.3_

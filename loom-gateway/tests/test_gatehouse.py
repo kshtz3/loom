@@ -133,6 +133,7 @@ def test_redirect_credential_stripping_and_disallowed_redirect_block() -> None:
         signing_key=SIGNING_KEY,
         secret_resolver=lambda _p, _proj: FAKE_SECRET,
         http_client=client,
+        audit_hook=lambda _r: None,
         follow_redirects=False,
     )
     req = GatehouseRequest(
@@ -151,6 +152,7 @@ def test_redirect_credential_stripping_and_disallowed_redirect_block() -> None:
         signing_key=SIGNING_KEY,
         secret_resolver=lambda _p, _proj: FAKE_SECRET,
         http_client=client,
+        audit_hook=lambda _r: None,
         follow_redirects=True,
     )
     resp_200 = strip_proxy.forward(req)
@@ -167,6 +169,7 @@ def test_redirect_credential_stripping_and_disallowed_redirect_block() -> None:
         signing_key=SIGNING_KEY,
         secret_resolver=lambda _p, _proj: FAKE_SECRET,
         http_client=httpx.Client(transport=httpx.MockTransport(evil_redirect_handler)),
+        audit_hook=lambda _r: None,
         follow_redirects=True,
     )
     with pytest.raises(GatehouseBlocked):
@@ -204,3 +207,32 @@ def test_broker_screens_leaked_secret_in_completion(monkeypatch: pytest.MonkeyPa
     routed = router.complete(ROLE_ORCHESTRATOR, req, ctx=CallContext(project_id="proj"))
     assert FAKE_SECRET not in routed.result.content
     assert "[REDACTED]" in routed.result.content
+
+
+def test_missing_audit_hook_fails_closed_and_accounting_runs_after_call() -> None:
+    sent: list[httpx.Request] = []
+    client = httpx.Client(transport=httpx.MockTransport(lambda req: sent.append(req) or httpx.Response(200, text="ok")))
+    req = GatehouseRequest("openai", "POST", "https://api.openai.com/v1/chat/completions",
+                           source_ip="127.0.0.1", session_token=_token())
+    with pytest.raises(GatehouseAuditError):
+        GatehouseProxy(signing_key=SIGNING_KEY, secret_resolver=lambda _p, _j: FAKE_SECRET, http_client=client).forward(req)
+    assert sent == []
+
+    accounted: list[tuple[str, int]] = []
+    proxy = GatehouseProxy(signing_key=SIGNING_KEY, secret_resolver=lambda _p, _j: FAKE_SECRET, http_client=client,
+                           audit_hook=lambda _r: None,
+                           accounting_hook=lambda rec, status: accounted.append((rec.provider, status)))
+    assert proxy.forward(req).status_code == 200
+    assert accounted == [("openai", 200)]
+
+
+def test_audit_hook_returning_false_blocks_dispatch() -> None:
+    sent: list[httpx.Request] = []
+    client = httpx.Client(transport=httpx.MockTransport(lambda req: sent.append(req) or httpx.Response(200)))
+    proxy = GatehouseProxy(signing_key=SIGNING_KEY, secret_resolver=lambda _p, _j: FAKE_SECRET, http_client=client,
+                           audit_hook=lambda _r: False)
+    req = GatehouseRequest("openai", "POST", "https://api.openai.com/v1/chat/completions",
+                           source_ip="127.0.0.1", session_token=_token())
+    with pytest.raises(GatehouseAuditError):
+        proxy.forward(req)
+    assert sent == []
