@@ -80,6 +80,8 @@ class Settings(BaseSettings):
     scripts_dir: str = "/app/scripts"
     approved_licenses_file: str = "/app/approved_licenses.txt"
     skills_dir: str = "/skills"
+    # Comma-separated Ed25519 public keys (hex or base64) whose signatures the plugin registry accepts.
+    plugin_trust_keys: str = ""
     backups_dir: str = "/backups"
     backup_max_age_hours: float = 24.0
     session_idle_minutes: int = 30

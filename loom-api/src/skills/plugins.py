@@ -116,6 +116,12 @@ def _load_ed25519_key(public_key: Ed25519PublicKey | bytes | str) -> Ed25519Publ
     return None
 
 
+def load_public_key(public_key: Ed25519PublicKey | bytes | str) -> Ed25519PublicKey | None:
+    """Return an Ed25519 public key from a key object, PEM, raw bytes or hex/base64 text, or None."""
+    try:
+        return _load_ed25519_key(public_key)
+    except ValueError:
+        return None
 def verify_plugin_signature(
     manifest: PluginManifest,
     public_key: Ed25519PublicKey | bytes | str | None = None,

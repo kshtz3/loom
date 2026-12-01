@@ -1026,7 +1026,7 @@ Ordering principles:
 
 - [ ] 14. M13: Semantic Codebase Graph, Smart Multi-Provider Routing & Self-Healing CI
   - [ ] 14.1 Implement AST symbol indexing and hybrid BM25 + pgvector codebase graph
-    - Split into 14.1a (done) and 14.1b (open). The earlier tick was premature: no `0021_code_graph` migration and no code-graph table exist; the graph is computed on request from the worktree
+    - Split into 14.1a (done) and 14.1b (open). The earlier tick was premature: no code-graph migration and no code-graph table exist; the graph is computed on request from the worktree
     - _Prerequisites: 10.3, 10.4_
     - _Requirements: 26.1, 26.2, 26.3, 26.4_
 
@@ -1037,7 +1037,7 @@ Ordering principles:
     - _Requirements: 26.3, 26.4_
 
   - [ ] 14.1b Persist the code graph with hybrid BM25 + pgvector retrieval and incremental re-indexing
-    - Migration `0021_code_graph` (the next free revision after `0020`; see the migration chain in Notes) storing symbol definitions, call/import edges and chunk embeddings per `project_id`; hybrid BM25 + pgvector query; incremental re-indexing on Git commit and file save
+    - Migration `0022_code_graph` (the next free revision after `0021_plugins`; see the migration chain in Notes) storing symbol definitions, call/import edges and chunk embeddings per `project_id`; hybrid BM25 + pgvector query; incremental re-indexing on Git commit and file save
     - Take a verified backup first (`scripts/backup_db.py`, then `scripts/require_verified_backup.py`); one migration per session; `alembic heads` must stay 1
     - _Prerequisites: 14.1a_
     - _Requirements: 26.1, 26.2, 26.4_
@@ -1080,22 +1080,25 @@ Ordering principles:
 
 - [ ] 15. M14: Signed Plugin Ecosystem, Governance Exports & Multi-Node Runner Federation
   - [ ] 15.1 Implement signed `loom-plugin` packaging, manifest validation, and marketplace sync
-    - Existing parts to audit first: manifest validation with Ed25519 signatures, checksum and license gate in `loom-api/src/skills/plugins.py` (verified by `loom-api/tests/test_plugins_and_audit_export.py`). Missing: storage, marketplace sync, hook sandbox, console tab
-    - Backend (`loom-api/src/plugins/registry.py` or the existing `skills/plugins.py`, `routers/skills.py`): migration `0022_plugins` (after `0021_code_graph`) for versioned plugin bundles (skills, agent roles, MCP definitions, UI panels) with Ed25519 signature verification, `approved_licenses.txt` enforcement, and sandboxed hook execution
+    - Delivered in FEAT-010 (15.1a): migration `0021_plugins`, `models/plugin.py`, `plugins/registry.py` (install rejects unsigned, untrusted-signer, tampered and unapproved-license bundles; with no `LOOM_PLUGIN_TRUST_KEYS` nothing installs), `routers/plugins.py` (admin only), console `PluginMarketplace` (enable/disable, pin, license badge, signature status). Verified by `loom-api/tests/test_plugin_registry.py`
+    - 15.1b still open: marketplace sync from a remote catalog, sandboxed hook execution, and wiring enabled plugin skills, roles, MCP definitions and UI panels into their registries
+    - Backend (`loom-api/src/plugins/registry.py` or the existing `skills/plugins.py`, `routers/skills.py`): migration `0021_plugins` (delivered; `0021_code_graph` was not yet created) for versioned plugin bundles (skills, agent roles, MCP definitions, UI panels) with Ed25519 signature verification, `approved_licenses.txt` enforcement, and sandboxed hook execution
     - Frontend (`SkillsView` in `loom-console/src/views/platform-views.tsx`, Skills tab of `governance-view.tsx`): Plugin & Skill Marketplace tab with enable/disable, version pinning, license badge, and signature verification status
     - _Prerequisites: 9.13, 10.9_
     - _Requirements: 44.1, 44.4, 50.1_
 
-  - [ ] 15.2 Build compliance-grade audit exports and zero-downtime secrets rotation
-    - Existing parts to audit first: deterministic JSONL/CSV audit bundle export with SHA-256 manifest in `loom-api/src/audit/exporter.py` (verified by `loom-api/tests/test_plugins_and_audit_export.py`). Rotation endpoint and console actions are not verified yet
+  - [x] 15.2 Build compliance-grade audit exports and zero-downtime secrets rotation
+    - Delivered in FEAT-010: `GET /api/audit/export` (`audit/evidence.py`, project and date-range filters, SHA-256 manifest, HMAC-SHA256 signature under `LOOM_SIGNING_KEY`), `POST /api/credentials/{id}/rotate` (`credentials/rotator.py`; the credential id and pool bindings stay, the gateway resolves the secret per call so running agents are not stopped; no Valkey lease holds secrets). Console: Export Evidence Bundle on `ActivityView`, Rotate modal on `CredentialsView` (`governance-actions.tsx`). Verified by `loom-api/tests/test_plugin_registry.py` and `loom-console/tests/plugins-governance.test.tsx`
     - Backend (`loom-api/src/audit/exporter.py`, `credentials/service.py` or a new `credentials/rotator.py`): export tamper-evident signed JSONL/CSV audit + Evidence bundles per project/date-range; implement credential rotation endpoint (`POST /api/credentials/{id}/rotate`) updating Valkey/gateway leases without killing active agent runs
     - Frontend (`ActivityView` and `CredentialsView` in `loom-console/src/views/platform-views.tsx`): Export Evidence Bundle button with SHA-256 manifest download and Rotate Secret modal
     - _Prerequisites: 9.10, 11.2_
     - _Requirements: 27.6, 28.3, 32.3_
 
   - [ ] 15.3 Implement multi-node runner federation and capability-aware scheduling
-    - Existing parts to audit first: in-memory capability matching, load balancing, drain and heartbeat logic in `loom-api/src/scheduler/federation.py` (verified by `loom-api/tests/test_runner_federation.py`), and the existing `runners` table in `models/run.py`. Missing: persisted node registry, mTLS/token auth, console cards
-    - Backend (`loom-api/src/scheduler/federation.py`, `scheduler/engine.py`): migration `0023_runners` (after `0022_plugins`; extend the existing `runners` table rather than adding a second one) registering remote Docker/SSH/cloud runner nodes with mTLS/token auth, heartbeats, GPU/arch capability tags, and drain mode for zero-downtime rolling upgrades
+    - Delivered in FEAT-010 (15.3a): `scheduler/drain.py` `drain_and_migrate` cordons a node and reassigns every queued task to the best eligible ready node, or reports it as stranded (verified by `test_runner_federation.py`)
+    - 15.3b still open, blocked by the one migration per session rule: migration for the persisted node registry (extend the `runners` table), mTLS/token auth, heartbeats feeding the registry, scheduler engine wiring and console runner cards
+    - Existing parts: in-memory capability matching, load balancing, drain and heartbeat logic in `loom-api/src/scheduler/federation.py`, and the existing `runners` table in `models/run.py`
+    - Backend (`loom-api/src/scheduler/federation.py`, `scheduler/engine.py`): migration `0023_runners` (after `0022_code_graph`; extend the existing `runners` table rather than adding a second one) registering remote Docker/SSH/cloud runner nodes with mTLS/token auth, heartbeats, GPU/arch capability tags, and drain mode for zero-downtime rolling upgrades
     - Frontend (`loom-console/src/views/agents-view.tsx`, `settings-view.tsx` or the scheduler tab of `governance-view.tsx`): Runner Fleet status cards showing node CPU/RAM/GPU, active sandboxes, and Drain / Uncordon controls
     - _Prerequisites: 11.1, 12.4_
     - _Requirements: 33.5, 42.1, 42.3_
@@ -1117,7 +1120,7 @@ Ordering principles:
 - Checkpoints close each milestone. Milestone mapping: 1 is M0, 2 is M1, 3 is M2, 4 is M3, 5 is M4, 6 is M5, 7 is M6, 8 is M7, 9 is M8, 10 is M9, 11 is M10, 12 is M11, 13 is M12, 14 is M13, 15 is M14.
 - Property tests use Hypothesis with at least 100 iterations and the tag format `Feature: loom-platform, Property N: <title>`.
 - No task may remove the existing Postgres volume. Destructive or migrating scripts must call the verified-backup check from task 1.1.
-- Migration chain: the head is `0020_durable_and_cells`. The next revisions are assigned in this order, one per session, each after a verified backup: `0021_code_graph` (14.1b), `0022_plugins` (15.1), `0023_runners` (15.3). `alembic heads` must equal 1 after each. The live `loom` database is still at `0019`: rebuilding the `loom-api` image runs `alembic upgrade head` at start and applies `0020`, so take a verified backup before the first rebuild. The `loom_test` database is already at `0020`.
+- Migration chain: the head is `0021_plugins`. The next revisions are assigned one per session, each after a verified backup: `0021_plugins` (15.1, delivered; the head is now `0021`), then `0022_code_graph` (14.1b) and `0023_runners` (15.3b). `alembic heads` must equal 1 after each. The live `loom` database is still at `0019`: rebuilding the `loom-api` image runs `alembic upgrade head` at start and applies `0020` and `0021`, so take a verified backup before the first rebuild. The `loom_test` database is rebuilt from the migrations on every test run and is at `0021`.
 - Console file names: the console has 4 supervisor surfaces (`/command`, `/projects/:id`, `/approvals`, `/governance`). Hidden routes render `GitView`, `TerminalView`, `ScreenshotsView`, `CredentialsView`, `SkillsView`, `SchedulerView`, `MessagesView` and `ActivityView` from `loom-console/src/views/platform-views.tsx`; Governance tabs live in `governance-view.tsx`. There are no `credentials-view.tsx`, `git-view.tsx`, `terminal-view.tsx`, `skills-view.tsx`, `activity-view.tsx` or `ide-preview.tsx` files; ticked tasks that name them refer to those components.
 - Ordering exceptions: 8.32, 8.33 and 10.12 were delivered before their prerequisites 8.30 and 8.31 closed. When 8.30a to 8.30d and 8.31 close, re-run the 8.32, 8.33 and 10.12 tests.
 - Optional property tests 4.10, 5.5, 5.7, 5.9, 5.11, 6.6, 6.9, 6.14, 6.15, 6.17, 6.18, 7.2, 8.9, 8.18 and 8.25 have files in `tests/` and pass (run inside the `loom-api` container against `loom_test`), but none uses Hypothesis or carries the `Feature: loom-platform, Property N` tag, so they stay open until they are rewritten as Hypothesis properties with at least 100 examples.

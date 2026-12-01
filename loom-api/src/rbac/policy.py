@@ -18,7 +18,7 @@ GATEWAY_ROUTES = frozenset({
 })
 SELF_SERVICE_PATHS = frozenset({"/api/auth/me", "/api/auth/logout"})
 ADMIN_PREFIXES = ("/api/users", "/api/audit", "/api/system/kill-switch", "/api/mcp-keys",
-                  "/api/metrics")
+                  "/api/metrics", "/api/plugins")
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 _PROJECT_PATH = re.compile(r"^/api/projects/([^/]+)")

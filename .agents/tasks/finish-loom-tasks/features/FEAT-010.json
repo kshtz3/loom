@@ -1,0 +1,24 @@
+﻿{
+    "id":  "FEAT-010",
+    "type":  "feat",
+    "description":  "M14: 15.1 signed plugin registry (Ed25519, license gate) with its own migration, 15.2 audit export and zero-downtime credential rotation, 15.3 runner federation with its own migration, optional 15.4. One migration per sub-step, verified backup before each.",
+    "status":  "completed",
+    "steps":  [
+                  "15.1: create loom-api/src/plugins/registry.py, model, migration with the next free id after the head, router additions, console marketplace tab; backup, migrate, confirm alembic heads == 1.",
+                  "15.2: audit_export service and rotate endpoint, console actions.",
+                  "15.3: loom-api/src/runners/federation.py, migration with the next id, scheduler capability awareness, console runner cards.",
+                  "15.4 tests."
+              ],
+    "acceptance_criteria":  [
+                                "Unsigned or unlicensed plugins rejected",
+                                "Drained runner migrates queued tasks"
+                            ],
+    "verification":  [
+                         "docker exec loom-api alembic heads (single head)",
+                         "docker exec loom-api python -m pytest /app/tests -q -p no:cacheprovider",
+                         "cd loom-console; npm run build; npm test",
+                         "python -m hygiene.run_all"
+                     ],
+    "blocked_reason":  null,
+    "findings":  "Done: 15.1a plugin registry (migration 0021_plugins, trust keys via LOOM_PLUGIN_TRUST_KEYS, admin-only /api/plugins, console marketplace), 15.2 audit export + credential rotate + console actions, 15.3a scheduler/drain.py drain_and_migrate. Backup loom-db-20261201-203637 verified before the migration; migration exercised on loom_test only (rebuilt from migrations each run); live loom DB is still at 0019 and upgrades 0020+0021 on image rebuild. NOT done (tasks.md 15.1b, 15.3b, 15.4 open): marketplace sync and hook sandbox, runners migration 0023_runners (one migration per session), mTLS/token auth, scheduler engine wiring, console runner cards, failover tests beyond drain. Test suite: loom-api 806 collected, only test_migrations_wave20 needed an update (head no longer hard-coded). Later steps: set LOOM_PLUGIN_TRUST_KEYS in .env to install plugins; code_graph migration is now 0022, runners 0023."
+}

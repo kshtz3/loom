@@ -37,7 +37,7 @@ Do not edit by hand. Regenerate with `python scripts/gen_traceability.py`.
 | 30 | BR-APPR-001 | Risk-classified approvals | `approvals` table; RBAC and Approval Model section; risk-classification table; separation-of-duties check | 5.1, 5.13, 9.6 | none |
 | 31 | BR-KILL-001 | Global kill switch | `kill_switch_state` table; Kill Switch section; Redis-mirrored hot-path check | 5.1, 5.12, 9.6 | none |
 | 32 | BR-AUD-001 | Audit log | `audit_log` table with restricted database role; indexed query path for BR-AUD-001.3's latency target | 4.4, 4.8, 9.10, 15.2 | 4.8, 9.10, 15.2 |
-| 33 | BR-OBS-001 | Observability | OpenTelemetry instrumentation (Decision 8); structured logging; Redis pub/sub event delivery (D-11 fix); health-check notification | 4.3, 4.11, 9.3, 10.12, 11.1, 14.2, 15.3 | 4.3, 4.11, 9.3, 15.3 |
+| 33 | BR-OBS-001 | Observability | OpenTelemetry instrumentation (Decision 8); structured logging; Redis pub/sub event delivery (D-11 fix); health-check notification | 4.3, 4.11, 9.3, 10.12, 11.1, 14.2, 15.3 | 4.3, 4.11, 9.3 |
 | 34 | BR-COST-001 | Cost management | `credential_usage` tracking; budget fields on `tasks`/`missions`/`credentials`; Property 9; console cost display | 6.8, 6.9, 9.10, 14.2 | 6.9, 9.10 |
 | 35 | BR-DR-001 | Backup and disaster recovery | Backup and Disaster Recovery section; encrypted/checksum-verified backups; CI restore test | 1.1, 1.5, 11.3 | 1.5, 11.3 |
 | 36 | BR-DATA-001 | Database migrations and ownership | Alembic migration strategy subsection; Hygiene_CI model/migration diff check; service-owned data boundaries | 4.4, 4.5, 8.34 | 4.5, 8.34 |
@@ -46,7 +46,7 @@ Do not edit by hand. Regenerate with `python scripts/gen_traceability.py`.
 | 39 | BR-LIC-001 | Original code and licensing | Stack Research and Decision section; dependency register table; license-scan Hygiene_CI step | 1.3, 1.4, 3.1, 3.2 | 1.4 |
 | 40 | BR-DOC-001 | Documentation | OpenAPI auto-generation; ADR list below; documentation index (tracked as a deliverable, not a design artifact itself) | 2.1, 2.2, 3.1, 3.3, 8.29, 11.5, 11.8, 15.5 | 2.2, 3.3, 15.5 |
 | 41 | BR-ACC-001 | Live acceptance | Testing Strategy's live acceptance and failure-injection scenarios; D-01 to D-13 regression suite | 2.3, 2.4, 10.13, 11.6, 11.7, 11.8, 15.5 | 2.3, 2.4, 10.13, 11.7, 15.5 |
-| 42 | BR-PERF-001 | Reliability and performance targets | Reference_Deployment capacity assumptions; connection pooling in `loom-api`; event-delivery latency target tied to Redis pub/sub design | 11.4, 14.5, 15.3, 15.4 | 11.4, 14.5, 15.3, 15.4 |
+| 42 | BR-PERF-001 | Reliability and performance targets | Reference_Deployment capacity assumptions; connection pooling in `loom-api`; event-delivery latency target tied to Redis pub/sub design | 11.4, 14.5, 15.3, 15.4 | 11.4, 14.5, 15.4 |
 | 43 | BR-REL-001 | Release and migration strategy | Migration strategy's backup-before-migrate rule; roadmap sequencing (Task_Registry/Redis/governance before feature work) is a planning concern carried into tasks.md | 1.1, 1.5, 2.1, 4.6 | 1.5, 4.6 |
 | 44 | BR-SKILL-001 | Skill registry and validation | `skills`/`skill_versions`/`skill_resources` tables; Skill Routing Algorithm's validator; Property 12, Property 13; Security Model's untrusted-Skill subsection | 6.13, 6.14, 6.15, 8.19, 8.20, 8.21, 8.31, 8.33, 15.1, 15.4 | 6.14, 6.15, 8.21, 8.31, 15.1, 15.4 |
 | 45 | BR-PRESET-001 | Model presets | `presets`/`preset_skills` tables; `loom-console` presets view; versioned-config retention pattern reused from `workspace_configs` | 6.13 | none |

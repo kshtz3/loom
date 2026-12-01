@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from credentials import probe, service
+from credentials import probe, rotator, service
 from credentials.crypto import MIN_SECRET_LENGTH
 from credentials.selection import Requirements
 from lib.db import get_db
@@ -52,6 +52,9 @@ class CredentialOut(BaseModel):
     created_at: str | None
 
 
+class RotationOut(BaseModel):
+    credential: CredentialOut
+    rotated_at: str
 class PoolOut(BaseModel):
     id: str
     project_id: str
@@ -120,6 +123,11 @@ def replace_secret(credential_id: str, body: SecretIn, request: Request,
     return service.replace_secret(db, credential_id, body.secret, _actor(request))
 
 
+@router.post("/api/credentials/{credential_id}/rotate", response_model=RotationOut,
+             summary="Rotate a credential secret without stopping running agents")
+def rotate_credential(credential_id: str, body: SecretIn, request: Request,
+                      db: Session = Depends(get_db)) -> dict:
+    return rotator.rotate(db, credential_id, body.secret, _actor(request))
 @router.delete("/api/credentials/{credential_id}", status_code=204, summary="Delete a credential")
 def delete_credential(credential_id: str, request: Request, db: Session = Depends(get_db)) -> Response:
     service.delete_credential(db, credential_id, _actor(request))

@@ -3,7 +3,18 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from scheduler.drain import QueuedTask, drain_and_migrate
 from scheduler.federation import FederationRegistry, RunnerNode
+def test_drain_migrates_every_queued_task_to_healthy_nodes() -> None:
+    registry = FederationRegistry()
+    registry.register_node(node_id="old", max_sandboxes=4)
+    registry.register_node(node_id="cpu", max_sandboxes=2)
+    registry.register_node(node_id="gpu", gpu=True, max_sandboxes=1)
+    queued = [QueuedTask("g1", requires_gpu=True), QueuedTask("c1"), QueuedTask("c2"), QueuedTask("c3")]
+    result = drain_and_migrate(registry, "old", queued)
+    assert registry.get_node("old").status == "draining"
+    assert result.moved == {"g1": "gpu", "c1": "cpu", "c2": "cpu"}
+    assert result.stranded == ["c3"]
 
 
 def test_capability_matching_arch_gpu_and_tags() -> None:

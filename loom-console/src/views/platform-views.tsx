@@ -3,6 +3,8 @@ import { api } from "../core/api-client.ts";
 import { fmtNum, fmtUsd, relTime } from "../core/format.ts";
 import { pushToast, useConsoleStore } from "../core/store.ts";
 import { Badge, Card, EmptyState, ErrorState, LoadingState } from "../ui/shared.tsx";
+import { ExportEvidenceButton, RotateSecretButton } from "./governance-actions.tsx";
+import { PluginMarketplace } from "./plugin-marketplace.tsx";
 
 export function TerminalView() {
   const { projectId, projects } = useConsoleStore();
@@ -98,6 +100,7 @@ export function CredentialsView() {
                     <div className="meta entity-id">{c.masked}</div>
                   </div>
                   <Badge tone="good">Encrypted</Badge>
+                  <RotateSecretButton credentialId={c.id} label={c.provider} onRotated={load} />
                 </li>
               ))}
             </ul>
@@ -157,6 +160,7 @@ export function SkillsView() {
           </ul>
         )}
       </Card>
+      <PluginMarketplace />
     </div>
   );
 }
@@ -250,7 +254,7 @@ export function ActivityView() {
   return (
     <div className="stack">
       <h1>Activity &amp; Audit</h1>
-      <Card title="Recent Events" sub={`${fmtNum(events.length)} events`}>
+      <Card title="Recent Events" sub={`${fmtNum(events.length)} events`} actions={<ExportEvidenceButton />}>
         {events.length === 0 ? (
           <EmptyState title="No events recorded" />
         ) : (

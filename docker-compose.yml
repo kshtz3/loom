@@ -10,6 +10,7 @@ x-api-env: &api-env
   LOOM_RUNNER_TOKEN: ${LOOM_RUNNER_TOKEN:-${CONDUCTOR_RUNNER_TOKEN:?set LOOM_RUNNER_TOKEN in .env}}
   LOOM_ENCRYPTION_KEY: ${LOOM_ENCRYPTION_KEY:-}
   LOOM_GATEWAY_TOKEN: ${LOOM_GATEWAY_TOKEN:-}
+  LOOM_PLUGIN_TRUST_KEYS: ${LOOM_PLUGIN_TRUST_KEYS:-}
   LOOM_OLLAMA_URL: ${LOOM_OLLAMA_URL:-http://ollama:11434}
   LOOM_OLLAMA_MODEL: ${LOOM_OLLAMA_MODEL:-qwen2.5:7b}
   LOOM_GATEWAY_URL: http://loom-gateway:8002
@@ -243,6 +244,7 @@ services:
     environment:
       LOOM_API_URL: http://loom-api:8000
       LOOM_GATEWAY_TOKEN: ${LOOM_GATEWAY_TOKEN:-}
+  LOOM_PLUGIN_TRUST_KEYS: ${LOOM_PLUGIN_TRUST_KEYS:-}
       # Verifies agent Session_Tokens: same base secret as loom-api and loom-mcp (signing key, else API token).
       LOOM_SIGNING_KEY: ${LOOM_SIGNING_KEY:-${LOOM_API_TOKEN:-${CONDUCTOR_API_TOKEN:-}}}
       LOOM_NVIDIA_MODEL: ${LOOM_NVIDIA_MODEL:-nvidia/nemotron-3.5-super-vl-120b-a12b}

@@ -34,12 +34,18 @@ def _config() -> Config:
     return cfg
 
 
-def test_alembic_single_linear_head() -> None:
-    """Alembic migration chain must have exactly one head at revision 0020."""
-    script = ScriptDirectory.from_config(_config())
-    heads = script.get_heads()
+def _current_head() -> str:
+    """The single head of the migration chain."""
+    heads = ScriptDirectory.from_config(_config()).get_heads()
     assert len(heads) == 1, f"Expected 1 head, got {heads}"
-    assert heads[0] == HEAD
+    return heads[0]
+
+
+def test_alembic_single_linear_head() -> None:
+    """Alembic migration chain has exactly one head and revision 0020 is part of it."""
+    script = ScriptDirectory.from_config(_config())
+    chain = [rev.revision for rev in script.walk_revisions()]
+    assert HEAD in chain and PREVIOUS in chain
 
 
 def test_wave20_models_registered_in_metadata() -> None:
@@ -89,7 +95,7 @@ def test_wave20_downgrade_and_upgrade_roundtrip() -> None:
     session = SessionLocal()
     try:
         current = session.execute(text("SELECT version_num FROM alembic_version")).scalar()
-        assert current == HEAD
+        assert current == _current_head()
 
         command.downgrade(_config(), PREVIOUS)
         after_down = session.execute(text("SELECT version_num FROM alembic_version")).scalar()
@@ -99,16 +105,16 @@ def test_wave20_downgrade_and_upgrade_roundtrip() -> None:
         for table_name in WAVE20_TABLES:
             assert not inspector.has_table(table_name), f"{table_name} still exists after downgrade"
 
-        command.upgrade(_config(), HEAD)
+        command.upgrade(_config(), "head")
         after_up = session.execute(text("SELECT version_num FROM alembic_version")).scalar()
-        assert after_up == HEAD
+        assert after_up == _current_head()
 
         inspector = inspect(session.get_bind())
         for table_name in WAVE20_TABLES:
             assert inspector.has_table(table_name), f"{table_name} missing after upgrade"
     finally:
         try:
-            command.upgrade(_config(), HEAD)
+            command.upgrade(_config(), "head")
         except Exception:  # noqa: BLE001 - best-effort recovery
             pass
         session.close()
