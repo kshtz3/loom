@@ -589,6 +589,34 @@ Ordering principles:
     - _Prerequisites: 8.24, 8.30_
     - _Requirements: 18.1, 18.2, 29.1, 44.4, 49.2_
 
+  - [x] 8.32 Execute Phase 0 De-IDE Pruning Manifest and Layer 1 McpApiKey / OAuth 2.1 Auth
+    - Remove remaining legacy `/ide` (`ide-workbench.tsx`), `loom-mcp/src/ide/` (`tools.py`, `exec_tools.py`), and IDE-coupled references in `loom-api/src/orchestrator/policy.py` per `ADR-011` and `docs/CONSOLIDATION_PLAN.md`
+    - Wire `McpApiKey` (`0020`) CRUD endpoints in `loom-api`, enforce Layer 1 scoped Bearer API keys (and OAuth 2.1 CIMD + PKCE `S256`) in `loom-mcp/src/lib/auth.py`, and enforce `pinning.py` SHA-256 tool hashes at `loom-mcp` startup
+    - _Prerequisites: 8.29, 8.31_
+    - _Requirements: 18.1, 18.2, 18.8, 53.1_
+
+  - [x] 8.33 Implement 13-Role SDLC Fleet Matrix, 5-Tier Rulebook Compiler Persistence, and 4-Gate Anti-Mocking Verification
+    - Standardize the Blueprint's 13-role, 7-department SDLC runtime matrix (`Global Orchestrator (Sentinel)` through `Git Integrator & Tech Writer`) and wire `orchestrator/compiler.py` into `planner.py` and `sandbox_dispatch.py`
+    - Persist versioned Rulebooks (strictly excluding Loom Console visual branding), 4-Part Delegation Briefs, `policy_hash`, `rulebook_versions`, and `skill_sha256_hashes` per `attempt_id`
+    - Enforce 20-step trajectory caps, single-retry escalation, and the 4 independent anti-mocking verification gates (`Critic`, `Challenger`, `Auditor`, `Success Auditor`) in `quality_gates.py`
+    - _Prerequisites: 8.23, 8.26, 8.31_
+    - _Requirements: 14.1, 14.2, 14.3, 21.2, 21.3, 44.5, 47.1_
+
+  - [~] 8.34 Harden Parallel Worktree Guards, Ephemeral Test DBs, and Single-Writer Schema Lock
+    - Add pre-flight stale `index.lock` reaping before task dispatch, tool/runner guards blocking `git checkout`/`git switch`/`rm -rf` inside worktrees, isolated ephemeral test databases (`app_attempt_<short_id>`) per attempt, exclusive `db-migration-owner` lock on `models/**` and `migrations/**`, and mandatory `alembic heads == 1` merge-queue gate
+    - _Prerequisites: 7.4, 8.33, 12.1_
+    - _Requirements: 7.1, 23.2, 23.4, 36.2_
+
+  - [ ]* 8.35 Write Cross-Cell, CetusGuard, loom-mcp Security, and Subagent Attenuation Verification Suite
+    - Automated tests proving zero plaintext secrets in worker env/`/proc/self/environ`, `--internal` bridge egress block to public IPs/`169.254.169.254`/Cell B, `CetusGuard` rejecting `/containers/{id}/archive` and `/export`, Hypothesis property test for downward attenuation across 3-level spawns, and `loom-mcp` token-passthrough/`401`/`403`/tool-hash tamper checks
+    - _Prerequisites: 8.30, 8.31, 8.32, 8.33_
+    - _Requirements: 3.4, 16.8, 17.7, 18.1, 18.2, 29.1_
+
+  - [x] 8.36 Deploy Native Late-2026 Google Antigravity Execution Pack in `.agents/`
+    - Package flat `.agents/rules/*.md` (snake_case `always_on`/`glob`/`model_decision`, `<24 KB` each, `<20k` total `always_on` tokens), 7 `.agents/agents/*.md` builder subagents, 3 `.agents/skills/*/SKILL.md` bundles, `.agents/hooks.json` + `.agents/scripts/pre_tool_guard.py`, and `.agents/mcp_config.json.template` cleanly under `hygiene/limits.toml`
+    - _Prerequisites: 1.3, 8.32_
+    - _Requirements: 38.1, 38.2, 38.3_
+
 - [ ] 9. M8: Dashboard (shell, global and project dashboards, Kanban, Git, terminal and files, screenshots)
   - [x] 9.1 Build the console shell and global design system
     - React + TypeScript + Vite SPA built via multi-stage Dockerfile into nginx; exposes `/views/index.json` or typed route manifest; login screen, header and page title show Loom
@@ -737,6 +765,13 @@ Ordering principles:
     - Run `npm run build && npm test`, `python -m hygiene.run_all`, and verify all M8 routes in live browser
     - _Prerequisites: 9.16, 9.17, 9.18, 9.19, 9.20, 9.21_
 
+  - [x] 9.23 Consolidate Loom Console to 4 Supervisor Surfaces, Antigravity-Style AI Chat, Live SSE, and OpenAPI Types
+    - Collapse 16 fragmented routes into the 4 Blueprint surfaces (`/command`, `/projects/:id`, `/approvals`, `/governance`) per `ADR-010` and `docs/research/SUPERVISOR_UI_UX_SPEC.md`, wiring `route.param` in `app.tsx`
+    - Implement Antigravity/Gemini-Chat-style Supervisor AI Communication UI (`trajectory-panel.tsx` + `orchestrator-view.tsx`) with collapsible Reasoning/Tool-Call cards, live Step Checklist, Swarm Roster, Append-Only AI-to-AI Message Board, Interactive Trajectory Timeline, and Supervisor Steering
+    - Wire `subscribeSse("/api/v1/events", ...)` into `store.ts`, add `openapi-typescript` + `openapi-fetch` contract generation, and enforce Zero-Mock UI Law across all surfaces
+    - _Prerequisites: 8.32, 8.33, 9.12, 9.20_
+    - _Requirements: 37.1, 37.2, 37.3, 37.4, 37.5, 53.1, 53.2_
+
 - [ ] 10. M9: Autonomous lifecycle loop and knowledge memory
   - [x] 10.1 Implement the Knowledge_Store
     - Migration `0018_knowledge`: knowledge_records with full-text index and pgvector embedding column partitioned by `project_id`; embeddings requested through the gateway; retrieval always filters by the caller's project and truncates results to the agent's token budget
@@ -789,9 +824,19 @@ Ordering principles:
     - _Prerequisites: 10.9_
     - _Requirements: 48.3_
 
-  - [~] 10.11 Checkpoint - Ensure skill outcome and M9 tests pass
+  - [x] 10.11 Checkpoint - Ensure skill outcome and M9 tests pass
     - Run `docker exec loom-api python -m pytest`, `python -m hygiene.run_all`, and verify M9 completeness
     - _Prerequisites: 10.9, 10.10_
+
+  - [x] 10.12 Wire 3-Table Durable Execution Engine (mission_runs CAS, mission_events seq, execution_outbox SKIP LOCKED)
+    - Connect `0020_durable_and_cells.py` (`mission_runs`, `mission_events`, `execution_outbox`) to runtime dispatch and SSE replay: atomic optimistic CAS (`version = version + 1`), gapless `mission_events` `seq` + `fingerprint` deduplication for `Last-Event-ID`, and same-transaction `execution_outbox` enqueue + `SELECT ... FOR UPDATE SKIP LOCKED` worker claim with deterministic `action_key` idempotency
+    - _Prerequisites: 5.10, 8.30, 10.5_
+    - _Requirements: 10.1, 10.2, 10.6, 11.2, 33.4_
+
+  - [x]* 10.13 Write Mid-Mission Crash-Recovery and Outbox Idempotency Integration Tests
+    - Kill `loom-api`/`loom-agent` mid-mission and assert clean checkpoint resume, zero duplicate side effects, and gapless `Last-Event-ID` SSE replay
+    - _Prerequisites: 10.12_
+    - _Requirements: 10.2, 10.6, 41.3_
 
 - [ ] 11. M10: Hardening, security, observability, backup and DR, live acceptance, final recommendation
   - [~] 11.1 Implement OpenTelemetry observability and metrics pipeline
@@ -876,7 +921,7 @@ Ordering principles:
     - Run `docker exec loom-api python -m pytest`, `npm run build && npm test` in `loom-console`, and `python -m hygiene.run_all`
     - _Prerequisites: 12.3, 12.4, 12.5_
 
-- [ ] 13. M12: [RETIRED per ADR-011] Deep IDE Intelligence
+- [x] 13. M12: [RETIRED per ADR-011] Deep IDE Intelligence
   - [x] 13.1 [RETIRED] External IDE plugins, LSP, DAP, and inline ghost-diff editors permanently removed
     - Per `ADR-011`, all VS Code/Cursor/JetBrains/ACP integrations, LSP bridges, DAP debuggers, and manual browser IDE editors are retired; external clients connect solely via Streamable HTTP `loom-mcp` (`8.31`) and Loom Console provides read-only Artifact & Diff Inspection (`9.16`-`9.19`)
     - _Prerequisites: 8.29, 8.31_
@@ -884,7 +929,7 @@ Ordering principles:
 
 - [ ] 14. M13: Semantic Codebase Graph, Smart Multi-Provider Routing & Self-Healing CI
   - [x] 14.1 Implement AST symbol indexing and hybrid BM25 + pgvector codebase graph
-    - Backend (`loom-api/src/knowledge/ast_indexer.py`, `models/knowledge.py`): migration `0020_code_graph` storing symbol definitions, call/import edges, and chunk embeddings per `project_id`; incremental re-indexing on Git commit and file save
+    - Backend (`loom-api/src/knowledge/ast_indexer.py`, `models/knowledge.py`): migration `0021_code_graph` storing symbol definitions, call/import edges, and chunk embeddings per `project_id`; incremental re-indexing on Git commit and file save
     - Expose `knowledge.graph_neighbors` MCP tool and `/api/projects/{id}/knowledge/graph` endpoint so planner and coding agents traverse call graphs without reading entire repos
     - _Prerequisites: 10.3, 10.4_
     - _Requirements: 26.1, 26.2, 26.3, 26.4_
@@ -1017,6 +1062,8 @@ Ordering principles:
     { "id": 56.5, "tasks": ["8.29"] },
     { "id": 56.6, "tasks": ["8.30"] },
     { "id": 56.7, "tasks": ["8.31"] },
+    { "id": 56.8, "tasks": ["8.32", "8.33"] },
+    { "id": 56.9, "tasks": ["8.34", "8.35", "8.36"] },
     { "id": 57, "tasks": ["9.1", "9.2"] },
     { "id": 58, "tasks": ["9.3", "9.4"] },
     { "id": 59, "tasks": ["9.5", "9.6", "9.7"] },
@@ -1032,6 +1079,7 @@ Ordering principles:
     { "id": 69, "tasks": ["9.19", "9.20"] },
     { "id": 70, "tasks": ["9.21"] },
     { "id": 71, "tasks": ["9.22"] },
+    { "id": 71.5, "tasks": ["9.23"] },
     { "id": 72, "tasks": ["10.1"] },
     { "id": 73, "tasks": ["10.2", "10.3", "10.5"] },
     { "id": 74, "tasks": ["10.4"] },
@@ -1041,6 +1089,8 @@ Ordering principles:
     { "id": 78, "tasks": ["10.9"] },
     { "id": 79, "tasks": ["10.10"] },
     { "id": 80, "tasks": ["10.11"] },
+    { "id": 80.5, "tasks": ["10.12"] },
+    { "id": 80.6, "tasks": ["10.13"] },
     { "id": 81, "tasks": ["11.1", "11.2", "11.3"] },
     { "id": 82, "tasks": ["11.4", "11.5"] },
     { "id": 83, "tasks": ["11.6"] },

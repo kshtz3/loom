@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import {
   Activity, Bot, CheckSquare, Code2, Cpu, FolderGit2, FolderKanban,
   GitBranch, Image as ImageIcon, KeyRound, LayoutDashboard, Menu,
-  MessageSquare, Search, Settings, ShieldAlert, Sparkles, Terminal, Timer,
+  MessageSquare, Search, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal,
+  Sparkles, Terminal, Timer,
 } from "lucide-react";
 import { NAV_GROUPS, ROUTES, navigate } from "../routes.ts";
 import { api } from "../core/api-client.ts";
@@ -16,6 +17,9 @@ import { CommandPalette } from "./command-palette.tsx";
 
 const ICONS: Record<string, ReactNode> = {
   "/command": <LayoutDashboard size={16} />,
+  "/projects": <FolderKanban size={16} />,
+  "/approvals": <ShieldCheck size={16} />,
+  "/governance": <SlidersHorizontal size={16} />,
   "/orchestrator": <Sparkles size={16} />,
   "/missions": <Cpu size={16} />,
   "/agents": <Bot size={16} />,
@@ -26,7 +30,6 @@ const ICONS: Record<string, ReactNode> = {
   "/git": <GitBranch size={16} />,
   "/terminal": <Terminal size={16} />,
   "/screenshots": <ImageIcon size={16} />,
-  "/projects": <FolderKanban size={16} />,
   "/credentials": <KeyRound size={16} />,
   "/skills": <FolderGit2 size={16} />,
   "/scheduler": <Timer size={16} />,
@@ -185,23 +188,27 @@ export function AppShell({
           </div>
         </div>
         <nav className="nav">
-          {NAV_GROUPS.map((group) => (
-            <div key={group.id} className="nav-group">
-              <div className="nav-group-label">{group.label}</div>
-              {ROUTES.filter((r) => r.nav && r.group === group.id).map((r) => (
-                <a
-                  key={r.path}
-                  href={`#${r.path}`}
-                  title={r.label}
-                  className={activePath === r.path ? "active" : ""}
-                  onClick={() => setState({ navOpen: false })}
-                >
-                  {ICONS[r.path] || null}
-                  <span>{r.label}</span>
-                </a>
-              ))}
-            </div>
-          ))}
+          {NAV_GROUPS.map((group) => {
+            const groupRoutes = ROUTES.filter((r) => r.nav && r.group === group.id);
+            if (groupRoutes.length === 0) return null;
+            return (
+              <div key={group.id} className="nav-group">
+                <div className="nav-group-label">{group.label}</div>
+                {groupRoutes.map((r) => (
+                  <a
+                    key={r.path}
+                    href={`#${r.path}`}
+                    title={r.label}
+                    className={activePath === r.path ? "active" : ""}
+                    onClick={() => setState({ navOpen: false })}
+                  >
+                    {ICONS[r.path] || null}
+                    <span>{r.label}</span>
+                  </a>
+                ))}
+              </div>
+            );
+          })}
         </nav>
       </aside>
 
@@ -247,6 +254,13 @@ export function AppShell({
             <span className="kbd">Ctrl+K</span>
           </button>
           <SystemStatusPill health={store.health} />
+          <span
+            className={`pill ${store.sseConnected ? "good" : ""}`}
+            title={store.sseConnected ? "Authenticated SSE event stream active" : "Polling fallback active"}
+          >
+            <span className={`dot ${store.sseConnected ? "good pulse" : "warn"}`} />
+            <span>{store.sseConnected ? "SSE: Live" : "SSE: Polling"}</span>
+          </span>
           <button
             className={store.estopActive ? "btn danger-outline on" : "btn ghost small"}
             type="button"

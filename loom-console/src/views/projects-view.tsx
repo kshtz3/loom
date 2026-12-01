@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
-import { Code2, FolderPlus, RefreshCw } from "lucide-react";
+import { FolderPlus, RefreshCw, Sparkles } from "lucide-react";
 import { api } from "../core/api-client.ts";
 import { pushToast, setProjectId, setState, useConsoleStore, type ProjectSummary } from "../core/store.ts";
 import { navigate } from "../routes.ts";
 import { Badge, Card, EmptyState, ErrorState, LoadingState } from "../ui/shared.tsx";
+import { ProjectAutopilotView } from "./project-autopilot-view.tsx";
 
-export function ProjectsView() {
+export function ProjectsView({ projectId }: { projectId?: string }) {
+  if (projectId) {
+    return <ProjectAutopilotView projectId={projectId} />;
+  }
+  return <ProjectsPortfolioView />;
+}
+
+function ProjectsPortfolioView() {
   const { projects } = useConsoleStore();
   const [id, setId] = useState("");
   const [name, setName] = useState("");
@@ -96,7 +104,7 @@ export function ProjectsView() {
       <div className="row">
         <div className="grow">
           <h1>Projects &amp; Workspaces</h1>
-          <p className="muted small">Manage repositories, mount points, and jump into any workspace IDE.</p>
+          <p className="muted small">Manage repositories, mount points, and open any project's Autopilot cockpit.</p>
         </div>
         <button className="btn small" type="button" disabled={syncing} onClick={handleSyncWorkspace}>
           <RefreshCw size={13} />
@@ -129,11 +137,11 @@ export function ProjectsView() {
                     type="button"
                     onClick={() => {
                       setProjectId(p.id);
-                      navigate("/ide");
+                      navigate(`/projects/${encodeURIComponent(p.id)}`);
                     }}
                   >
-                    <Code2 size={13} />
-                    <span>Open IDE</span>
+                    <Sparkles size={13} />
+                    <span>Open Autopilot</span>
                   </button>
                   <button
                     className="btn small"

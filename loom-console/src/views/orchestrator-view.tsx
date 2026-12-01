@@ -1,25 +1,85 @@
-import { useState } from "react";
-import { Send, Sparkles } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Bot, Compass, Send, Sparkles, User } from "lucide-react";
 import { api } from "../core/api-client.ts";
+import { relTime } from "../core/format.ts";
 import { pushToast, useConsoleStore } from "../core/store.ts";
 import { navigate } from "../routes.ts";
 import { SearchableSelect } from "../ui/searchable-select.tsx";
-import { Card, EmptyState } from "../ui/shared.tsx";
+import { Badge, Card, EmptyState } from "../ui/shared.tsx";
+import { CollapsibleStepCard, TrajectoryPanel, type ReasoningStep } from "../ui/trajectory-panel.tsx";
 
 interface ChatEntry {
+  id?: string | number;
   role: "user" | "assistant" | "error";
   text: string;
+  model?: string;
+  latencyMs?: number | null;
+  createdAt?: string;
+  steps?: ReasoningStep[];
 }
 
-export function OrchestratorView() {
+interface RawChatRow {
+  id?: string | number;
+  role?: string;
+  content?: string;
+  created_at?: string;
+}
+
+const STEERING_CHIPS = [
+  "Inspect current blockers and propose next steps",
+  "Summarize recent tool calls and test verification status",
+  "Audit risk gates and pending approvals for this workspace",
+  "Re-plan remaining tasks to minimize parallel conflicts",
+];
+
+export function OrchestratorView({
+  fixedProjectId,
+  embedded = false,
+}: {
+  fixedProjectId?: string;
+  embedded?: boolean;
+}) {
   const { projectId, projects } = useConsoleStore();
-  const [targetProject, setTargetProject] = useState(projectId || projects[0]?.id || "");
+  const [targetProject, setTargetProject] = useState(fixedProjectId || projectId || projects[0]?.id || "");
   const [objective, setObjective] = useState("");
   const [chatInput, setChatInput] = useState("");
   const [messages, setMessages] = useState<ChatEntry[]>([]);
+  const [autonomyMode, setAutonomyMode] = useState("supervised_autonomous");
   const [busy, setBusy] = useState(false);
 
-  const activePid = targetProject || projectId || projects[0]?.id || "";
+  const activePid = fixedProjectId || targetProject || projectId || projects[0]?.id || "";
+
+  const loadChatHistory = useCallback(async () => {
+    if (!activePid) {
+      setMessages([]);
+      return;
+    }
+    try {
+      const rows = await api.get<RawChatRow[]>(`/api/orchestrator/chat?project_id=${encodeURIComponent(activePid)}`);
+      if (Array.isArray(rows)) {
+        setMessages(
+          rows.map((r, idx) => ({
+            id: r.id ?? idx,
+            role: r.role === "user" ? "user" : r.role === "error" ? "error" : "assistant",
+            text: r.content || "",
+            createdAt: r.created_at,
+          })),
+        );
+      }
+    } catch {
+      // keep current messages on transient error
+    }
+  }, [activePid]);
+
+  useEffect(() => {
+    if (fixedProjectId) {
+      setTargetProject(fixedProjectId);
+    }
+  }, [fixedProjectId]);
+
+  useEffect(() => {
+    void loadChatHistory();
+  }, [loadChatHistory]);
 
   const startMission = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,7 +92,9 @@ export function OrchestratorView() {
       });
       pushToast(`Mission started${res.id ? ` (${res.id})` : ""}`, "good");
       setObjective("");
-      navigate("/missions");
+      if (!embedded) {
+        navigate(`/projects/${encodeURIComponent(activePid)}`);
+      }
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Failed to start mission", "bad");
     } finally {
@@ -40,95 +102,226 @@ export function OrchestratorView() {
     }
   };
 
-  const sendChat = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activePid || !chatInput.trim()) return;
-    const text = chatInput.trim();
+  const updateAutonomyMode = async (nextMode: string) => {
+    setAutonomyMode(nextMode);
+    if (!activePid) return;
+    try {
+      await api.put("/api/orchestrator/loop/mode", {
+        project_id: activePid,
+        autonomy_mode: nextMode,
+      });
+      pushToast(`Autonomy mode set to ${nextMode.replace(/_/g, " ")}`, "good");
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Failed to update autonomy mode", "bad");
+    }
+  };
+
+  const sendChatText = async (rawText: string) => {
+    if (!activePid || !rawText.trim()) return;
+    const text = rawText.trim();
     setChatInput("");
-    setMessages((prev) => [...prev, { role: "user", text }]);
+    setMessages((prev) => [...prev, { role: "user", text, createdAt: new Date().toISOString() }]);
     setBusy(true);
     try {
-      const res = await api.post<{ reply?: string; message?: string }>("/api/orchestrator/chat", {
-        project_id: activePid,
-        message: text,
-      });
-      setMessages((prev) => [...prev, { role: "assistant", text: res.reply || res.message || "Done." }]);
+      const res = await api.post<{ reply?: string; message?: string; model?: string; latency_ms?: number }>(
+        "/api/orchestrator/chat",
+        {
+          project_id: activePid,
+          message: text,
+        },
+      );
+      const replyText = res.reply || res.message || "Done.";
+      const traceStep: ReasoningStep = {
+        id: `turn-${Date.now()}`,
+        kind: "reasoning",
+        title: "Supervisor Grounded Synthesis",
+        actor: res.model || "orchestrator",
+        status: "ok",
+        timestamp: new Date().toISOString(),
+        latencyMs: res.latency_ms ?? null,
+        summary: `Evaluated live project state for ${activePid} before responding.`,
+        details: `Prompt: ${text}`,
+      };
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          text: replyText,
+          model: res.model,
+          latencyMs: res.latency_ms ?? null,
+          createdAt: new Date().toISOString(),
+          steps: [traceStep],
+        },
+      ]);
     } catch (err) {
-      setMessages((prev) => [...prev, { role: "error", text: err instanceof Error ? err.message : "Error" }]);
+      setMessages((prev) => [
+        ...prev,
+        { role: "error", text: err instanceof Error ? err.message : "Error", createdAt: new Date().toISOString() },
+      ]);
     } finally {
       setBusy(false);
     }
   };
 
+  const handleChatSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void sendChatText(chatInput);
+  };
+
   return (
     <div className="stack section-gap">
-      <div className="view-head">
-        <div>
-          <h1>PM Orchestrator</h1>
-          <p className="muted small">Coordinate parallel agents and decompose objectives into missions.</p>
+      {!embedded ? (
+        <div className="view-head">
+          <div>
+            <h1>Supervisor Orchestrator</h1>
+            <p className="muted small">
+              Antigravity-style supervisor steering, reasoning trace, swarm roster, and mission decomposition.
+            </p>
+          </div>
+          <div className="row">
+            <SearchableSelect
+              ariaLabel="Autonomy mode"
+              value={autonomyMode}
+              onChange={(val) => void updateAutonomyMode(val)}
+              options={[
+                { value: "manual", label: "Manual", subtitle: "Pause before every phase" },
+                { value: "assisted", label: "Assisted", subtitle: "Pause on medium & high risk" },
+                { value: "supervised_autonomous", label: "Supervised Autonomous", subtitle: "Default guardrail balance" },
+                { value: "autonomous_within_policy", label: "Autonomous Within Policy", subtitle: "Pause on high risk only" },
+              ]}
+            />
+          </div>
         </div>
-      </div>
+      ) : null}
 
       <div className="split">
-        <Card title="Orchestrator Chat" sub="Plan work and inspect agent decisions">
-          <div className="chat">
+        <Card
+          title="Supervisor Chat"
+          sub="Natural-language steering with collapsible reasoning and tool-call traces"
+          actions={
+            activePid ? <Badge tone="violet">{activePid}</Badge> : <Badge tone="muted">No project</Badge>
+          }
+        >
+          <div className="supervisor-chat">
             <div className="chat-log">
               {messages.length === 0 ? (
-                <EmptyState title="Start a conversation" how="Ask the project orchestrator to inspect code, plan a feature, or check blockers." />
+                <EmptyState
+                  title="Ready for Supervisor Steering"
+                  how="Ask the orchestrator to inspect blockers, explain a diff, or steer the active agent swarm."
+                />
               ) : (
                 messages.map((m, idx) => (
-                  <div key={idx} className={`chat-msg ${m.role}`}>
-                    <span className="who">{m.role === "user" ? "You" : m.role === "error" ? "Error" : "Orchestrator"}</span>
-                    {m.text}
+                  <div key={m.id ?? idx} className={`chat-turn ${m.role}`}>
+                    <div className="chat-turn-head">
+                      <span className="chat-avatar" aria-hidden="true">
+                        {m.role === "user" ? <User size={13} /> : <Bot size={13} />}
+                      </span>
+                      <strong>{m.role === "user" ? "Supervisor" : m.role === "error" ? "Error" : "Loom Orchestrator"}</strong>
+                      {m.model ? <Badge tone="muted">{m.model}</Badge> : null}
+                      {m.latencyMs ? <span className="muted small">{m.latencyMs}ms</span> : null}
+                      <span className="spacer" />
+                      {m.createdAt ? <span className="muted small">{relTime(m.createdAt)}</span> : null}
+                    </div>
+                    {m.steps && m.steps.length > 0 ? (
+                      <div className="chat-turn-steps">
+                        {m.steps.map((step) => (
+                          <CollapsibleStepCard key={step.id} step={step} />
+                        ))}
+                      </div>
+                    ) : null}
+                    <div className="chat-turn-body">{m.text}</div>
                   </div>
                 ))
               )}
+              {busy ? (
+                <div className="chat-pending">
+                  <span className="spinner" aria-hidden="true" />
+                  <span>Synthesizing live workspace state...</span>
+                </div>
+              ) : null}
             </div>
-            <form className="chat-form" onSubmit={sendChat}>
-              <textarea
-                value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
-                placeholder="Message the orchestrator..."
-              />
-              <button className="btn primary" type="submit" disabled={busy || !activePid}>
-                <Send size={14} />
-                <span>Send</span>
-              </button>
-            </form>
+
+            <div className="steering-bar">
+              <div className="steering-chips" aria-label="Quick steering prompts">
+                {STEERING_CHIPS.map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    className="chip-btn"
+                    disabled={busy || !activePid}
+                    onClick={() => setChatInput(chip)}
+                  >
+                    <Compass size={12} aria-hidden="true" />
+                    <span>{chip}</span>
+                  </button>
+                ))}
+              </div>
+              <form className="chat-form" onSubmit={handleChatSubmit}>
+                <textarea
+                  value={chatInput}
+                  aria-label="Natural-language supervisor steering"
+                  onChange={(e) => setChatInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      void sendChatText(chatInput);
+                    }
+                  }}
+                  placeholder="Steer the swarm in natural language (Enter to send, Shift+Enter for newline)..."
+                />
+                <button className="btn primary" type="submit" disabled={busy || !activePid || !chatInput.trim()}>
+                  <Send size={14} />
+                  <span>Steer</span>
+                </button>
+              </form>
+            </div>
           </div>
         </Card>
 
-        <Card title="Launch Mission" sub="Decompose an objective into milestones and parallel agent lanes">
-          <form className="form" onSubmit={startMission}>
-            <div className="field">
-              <span>Workspace</span>
-              <SearchableSelect
-                ariaLabel="Mission workspace"
-                value={activePid}
-                onChange={(val) => setTargetProject(val)}
-                placeholder="No projects"
-                options={projects.map((p) => ({
-                  value: p.id,
-                  label: p.name,
-                  subtitle: p.root_path,
-                }))}
-              />
-            </div>
-            <label className="field">
-              <span>Objective</span>
-              <textarea
-                value={objective}
-                onChange={(e) => setObjective(e.target.value)}
-                placeholder="Describe the feature, refactor, or bugfix goal..."
-                required
-              />
-            </label>
-            <button className="btn primary" type="submit" disabled={busy || !activePid}>
-              <Sparkles size={14} />
-              <span>Plan &amp; Launch Mission</span>
-            </button>
-          </form>
-        </Card>
+        <div className="stack">
+          <Card title="Launch Mission" sub="Decompose an objective into milestones and parallel SDLC lanes">
+            <form className="form" onSubmit={startMission}>
+              <div className="field">
+                <span>Workspace</span>
+                <SearchableSelect
+                  ariaLabel="Mission workspace"
+                  value={activePid}
+                  onChange={(val) => setTargetProject(val)}
+                  placeholder="No projects"
+                  options={projects.map((p) => ({
+                    value: p.id,
+                    label: p.name,
+                    subtitle: p.root_path,
+                  }))}
+                />
+              </div>
+              <label className="field">
+                <span>Objective</span>
+                <textarea
+                  value={objective}
+                  onChange={(e) => setObjective(e.target.value)}
+                  placeholder="Describe the feature, refactor, or verification goal..."
+                  required
+                />
+              </label>
+              <button className="btn primary" type="submit" disabled={busy || !activePid}>
+                <Sparkles size={14} />
+                <span>Plan &amp; Launch Mission</span>
+              </button>
+            </form>
+          </Card>
+
+          <Card
+            title="Trajectory & Swarm Cockpit"
+            sub="Checklist, collapsible steps, live roster, handoff board, and timeline scrubber"
+          >
+            <TrajectoryPanel
+              projectId={activePid}
+              compact
+              onSteerPrompt={(prompt) => setChatInput(prompt)}
+            />
+          </Card>
+        </div>
       </div>
     </div>
   );

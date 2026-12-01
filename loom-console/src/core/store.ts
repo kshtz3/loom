@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { setApiToken } from "./api-client.ts";
+import { setApiToken, subscribeSse, type SseEvent } from "./api-client.ts";
 
 export type ThemeMode =
   | "dark"
@@ -54,6 +54,19 @@ export interface ProjectSummary {
   active?: boolean;
 }
 
+export interface LiveEventItem {
+  id: string;
+  event: string;
+  kind: string;
+  summary: string;
+  message?: string;
+  actor?: string;
+  project_id?: string | null;
+  ts: string;
+  created_at: string;
+  data?: Record<string, unknown>;
+}
+
 export interface ConsoleState {
   token: string;
   needsLogin: boolean;
@@ -67,6 +80,8 @@ export interface ConsoleState {
   navOpen: boolean;
   sidebarCollapsed: boolean;
   toasts: ToastItem[];
+  liveEvents: LiveEventItem[];
+  sseConnected: boolean;
 }
 
 const STORAGE_TOKEN = "loom_api_token";
@@ -103,6 +118,8 @@ let state: ConsoleState = {
   navOpen: false,
   sidebarCollapsed: typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_SIDEBAR_COLLAPSED) === "1" : false,
   toasts: [],
+  liveEvents: [],
+  sseConnected: false,
 };
 
 const listeners = new Set<() => void>();
@@ -125,6 +142,9 @@ export function setToken(token: string): void {
   if (typeof localStorage !== "undefined") {
     if (token) localStorage.setItem(STORAGE_TOKEN, token);
     else localStorage.removeItem(STORAGE_TOKEN);
+  }
+  if (!token) {
+    stopEventStream();
   }
   setState({ token, needsLogin: !token });
 }
@@ -159,6 +179,112 @@ export function pushToast(message: string, kind: "good" | "bad" | "info" = "info
   setTimeout(() => {
     setState({ toasts: state.toasts.filter((t) => t.id !== id) });
   }, 4500);
+}
+
+const MAX_LIVE_EVENTS = 100;
+let closeEventStream: (() => void) | null = null;
+
+function parseLiveEvent(evt: SseEvent): LiveEventItem {
+  const fallbackTs = new Date().toISOString();
+  const fallbackId = evt.id || `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  let parsed: Record<string, unknown> | null = null;
+  try {
+    const raw: unknown = JSON.parse(evt.data);
+    if (raw && typeof raw === "object") {
+      parsed = raw as Record<string, unknown>;
+    }
+  } catch {
+    parsed = null;
+  }
+
+  if (!parsed) {
+    return {
+      id: fallbackId,
+      event: evt.event || "message",
+      kind: evt.event || "message",
+      summary: evt.data,
+      message: evt.data,
+      ts: fallbackTs,
+      created_at: fallbackTs,
+    };
+  }
+
+  const payload = parsed.payload && typeof parsed.payload === "object"
+    ? (parsed.payload as Record<string, unknown>)
+    : null;
+  const inner = payload?.event && typeof payload.event === "object"
+    ? (payload.event as Record<string, unknown>)
+    : null;
+  const src = inner ?? parsed;
+
+  const id = String(src.id ?? parsed.event_id ?? fallbackId);
+  const kind = String(src.kind ?? payload?.kind ?? parsed.type ?? evt.event ?? "message");
+  const summary = String(src.summary ?? src.message ?? kind);
+  const ts = String(src.ts ?? src.created_at ?? parsed.occurred_at ?? fallbackTs);
+  const projectIdRaw = src.project_id ?? parsed.project_id;
+  const projectId = typeof projectIdRaw === "string" ? projectIdRaw : null;
+  const actor = typeof src.actor === "string" ? src.actor : undefined;
+  const dataObj = src.data && typeof src.data === "object"
+    ? (src.data as Record<string, unknown>)
+    : payload?.data && typeof payload.data === "object"
+      ? (payload.data as Record<string, unknown>)
+      : undefined;
+
+  return {
+    id,
+    event: evt.event || kind,
+    kind,
+    summary,
+    message: typeof src.message === "string" ? src.message : summary,
+    actor,
+    project_id: projectId,
+    ts,
+    created_at: ts,
+    data: dataObj,
+  };
+}
+
+function handleLiveEvent(evt: SseEvent): void {
+  const item = parseLiveEvent(evt);
+  const nextEvents = [item, ...state.liveEvents.filter((e) => e.id !== item.id)].slice(
+    0,
+    MAX_LIVE_EVENTS,
+  );
+  const patch: Partial<ConsoleState> = { liveEvents: nextEvents };
+  if (item.kind === "killswitch.activated" && item.data?.scope === "platform") {
+    patch.estopActive = true;
+  } else if (item.kind === "killswitch.released" && item.data?.scope === "platform") {
+    patch.estopActive = false;
+  }
+  setState(patch);
+}
+
+/** Stop any active SSE event stream subscription and clear connection state. */
+export function stopEventStream(): void {
+  if (closeEventStream) {
+    closeEventStream();
+    closeEventStream = null;
+  }
+  if (state.sseConnected) {
+    setState({ sseConnected: false });
+  }
+}
+
+/** Subscribe to authenticated /api/v1/events SSE stream and populate liveEvents. */
+export function startEventStream(projectId?: string): () => void {
+  stopEventStream();
+  if (!state.token) {
+    return stopEventStream;
+  }
+  const path = projectId
+    ? `/api/v1/events?project_id=${encodeURIComponent(projectId)}`
+    : "/api/v1/events";
+  closeEventStream = subscribeSse(path, {
+    onOpen: () => setState({ sseConnected: true }),
+    onError: () => setState({ sseConnected: false }),
+    onEvent: handleLiveEvent,
+  });
+  return stopEventStream;
 }
 
 export function useConsoleStore(): ConsoleState {

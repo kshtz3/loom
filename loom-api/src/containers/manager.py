@@ -131,19 +131,25 @@ class ContainerManager:
             owners[name] = (attrs.get("Labels") or {}).get(lb.PROJECT_LABEL)
         return owners
 
-    def ensure_sandbox_network(self) -> None:
-        """Create the internal sandbox network when absent. An existing non-internal one is refused."""
+    def ensure_internal_network(self, name: str, project_id: str | None = None) -> None:
+        """Create an internal Docker bridge network when absent; refuse an existing non-internal one."""
+        labels = {lb.MANAGED_LABEL: "true"}
+        if project_id and name != self.sandbox_network:
+            labels[lb.PROJECT_LABEL] = project_id
         with engine_call("network"):
             try:
-                network = self.client.networks.get(self.sandbox_network)
+                network = self.client.networks.get(name)
             except Exception as exc:
                 if "NotFound" not in {cls.__name__ for cls in type(exc).__mro__}:
                     raise
-                self.client.networks.create(self.sandbox_network, driver="bridge", internal=True,
-                                            labels={lb.MANAGED_LABEL: "true"})
+                self.client.networks.create(name, driver="bridge", internal=True, labels=labels)
                 return
         if not network.attrs.get("Internal"):
-            raise ConflictError(NETWORK_NOT_INTERNAL.format(name=self.sandbox_network), field="networks")
+            raise ConflictError(NETWORK_NOT_INTERNAL.format(name=name), field="networks")
+
+    def ensure_sandbox_network(self) -> None:
+        """Create the internal sandbox network when absent. An existing non-internal one is refused."""
+        self.ensure_internal_network(self.sandbox_network)
 
     # worktree
 
@@ -165,18 +171,25 @@ class ContainerManager:
         ports = policy.validate_ports(project_id, request.ports, self.ports_in_use())
         volumes = policy.validate_volumes(project_id, request.volumes,
                                           self._label_owners("volume", [str(v.get("name")) for v in request.volumes]))
-        networks = policy.validate_networks(project_id, request.networks or [self.sandbox_network], self.sandbox_network,
-                                            self._label_owners("network", list(request.networks)))
-        if self.sandbox_network in networks:
-            self.ensure_sandbox_network()
+        requested_networks = spec.resolve_cell_networks(
+            project_id, request.networks, getattr(request, "credential_key_id", None)
+        )
+        networks = policy.validate_networks(project_id, requested_networks, self.sandbox_network,
+                                            self._label_owners("network", requested_networks))
+        runtime = spec.resolve_runtime(profile)
         command = spec.clean_command(request.command)
         env = spec.clean_env(request.env)
+        for net_name in networks:
+            if net_name == self.sandbox_network:
+                self.ensure_sandbox_network()
+            else:
+                self.ensure_internal_network(net_name, project_id=project_id)
         labels = spec.run_labels(project_id, request.task_id, profile,
                                  spec.spec_label(subpath, ports, volumes, networks, command), pooled)
         mounts = [spec.worktree_mount(self.volume, subpath), *spec.extra_mounts(volumes)]
         name = lb.container_name(project_id, request.task_id, uuid.uuid4().hex[:6])
         kwargs = spec.create_kwargs(name, profile, labels, mounts, ports, networks, command,
-                                    self._proxy_url(profile), env)
+                                    self._proxy_url(profile), env, runtime=runtime)
         with engine_call("container create"):
             container = self.client.containers.create(**kwargs)
             self._join_extra(container, networks[1:])

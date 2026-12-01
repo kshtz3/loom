@@ -13,6 +13,12 @@ PROJECT_SCOPE_FIELDS: tuple[str, ...] = (
 )
 
 
+def _allowed_projects(identity: CallerIdentity) -> set[str]:
+    if identity.auth_type == "api_key":
+        return set(identity.project_ids)
+    return {identity.project_id} if identity.project_id else set()
+
+
 def resolve_scoped_args(
     identity: CallerIdentity,
     arguments: dict[str, Any] | None,
@@ -22,8 +28,9 @@ def resolve_scoped_args(
         raise ValidationFailed("Tool arguments must be a JSON object", field="arguments")
 
     scoped = dict(arguments or {})
+    allowed_projects = _allowed_projects(identity)
     for key in PROJECT_SCOPE_FIELDS:
-        if key in scoped and scoped[key] != identity.project_id:
+        if key in scoped and scoped[key] not in allowed_projects:
             raise CrossProjectAccessError(
                 f"Requested {key} does not match caller project scope",
                 field=key,
@@ -46,14 +53,16 @@ def bind_execution_context(
     """Bind token-derived identity fields into handler arguments when accepted by its signature."""
     params = inspect.signature(handler).parameters
     bound = dict(scoped_args)
-    context = {
-        "agent_id": identity.agent_id,
-        "attempt_id": identity.attempt_id,
-        "project_id": identity.project_id,
-    }
-    for name, value in context.items():
-        if name in params:
-            bound[name] = value
+    if "agent_id" in params:
+        bound["agent_id"] = identity.agent_id
+    if "attempt_id" in params:
+        bound["attempt_id"] = identity.attempt_id
+    if "project_id" in params:
+        if identity.auth_type == "api_key":
+            if "project_id" not in bound and identity.project_id:
+                bound["project_id"] = identity.project_id
+        else:
+            bound["project_id"] = identity.project_id
     return bound
 
 

@@ -209,7 +209,7 @@ def test_sandbox_has_no_direct_internet_and_only_the_proxy_decides_what_a_mirror
                                egress_proxy=(settings.egress_proxy_host, settings.egress_proxy_port,
                                              settings.egress_secret or settings.runner_token))
     profile = {**PROFILE, "egress_policy": {"mirrors": ["pypi.org"]}}
-    view = manager.create(bed.project, profile, bed.request())
+    view = manager.create(bed.project, profile, bed.request(networks=[settings.sandbox_network]))
     manager.start(bed.project, view["id"])
     container = bed.client.containers.get(view["id"])
     assert view["networks"] == [settings.sandbox_network] and view["limits"]["read_only_root"]

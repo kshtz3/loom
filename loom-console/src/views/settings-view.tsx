@@ -43,7 +43,7 @@ function formatSettingLabel(key: string): string {
     .join(" ");
 }
 
-export function SettingsView() {
+export function SettingsView({ embedded = false }: { embedded?: boolean }) {
   const { theme } = useConsoleStore();
   const [saved, setSaved] = useState<Record<string, unknown>>({});
   const [draft, setDraft] = useState<Record<string, unknown>>({});
@@ -114,12 +114,14 @@ export function SettingsView() {
 
   return (
     <div className="stack section-gap">
-      <div className="view-head">
-        <div>
-          <h1>Settings</h1>
-          <p className="muted small">Curated color themes and runtime platform configuration.</p>
+      {!embedded ? (
+        <div className="view-head">
+          <div>
+            <h1>Settings</h1>
+            <p className="muted small">Curated color themes and runtime platform configuration.</p>
+          </div>
         </div>
-      </div>
+      ) : null}
 
       <Card
         title="Appearance & Themes"

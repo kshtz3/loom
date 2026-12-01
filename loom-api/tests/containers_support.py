@@ -66,6 +66,11 @@ class Bed:
             self.client.networks.get(self.network).remove()
         except Exception:  # never created
             pass
+        for net in self.client.networks.list(filters={"label": f"{lb.PROJECT_LABEL}={self.project}"}):
+            try:
+                net.remove()
+            except Exception:
+                pass
         shutil.rmtree(self.root / self.project, ignore_errors=True)
 
 

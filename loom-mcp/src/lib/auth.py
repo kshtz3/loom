@@ -1,16 +1,20 @@
-"""Caller Session_Token verification, HTTP auth helpers, and Valkey revocation checks for loom-mcp."""
-from collections.abc import Iterable, Mapping
+"""Caller Session_Token and Layer 1 McpApiKey verification, HTTP auth helpers, and Valkey checks."""
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
+import time
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 import jwt
 
-from lib.errors import AuthenticationError
+from lib.errors import AuthenticationError, RateLimitExceededError
+from lib.spec import TOOL_GROUPS
 
 ALGORITHM = "HS256"
 TOKEN_PURPOSE = "agent-session"
 REVOKED_JTI_PREFIX = "loom:revoked:jti:"
+MCP_API_KEY_PREFIX = "loom_mcp_"
+RATE_LIMIT_KEY_PREFIX = "loom:mcp_key:rl:"
 QUERY_TOKEN_PARAMS: frozenset[str] = frozenset(
     {"token", "access_token", "auth", "bearer", "api_key", "session_token"}
 )
@@ -28,7 +32,7 @@ REQUIRED_CLAIMS = (
 
 @dataclass(frozen=True)
 class CallerIdentity:
-    """Immutable verified caller identity extracted from an agent Session_Token."""
+    """Immutable verified caller identity extracted from an agent Session_Token or McpApiKey."""
 
     agent_id: str
     project_id: str
@@ -36,6 +40,11 @@ class CallerIdentity:
     tool_groups: tuple[str, ...]
     jti: str
     resource: str | None = None
+    auth_type: str = "session"
+    key_id: str | None = None
+    project_ids: tuple[str, ...] = ()
+    allowed_tools: tuple[str, ...] | None = None
+    rate_limit: int | None = None
 
 
 def revoked_jti_key(jti: str) -> str:
@@ -50,17 +59,17 @@ def _require_claim_str(raw: Mapping[str, Any], name: str) -> str:
     return value.strip()
 
 
-def _require_tool_groups(raw: Mapping[str, Any]) -> tuple[str, ...]:
-    groups = raw.get("tool_groups")
-    if not isinstance(groups, list):
-        raise AuthenticationError("invalid session token tool_groups", field="tool_groups")
+def _require_str_tuple(raw: Mapping[str, Any], name: str) -> tuple[str, ...]:
+    items = raw.get(name)
+    if not isinstance(items, list):
+        raise AuthenticationError(f"invalid token {name}", field=name)
     seen: list[str] = []
-    for item in groups:
+    for item in items:
         if not isinstance(item, str) or not item.strip():
-            raise AuthenticationError("invalid session token tool_groups", field="tool_groups")
-        name = item.strip()
-        if name not in seen:
-            seen.append(name)
+            raise AuthenticationError(f"invalid token {name}", field=name)
+        cleaned = item.strip()
+        if cleaned not in seen:
+            seen.append(cleaned)
     return tuple(seen)
 
 
@@ -74,6 +83,21 @@ def _check_not_revoked(jti: str, valkey_client: Any) -> None:
         raise AuthenticationError("token revocation store unavailable", retryable=True) from err
     if is_revoked:
         raise AuthenticationError("session token has been revoked", field="jti")
+
+
+def _check_api_key_rate_limit(key_id: str, rate_limit: int | None, valkey_client: Any) -> None:
+    if rate_limit is None or rate_limit <= 0 or valkey_client is None or not hasattr(valkey_client, "incr"):
+        return
+    bucket = int(time.time() // 60)
+    rl_key = f"{RATE_LIMIT_KEY_PREFIX}{key_id}:{bucket}"
+    try:
+        count = int(valkey_client.incr(rl_key))
+        if count == 1 and hasattr(valkey_client, "expire"):
+            valkey_client.expire(rl_key, 60)
+    except Exception as err:
+        raise AuthenticationError("rate limit store unavailable", retryable=True) from err
+    if count > rate_limit:
+        raise RateLimitExceededError("MCP API key rate limit exceeded", field="rate_limit")
 
 
 def _normalize_resource_uri(uri: str) -> str:
@@ -193,16 +217,95 @@ def strip_caller_auth_headers(headers: Mapping[str, str]) -> dict[str, str]:
     return {k: v for k, v in headers.items() if k.lower() != "authorization"}
 
 
+def _default_api_key_verifier(token: str) -> Mapping[str, Any]:
+    from lib import client as api_client
+
+    return api_client.call("POST", "/api/mcp-keys/verify", {"token": token})
+
+
+def _derive_tool_groups(
+    allowed_tools: tuple[str, ...],
+    tool_group_lookup: Mapping[str, str] | None,
+) -> tuple[str, ...]:
+    if not allowed_tools:
+        return ()
+    if tool_group_lookup is None:
+        return TOOL_GROUPS
+    groups: list[str] = []
+    for tool_name in allowed_tools:
+        group = tool_group_lookup.get(tool_name)
+        if group and group not in groups:
+            groups.append(group)
+    return tuple(groups)
+
+
+def verify_mcp_api_key(
+    token: str | None,
+    *,
+    valkey_client: Any = None,
+    tool_group_lookup: Mapping[str, str] | None = None,
+    api_verifier: Callable[[str], Mapping[str, Any]] | None = None,
+    expected_resource: str | None = None,
+) -> CallerIdentity:
+    """Verify a Layer 1 loom_mcp_ Bearer API key via loom-api and enforce scopes/rate limit."""
+    if not isinstance(token, str) or not token.strip().startswith(MCP_API_KEY_PREFIX):
+        raise AuthenticationError("invalid MCP API key format")
+    cleaned = token.strip()
+    verifier = api_verifier or _default_api_key_verifier
+    try:
+        result = verifier(cleaned)
+    except Exception as err:
+        raise AuthenticationError("MCP API key verification unavailable", retryable=True) from err
+
+    if not isinstance(result, Mapping) or "error" in result:
+        raise AuthenticationError("MCP API key verification unavailable", retryable=True)
+    if not result.get("valid"):
+        reason = result.get("reason") or "invalid"
+        raise AuthenticationError(f"invalid, expired, or revoked MCP API key ({reason})")
+
+    key_id = _require_claim_str(result, "key_id")
+    project_ids = _require_str_tuple(result, "project_ids")
+    allowed_tools = _require_str_tuple(result, "allowed_tools")
+    raw_rate = result.get("rate_limit")
+    rate_limit = int(raw_rate) if isinstance(raw_rate, int) and raw_rate > 0 else None
+
+    _check_api_key_rate_limit(key_id, rate_limit, valkey_client)
+
+    return CallerIdentity(
+        agent_id=f"mcp_key:{key_id}",
+        project_id=project_ids[0] if len(project_ids) == 1 else "",
+        attempt_id="",
+        tool_groups=_derive_tool_groups(allowed_tools, tool_group_lookup),
+        jti=f"mcpk:{key_id}",
+        resource=expected_resource,
+        auth_type="api_key",
+        key_id=key_id,
+        project_ids=project_ids,
+        allowed_tools=allowed_tools,
+        rate_limit=rate_limit,
+    )
+
+
 def verify_caller_token(
     token: str | None,
     *,
-    signing_key: str,
-    valkey_client: Any,
+    signing_key: str = "",
+    valkey_client: Any = None,
     expected_resource: str | None = None,
+    tool_group_lookup: Mapping[str, str] | None = None,
+    api_verifier: Callable[[str], Mapping[str, Any]] | None = None,
 ) -> CallerIdentity:
-    """Verify HS256 Session_Token signature, claims, RFC 8707 binding, and Valkey revocation."""
+    """Verify either a Layer 1 McpApiKey (loom_mcp_...) or an HS256 Session_Token."""
     if not isinstance(token, str) or not token.strip():
         raise AuthenticationError("missing session token")
+    if token.strip().startswith(MCP_API_KEY_PREFIX):
+        return verify_mcp_api_key(
+            token,
+            valkey_client=valkey_client,
+            tool_group_lookup=tool_group_lookup,
+            api_verifier=api_verifier,
+            expected_resource=expected_resource,
+        )
     if not isinstance(signing_key, str) or not signing_key.strip():
         raise AuthenticationError("missing signing key")
     try:
@@ -223,7 +326,7 @@ def verify_caller_token(
     project_id = _require_claim_str(raw, "project_id")
     attempt_id = _require_claim_str(raw, "attempt_id")
     jti = _require_claim_str(raw, "jti")
-    tool_groups = _require_tool_groups(raw)
+    tool_groups = _require_str_tuple(raw, "tool_groups")
 
     _check_not_revoked(jti, valkey_client)
 
@@ -239,7 +342,9 @@ def verify_caller_token(
 
 __all__ = [
     "ALGORITHM",
+    "MCP_API_KEY_PREFIX",
     "QUERY_TOKEN_PARAMS",
+    "RATE_LIMIT_KEY_PREFIX",
     "REQUIRED_CLAIMS",
     "REVOKED_JTI_PREFIX",
     "TOKEN_PURPOSE",
@@ -251,4 +356,5 @@ __all__ = [
     "strip_caller_auth_headers",
     "validate_origin",
     "verify_caller_token",
+    "verify_mcp_api_key",
 ]

@@ -17,7 +17,25 @@ from lib.exceptions import LoomError
 from models.project import Project
 from models.work import Task
 from orchestrator import policy
+from registry.specialist_roles import get_sdlc_role
 from services import scope
+
+LOOM_BRANDING_MARKERS: tuple[str, ...] = (
+    "#24103d",
+    "#4b1e7a",
+    "#7038a5",
+    "#a56de2",
+    "#d6b6f5",
+    "#f3e8ff",
+    "amethyst",
+    "midnight emerald",
+    "royal sapphire",
+    "champagne slate",
+    "golden ratio",
+    "loom-console/css",
+    "loom console branding",
+    "visual branding",
+)
 
 GIT_GUARD = (
     "Other agents work in this repository at the same time. Do not run git commit, "
@@ -187,8 +205,30 @@ def _format_tier_skills(skills: Sequence[dict[str, Any]] | None) -> str:
     return "\n\n".join(lines)
 
 
-def _format_tier_task(project: Project, task: Task, role: str) -> str:
-    rules = "\n".join(f"- {r}" for r in (project.quality_rules or [])) or "- Follow the repository's own conventions."
+def filter_non_branding_rules(rules: Iterable[str]) -> list[str]:
+    """Exclude Loom Console visual styling and branding lines from worker engineering conventions."""
+    kept: list[str] = []
+    for raw in rules:
+        text = str(raw or "").strip()
+        if not text:
+            continue
+        lowered = text.lower()
+        if any(marker in lowered for marker in LOOM_BRANDING_MARKERS):
+            continue
+        kept.append(text)
+    return kept
+
+
+def _format_tier_task(
+    project: Project,
+    task: Task,
+    role: str,
+    role_rulebooks: Sequence[str] | None = None,
+) -> str:
+    clean_rules = filter_non_branding_rules(project.quality_rules or [])
+    rules = "\n".join(f"- {r}" for r in clean_rules) or "- Follow the repository's own conventions."
+    clean_books = filter_non_branding_rules(role_rulebooks or [])
+    book_block = f"\n\nRole rulebooks:\n" + "\n".join(f"- {b}" for b in clean_books) if clean_books else ""
     criteria = "\n".join(f"- {c}" for c in (task.acceptance or [])) or "- (none declared)"
     paths = ", ".join(scope.effective_touches(task.touches or [], task.component)) or "(repository root)"
     return (
@@ -199,7 +239,7 @@ def _format_tier_task(project: Project, task: Task, role: str) -> str:
         f"Allowed touches: {paths}\n\n"
         f"{task.description}\n\n"
         f"Acceptance criteria:\n{criteria}\n\n"
-        f"Quality rules:\n{rules}"
+        f"Quality rules:\n{rules}{book_block}"
     )
 
 
@@ -239,6 +279,7 @@ def compile_assignment(
     skills: Sequence[dict[str, Any]] | None = None,
     untrusted_context: str = "",
     role: str = "implementer",
+    role_rulebooks: Sequence[str] | None = None,
     strict_attenuation: bool = True,
 ) -> CompiledAssignment:
     """Compile a 5-tier assignment prompt with CaMeL attenuation and `policy_hash`."""
@@ -247,11 +288,15 @@ def compile_assignment(
         if parent_permissions is not None
         else normalize_permissions(permissions)
     )
+    sdlc_spec = get_sdlc_role(role)
+    resolved_rulebooks = role_rulebooks if role_rulebooks is not None else (
+        sdlc_spec.get("mandatory_rulebooks", []) if sdlc_spec else ()
+    )
     policy_hash = compute_policy_hash(policy.POLICY, policy.POLICY_VERSION, effective)
     tiers = {
         "tier_1_policy": f"{policy.POLICY}\n\nPolicy version: {policy.POLICY_VERSION}",
         "tier_2_permissions": _format_tier_permissions(effective, policy_hash),
-        "tier_3_task": _format_tier_task(project, task, role),
+        "tier_3_task": _format_tier_task(project, task, role, resolved_rulebooks),
         "tier_4_skills": _format_tier_skills(skills),
         "tier_5_untrusted": _format_tier_untrusted(untrusted_context, getattr(task, "review_notes", None)),
     }
@@ -284,4 +329,27 @@ def permissions_from_tools(tools: Iterable[str], paths: Iterable[str] = (".",), 
             can_network=can_network,
             max_depth=max_depth,
         )
+    )
+
+
+def permissions_for_sdlc_role(
+    role_name: str,
+    *,
+    touches: Sequence[str] = (),
+    max_depth: int = 3,
+) -> PermissionSet:
+    """Derive a bounded `PermissionSet` from one of the 13 SDLC runtime role specs."""
+    spec = get_sdlc_role(role_name)
+    if spec is None:
+        return PermissionSet(paths=frozenset(touches or (".",)), max_depth=max_depth)
+    can_write = not bool(spec.get("read_only", False))
+    raw_paths = [p for p in touches if p] if touches else list(spec.get("writable_globs") or [])
+    if not raw_paths:
+        raw_paths = ["."]
+    return permissions_from_tools(
+        spec.get("allowed_tool_groups", ["files"]),
+        raw_paths,
+        can_write=can_write,
+        can_network=False,
+        max_depth=max_depth,
     )

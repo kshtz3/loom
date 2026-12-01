@@ -39,6 +39,14 @@ class CrossProjectAccessError(AuthorizationError):
         super().__init__(message, field=field, retryable=retryable)
 
 
+class RateLimitExceededError(LoomError):
+    """The caller's MCP API key exceeded its configured per-minute rate limit."""
+
+    status_code = 429
+    code = "rate_limit_exceeded"
+    retryable = True
+
+
 def tool_success(data: Any) -> dict[str, Any]:
     """Wrap a successful tool result in the shared Loom envelope."""
     return success_envelope(data)
@@ -59,6 +67,7 @@ __all__ = [
     "AuthenticationError",
     "CrossProjectAccessError",
     "LoomError",
+    "RateLimitExceededError",
     "ToolGroupUnauthorizedError",
     "UnknownToolError",
     "ValidationFailed",

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from containers import labels as lb
+from containers import egress, labels as lb
 from containers.pool import WarmPool
 from lib.exceptions import ConflictError, ScopeViolation, ValidationFailed
 from tests.containers_support import IMAGE, PROFILE, SLEEP, exec_in, make_bed
@@ -34,9 +34,10 @@ def test_lifecycle_shows_effective_limits_and_mounts_only_the_worktree(bed):
     view = manager.create(project, PROFILE, bed.request())
     assert view["status"] == "created" and view["project_id"] == project and view["task_id"] == "t1"
     assert view["limits"] == {"cpu": 0.5, "memory_mb": 64, "pids": 256, "disk_mb": 32, "read_only_root": True}
-    assert view["networks"] == [bed.network]
+    expected_net = egress.cell_network_name(project)
+    assert view["networks"] == [expected_net]
     assert [m["target"] for m in view["mounts"]] == ["/work"]
-    assert manager.client.networks.get(bed.network).attrs["Internal"] is True
+    assert manager.client.networks.get(expected_net).attrs["Internal"] is True
 
     started = manager.start(project, view["id"])
     assert started["status"] == "running"

@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "loom-mcp": {
+      "serverUrl": "https://YOUR_LOOM_MCP_HOST/mcp/",
+      "headers": {
+        "Authorization": "Bearer ${LOOM_MCP_API_KEY}"
+      },
+      "timeoutSeconds": 300,
+      "disabled": false
+    }
+  }
+}

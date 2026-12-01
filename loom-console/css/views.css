@@ -214,6 +214,82 @@ tr.expand-row td { background: var(--surface-subtle); }
 .sw-acc { background: var(--accent); }
 .sw-txt { background: var(--text); }
 
+/* Antigravity / Gemini-style Supervisor Chat & Steering */
+.supervisor-chat { display: flex; flex-direction: column; gap: var(--space-3); min-height: 440px; max-height: calc(100vh - 220px); }
+.chat-turn { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface-item); }
+.chat-turn.user { align-self: flex-end; max-width: min(78ch, 90%); background: var(--accent-soft); border-color: var(--accent); }
+.chat-turn.assistant { align-self: stretch; background: var(--bg-2); }
+.chat-turn.error { align-self: stretch; background: var(--bad-soft); border-color: var(--bad); }
+.chat-turn-head { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-xs); color: var(--text-2); flex-wrap: wrap; }
+.chat-avatar { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-2); flex: none; }
+.chat-turn-body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.chat-turn-steps { display: flex; flex-direction: column; gap: var(--space-1); }
+
+.steering-bar { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--line); }
+.steering-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-btn { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--radius-pill); border: 1px solid var(--line-strong); background: var(--surface-subtle); color: var(--text-2); font: 500 var(--text-xs) var(--font); cursor: pointer; transition: border-color var(--transition-fast), color var(--transition-fast); }
+.chip-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--text); }
+.chip-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Collapsible Reasoning / Tool-Call Step Cards */
+.step-card-list { display: flex; flex-direction: column; gap: var(--space-2); }
+.step-card { border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface-subtle); overflow: hidden; }
+.step-card.open { border-color: var(--line-strong); }
+.step-card-head { width: 100%; display: flex; align-items: center; gap: var(--space-2); padding: 8px 10px; border: 0; background: transparent; color: var(--text); font: 500 var(--text-sm) var(--font); cursor: pointer; text-align: left; flex-wrap: wrap; }
+.step-card-head:hover { background: var(--glass-hover); }
+.step-chevron, .step-kind-icon { display: inline-flex; align-items: center; color: var(--accent-2); flex: none; }
+.step-card-title { font-weight: 600; overflow-wrap: anywhere; }
+.step-card-body { display: flex; flex-direction: column; gap: var(--space-2); padding: 10px 12px; border-top: 1px solid var(--line); background: var(--bg-1); }
+.step-meta-row { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.step-summary { margin: 0; color: var(--text-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
+
+/* Live Step Checklist */
+.step-checklist-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface-item); }
+.step-checklist-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.step-checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; }
+.step-check-row { display: flex; align-items: center; gap: var(--space-2); padding: 6px 8px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface-subtle); }
+.step-check-row.step-state-in_progress { border-color: var(--accent); background: var(--accent-soft); }
+.step-check-row.step-state-failed { border-color: var(--bad); background: var(--bad-soft); }
+.step-check-title { display: block; font-size: var(--text-sm); font-weight: 600; }
+.step-check-detail { display: block; font-size: var(--text-xs); color: var(--muted); }
+.step-icon-done { color: var(--good); flex: none; }
+.step-icon-active { color: var(--accent-2); flex: none; animation: spin 1.2s linear infinite; }
+.step-icon-failed { color: var(--bad); flex: none; }
+.step-icon-pending { color: var(--muted); flex: none; }
+
+/* Trajectory Panel, Swarm Roster, Handoff Board, Scrubber */
+.trajectory-panel.compact { gap: var(--space-3); }
+.trajectory-head { align-items: center; }
+.roster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: var(--space-2); }
+.roster-card { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface-item); }
+.roster-card.running { border-left: 3px solid var(--good); }
+.roster-card.blocked { border-left: 3px solid var(--warn); }
+
+.handoff-list { display: flex; flex-direction: column; gap: var(--space-2); max-height: 280px; overflow-y: auto; }
+.handoff-item { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--line); border-left: 3px solid var(--violet); background: var(--surface-item); }
+.handoff-body { font-size: var(--text-sm); color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.trajectory-scrubber-wrap { display: flex; flex-direction: column; gap: var(--space-3); }
+.trajectory-range { accent-color: var(--accent); min-width: 140px; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.trajectory-range:focus { box-shadow: none; }
+.trajectory-nodes { display: flex; flex-wrap: wrap; gap: 6px; }
+.trajectory-node { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: var(--radius-pill); border: 1px solid var(--line-strong); background: var(--surface-item); color: var(--text-2); font: 600 var(--text-xs) var(--mono); cursor: pointer; }
+.trajectory-node.active { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.trajectory-detail { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--surface-item); }
+
+/* Approvals & Evidence Inbox */
+.approval-item.risk-high { border-left: 3px solid var(--bad); }
+.approval-item.risk-medium { border-left: 3px solid var(--warn); }
+.approval-item.risk-low { border-left: 3px solid var(--accent); }
+.context-box { padding: var(--space-3); border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface-subtle); }
+
+/* Governance & Cells Hub */
+.gov-tabs button { display: inline-flex; align-items: center; gap: 6px; }
+.tier-stack { display: flex; flex-direction: column; gap: var(--space-2); }
+.tier-row { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface-item); }
+.role-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: var(--space-3); }
+.role-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface-item); }
+
 /* Opaque panels: same contrast as the glass theme */
 @supports not (backdrop-filter: blur(1px)) {
   :root, [data-theme] { --glass: var(--bg-2); --glass-strong: var(--bg-2); --glass-hover: var(--bg-1); --blur: none; }

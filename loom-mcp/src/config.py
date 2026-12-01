@@ -1,5 +1,6 @@
 """Environment settings for the MCP server. The only module that reads the environment."""
 import hashlib
+import json
 import logging
 import os
 import sys
@@ -50,3 +51,23 @@ def session_signing_key() -> str:
     """Return the domain-separated HS256 signing key for agent Session_Tokens."""
     base = SIGNING_KEY or API_TOKEN
     return hashlib.sha256(f"loom-agent-session|{base}".encode()).hexdigest()
+
+
+TOOL_PINS_JSON = os.environ.get("LOOM_MCP_TOOL_PINS", "").strip()
+
+
+def expected_tool_pins() -> dict[str, str] | None:
+    """Return configured SHA-256 tool pin expectations from LOOM_MCP_TOOL_PINS, if set."""
+    if not TOOL_PINS_JSON:
+        return None
+    try:
+        parsed = json.loads(TOOL_PINS_JSON)
+    except json.JSONDecodeError as exc:
+        sys.stderr.write(f"Loom MCP refuses to start: invalid LOOM_MCP_TOOL_PINS JSON: {exc}\n")
+        raise SystemExit(EXIT_CONFIG_INVALID) from exc
+    if not isinstance(parsed, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) for k, v in parsed.items()
+    ):
+        sys.stderr.write("Loom MCP refuses to start: LOOM_MCP_TOOL_PINS must be a string-to-string JSON object\n")
+        raise SystemExit(EXIT_CONFIG_INVALID)
+    return dict(parsed)

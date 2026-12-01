@@ -11,7 +11,7 @@ from lib.auth import (
     validate_origin,
     verify_caller_token,
 )
-from lib.errors import AuthenticationError, error_envelope
+from lib.errors import AuthenticationError, RateLimitExceededError, error_envelope
 from lib.telemetry import reset_traceparent, set_traceparent
 
 ASGIApp = Callable[[dict[str, Any], Callable[..., Awaitable[Any]], Callable[..., Awaitable[Any]]], Awaitable[None]]
@@ -64,6 +64,8 @@ class StreamableHTTPSecurityMiddleware:
         allowed_origins: tuple[str, ...],
         expected_resource: str,
         resource_metadata_url: str,
+        tool_group_lookup: Mapping[str, str] | None = None,
+        api_verifier: Callable[[str], Mapping[str, Any]] | None = None,
     ) -> None:
         self._app = app
         self._signing_key = signing_key
@@ -71,6 +73,8 @@ class StreamableHTTPSecurityMiddleware:
         self._allowed_origins = allowed_origins
         self._expected_resource = expected_resource
         self._resource_metadata_url = resource_metadata_url
+        self._tool_group_lookup = tool_group_lookup
+        self._api_verifier = api_verifier
 
     def _authenticate(self, scope: dict[str, Any], headers: dict[str, str]) -> CallerIdentity:
         reject_query_token(scope.get("query_string", b""))
@@ -80,6 +84,8 @@ class StreamableHTTPSecurityMiddleware:
             signing_key=self._signing_key,
             valkey_client=self._valkey_provider(),
             expected_resource=self._expected_resource,
+            tool_group_lookup=self._tool_group_lookup,
+            api_verifier=self._api_verifier,
         )
 
     async def __call__(
@@ -105,6 +111,16 @@ class StreamableHTTPSecurityMiddleware:
 
         try:
             identity = self._authenticate(scope, headers)
+        except RateLimitExceededError as err:
+            await _send_json_error(
+                send,
+                429,
+                err.code,
+                err.message,
+                field=err.field,
+                extra_headers={"retry-after": "60"},
+            )
+            return
         except AuthenticationError as err:
             www_auth = build_www_authenticate_header(self._resource_metadata_url, error="invalid_token")
             await _send_json_error(

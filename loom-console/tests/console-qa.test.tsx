@@ -156,18 +156,14 @@ describe("SystemStatusPill and consolidated navigation", () => {
     expect(degradedBtn.className).toContain("bad");
   });
 
-  it("exposes exactly 8 primary sidebar navigation routes", () => {
+  it("exposes exactly 4 primary Blueprint sidebar navigation routes and retires /ide", () => {
     const navRoutes = ROUTES.filter((r) => r.nav);
-    expect(navRoutes).toHaveLength(8);
+    expect(navRoutes).toHaveLength(4);
     expect(navRoutes.map((r) => r.path)).toEqual([
       "/command",
-      "/orchestrator",
-      "/missions",
-      "/agents",
-      "/activity",
-      "/ide",
       "/projects",
-      "/settings",
+      "/approvals",
+      "/governance",
     ]);
 
     setState({ token: "tok", needsLogin: false });
@@ -178,7 +174,7 @@ describe("SystemStatusPill and consolidated navigation", () => {
     );
     const primaryAside = screen.getByRole("complementary", { name: "Primary" });
     const links = primaryAside.querySelectorAll("nav.nav a");
-    expect(links).toHaveLength(8);
+    expect(links).toHaveLength(4);
   });
 });
 

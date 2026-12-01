@@ -1,6 +1,6 @@
 """Grouped MCP tool registry, caller tool_groups filtering, and structured dispatch."""
 import inspect
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 from board.tools import GROUP_TOOLS as BOARD_TOOLS
@@ -103,9 +103,14 @@ def list_tools_for_caller(
     claims: Mapping[str, Any] | Any,
     registry: Mapping[str, ToolSpec] | None = None,
 ) -> list[ToolSpec]:
-    """List ToolSpecs exposed to a caller based on its verified tool_groups claim."""
+    """List ToolSpecs exposed to a caller based on its verified tool_groups and allowed_tools."""
     allowed_groups = extract_tool_groups(claims)
-    return list(filter_tools_by_groups(allowed_groups, registry).values())
+    filtered = filter_tools_by_groups(allowed_groups, registry)
+    raw_allowed = claims.get("allowed_tools") if isinstance(claims, Mapping) else getattr(claims, "allowed_tools", None)
+    if raw_allowed is not None:
+        allowed_names = {item for item in raw_allowed if isinstance(item, str) and item.strip()}
+        return [spec for spec in filtered.values() if spec.name in allowed_names]
+    return list(filtered.values())
 
 
 def authorize_tool_call(
@@ -113,7 +118,7 @@ def authorize_tool_call(
     allowed_groups: Iterable[str] | CallerIdentity,
     registry: Mapping[str, ToolSpec] | None = None,
 ) -> ToolSpec:
-    """Resolve tool_name and verify the caller's tool_groups claim permits its group."""
+    """Resolve tool_name and verify the caller's tool_groups and allowed_tools permit it."""
     if not isinstance(tool_name, str) or not tool_name.strip():
         raise ValidationFailed("Tool name must be a non-empty string", field="tool")
     source = TOOLS if registry is None else registry
@@ -127,6 +132,12 @@ def authorize_tool_call(
             f"Caller tool_groups do not permit group '{spec.group}' for tool '{tool_name}'",
             field="tool_groups",
         )
+    if isinstance(allowed_groups, CallerIdentity) and allowed_groups.allowed_tools is not None:
+        if spec.name not in allowed_groups.allowed_tools:
+            raise ToolGroupUnauthorizedError(
+                f"Caller API key does not permit tool '{tool_name}'",
+                field="allowed_tools",
+            )
     return spec
 
 
@@ -135,12 +146,16 @@ def _resolve_caller(
     token: str | None,
     signing_key: str | None,
     valkey_client: Any,
+    tool_group_lookup: Mapping[str, str],
+    api_verifier: Callable[[str], Mapping[str, Any]] | None,
 ) -> tuple[CallerIdentity | None, Any]:
     if token is not None:
         identity = verify_caller_token(
             token,
             signing_key=signing_key or "",
             valkey_client=valkey_client,
+            tool_group_lookup=tool_group_lookup,
+            api_verifier=api_verifier,
         )
         return identity, identity
     if isinstance(claims, CallerIdentity):
@@ -157,12 +172,18 @@ def dispatch_tool(
     token: str | None = None,
     signing_key: str | None = None,
     valkey_client: Any = None,
+    api_verifier: Callable[[str], Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Authorize and execute a synchronous MCP tool call, returning a structured Loom envelope."""
     try:
-        identity, caller_claims = _resolve_caller(claims, token, signing_key, valkey_client)
+        source = TOOLS if registry is None else registry
+        lookup = {name: spec.group for name, spec in source.items()}
+        identity, caller_claims = _resolve_caller(claims, token, signing_key, valkey_client, lookup, api_verifier)
         allowed_groups = extract_tool_groups(caller_claims)
-        spec = authorize_tool_call(tool_name, allowed_groups, registry)
+        auth_subject: Iterable[str] | CallerIdentity = (
+            caller_claims if isinstance(caller_claims, CallerIdentity) else allowed_groups
+        )
+        spec = authorize_tool_call(tool_name, auth_subject, registry)
         if arguments is not None and not isinstance(arguments, dict):
             raise ValidationFailed("Tool arguments must be a JSON object", field="arguments")
         scoped_args = resolve_scoped_args(identity, arguments) if identity is not None else dict(arguments or {})

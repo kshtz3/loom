@@ -55,7 +55,7 @@ def agent_env(token: str) -> dict[str, str]:
 def _open_entry(path: str, is_dir: bool) -> None:
     try:
         os.lchown(path, SANDBOX_UID, SANDBOX_GID)
-    except OSError:
+    except (OSError, AttributeError):
         if not os.path.islink(path):
             os.chmod(path, 0o777 if is_dir else 0o666)
 
@@ -77,16 +77,27 @@ def allowance(db: Session, project: Project, platform_free: int) -> int:
     return min(platform_free, capacity.project_sandbox_room(db, project.id))
 
 
+def _credential_key_id(headroom: object) -> str | None:
+    if not isinstance(headroom, dict):
+        return None
+    credential = headroom.get("credential")
+    if isinstance(credential, dict) and credential.get("id"):
+        return str(credential["id"])
+    return None
+
+
 def start(db: Session, project: Project, task: Task, agent: Agent) -> bool:
     """Start the Attempt in a new Sandbox. True when it runs, False when the Task stays ready."""
     if not budgets.check_call(db, project_id=project.id, mission_id=task.mission_id).allowed:
         logger.info("task %s not dispatched: budget limit reached", task.id)
         return False
-    if credential_resolve.ensure_agent_pool_headroom(db, project.id, agent, task_id=task.id, actor=ACTOR) is None:
+    headroom = credential_resolve.ensure_agent_pool_headroom(db, project.id, agent, task_id=task.id, actor=ACTOR)
+    if headroom is None:
         logger.info("task %s not dispatched: agent %s pool has no headroom", task.id, agent.id)
         return False
+    credential_key_id = _credential_key_id(headroom)
     try:
-        return _launch(db, project, task, agent)
+        return _launch(db, project, task, agent, credential_key_id=credential_key_id)
     except LoomError as exc:
         _defer(db, task, f"sandbox did not start ({exc.code}): {exc.message}")
         return False
@@ -99,7 +110,14 @@ def _defer(db: Session, task: Task, reason: str) -> None:
                   data={"task_id": task.id})
 
 
-def _launch(db: Session, project: Project, task: Task, agent: Agent) -> bool:
+def _launch(
+    db: Session,
+    project: Project,
+    task: Task,
+    agent: Agent,
+    *,
+    credential_key_id: str | None = None,
+) -> bool:
     tree = worktrees.create_worktree(db, task.id, agent.id, ACTOR)
     hand_over(Path(tree["path"]))
     manager, effective = container_service.manager_for(db, project.id)
@@ -110,8 +128,12 @@ def _launch(db: Session, project: Project, task: Task, agent: Agent) -> bool:
     ttl = int(settings_store.get(db, "run_timeout_seconds")) + TOKEN_GRACE_SECONDS
     token = session_token.issue(project_id=project.id, task_id=task.id, attempt_id=attempt.id,
                                 agent_id=agent.id, ttl_seconds=ttl)
-    request = CreateRequest(task_id=task.id, worktree=f"{worktrees.WORKTREES_DIRNAME}/{task.id}",
-                            env=agent_env(token))
+    request = CreateRequest(
+        task_id=task.id,
+        worktree=f"{worktrees.WORKTREES_DIRNAME}/{task.id}",
+        env=agent_env(token),
+        credential_key_id=credential_key_id,
+    )
     profile = {**effective["profile"], "image": settings.agent_image}
     container_id = None
     try:

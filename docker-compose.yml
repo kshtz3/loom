@@ -24,43 +24,52 @@ x-api-env: &api-env
   PYTHONUNBUFFERED: "1"
 
 services:
-  # Least-privilege Docker API proxy (ADR-009). The only service that mounts the Docker socket. It
-  # answers container, image, network, volume and exec requests and refuses everything else (swarm,
-  # secrets, build, commit, plugins, system, auth). It joins only the internal loom_docker_api network
-  # shared with loom-api and the scheduler, and publishes no host port.
+  # Least-privilege default-deny Docker API proxy (ADR-012, replaces tecnativa/docker-socket-proxy).
+  # The only service that mounts the Docker socket. CetusGuard enforces an ABNF/regex allowlist
+  # for container lifecycle, internal cell networks, volumes, and exec, while permanently blocking
+  # /archive, /export, /commit, /build, swarm, secrets, system, and privileged host-network binds.
   loom-docker-proxy:
-    image: tecnativa/docker-socket-proxy:v0.4.2@sha256:1f3a6f303320723d199d2316a3e82b2e2685d86c275d5e3deeaf182573b47476
+    image: ghcr.io/hectorm/cetusguard:v1
     container_name: loom-docker-proxy
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     environment:
-      CONTAINERS: 1
-      IMAGES: 1
-      NETWORKS: 1
-      VOLUMES: 1
-      EXEC: 1
-      POST: 1
-      ALLOW_START: 1
-      ALLOW_STOP: 1
-      ALLOW_RESTARTS: 1
-      ALLOW_PAUSE: 1
-      ALLOW_UNPAUSE: 1
-      EVENTS: 1
-      PING: 1
-      VERSION: 1
-      INFO: 0
-      AUTH: 0
-      SECRETS: 0
-      BUILD: 0
-      COMMIT: 0
-      CONFIGS: 0
-      DISTRIBUTION: 0
-      GRPC: 0
-      NODES: 0
-      PLUGINS: 0
-      SERVICES: 0
-      SESSION: 0
-      SWARM: 0
-      SYSTEM: 0
-      TASKS: 0
+      CETUSGUARD_BACKEND_ADDR: "unix:///var/run/docker.sock"
+      CETUSGUARD_FRONTEND_ADDR: "tcp://:2375"
+      CETUSGUARD_RULES: |
+        ! Ping, version, and container events
+        GET,HEAD %API_PREFIX_PING%
+        GET %API_PREFIX_VERSION%
+        GET %API_PREFIX_EVENTS%(?:\?.*)?
+
+        ! Container lifecycle, inspection, logs, stats, and terminal exec (blocks /archive, /export, /top)
+        GET %API_PREFIX_CONTAINERS%/json(?:\?.*)?
+        GET %API_PREFIX_CONTAINERS%/%CONTAINER_ID_OR_NAME%/json(?:\?.*)?
+        GET %API_PREFIX_CONTAINERS%/%CONTAINER_ID_OR_NAME%/(?:logs|stats)(?:\?.*)?
+        POST %API_PREFIX_CONTAINERS%/create(?:\?.*)?
+        POST %API_PREFIX_CONTAINERS%/%CONTAINER_ID_OR_NAME%/(?:start|stop|restart|pause|unpause|kill|exec)(?:\?.*)?
+        DELETE %API_PREFIX_CONTAINERS%/%CONTAINER_ID_OR_NAME%(?:\?.*)?
+
+        ! Exec instance inspection and start for terminal sessions
+        GET (?:/v[0-9.]+)?/exec/[A-Za-z0-9_.-]+/json(?:\?.*)?
+        POST (?:/v[0-9.]+)?/exec/[A-Za-z0-9_.-]+/start(?:\?.*)?
+
+        ! Images (read-only list and inspect)
+        GET %API_PREFIX_IMAGES%/json(?:\?.*)?
+        GET %API_PREFIX_IMAGES%/%IMAGE_ID_OR_REFERENCE%/json(?:\?.*)?
+
+        ! Isolated internal bridge networks for execution cells
+        GET %API_PREFIX_NETWORKS%(?:/%NETWORK_ID_OR_NAME%)?(?:\?.*)?
+        POST %API_PREFIX_NETWORKS%/create(?:\?.*)?
+        POST %API_PREFIX_NETWORKS%/%NETWORK_ID_OR_NAME%/(?:connect|disconnect)(?:\?.*)?
+        DELETE %API_PREFIX_NETWORKS%/%NETWORK_ID_OR_NAME%(?:\?.*)?
+
+        ! Project-scoped named volumes (inspect and create)
+        GET (?:/v[0-9.]+)?/volumes(?:/[A-Za-z0-9_.-]+)?(?:\?.*)?
+        POST (?:/v[0-9.]+)?/volumes/create(?:\?.*)?
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:

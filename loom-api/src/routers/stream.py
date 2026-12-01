@@ -16,7 +16,7 @@ from rbac import accounts
 from rbac.middleware import session_principal
 from rbac.policy import PRIVILEGED_ROLES
 from rbac.sessions import Principal
-from services import events
+from services import durable_engine, events
 from services.event_bus import EventBus, visible
 
 router = APIRouter()
@@ -30,6 +30,12 @@ def _replay(after: int, projects: set[str] | None = None) -> list[dict]:
         query = select(Event).where(Event.id > after).order_by(Event.id).limit(REPLAY_LIMIT)
         rows = [events.event_json(e) for e in db.scalars(query)]
     return [row for row in rows if visible(row, projects)]
+
+
+def _replay_mission(after_seq: int, projects: set[str] | None = None,
+                    run_id: str | None = None) -> list[dict[str, Any]]:
+    with session_scope() as db:
+        return durable_engine.replay_mission_events(db, after_seq, projects, run_id, REPLAY_LIMIT)
 
 
 def sse_frame(envelope: dict[str, Any]) -> str:
@@ -48,7 +54,9 @@ def _replay_envelope(row: dict[str, Any]) -> dict[str, Any]:
 
 
 async def sse_stream(bus: EventBus, projects: set[str] | None, after: int = 0,
-                     keepalive: float = KEEPALIVE_SECONDS) -> AsyncIterator[str]:
+                     keepalive: float = KEEPALIVE_SECONDS,
+                     mission_after: int | None = None,
+                     run_id: str | None = None) -> AsyncIterator[str]:
     """Yield SSE frames for envelopes visible to `projects`, after replaying missed events."""
     queue = bus.subscribe()
     try:
@@ -56,6 +64,9 @@ async def sse_stream(bus: EventBus, projects: set[str] | None, after: int = 0,
         if after:
             for row in await asyncio.to_thread(_replay, after, projects):
                 yield sse_frame(_replay_envelope(row))
+        if mission_after is not None:
+            for item in await asyncio.to_thread(_replay_mission, mission_after, projects, run_id):
+                yield sse_frame(item)
         while True:
             try:
                 envelope = await asyncio.wait_for(queue.get(), timeout=keepalive)
@@ -82,8 +93,12 @@ def _visible_projects(principal: Principal | None, requested: list[str] | None) 
     return member if wanted is None else member & wanted
 
 
+def _numeric_id(value: str | None) -> int | None:
+    return int(value) if value and value.isdigit() else None
+
+
 def _last_id(value: str | None) -> int:
-    return int(value) if value and value.isdigit() else 0
+    return _numeric_id(value) or 0
 
 
 @router.get(
@@ -95,6 +110,7 @@ def _last_id(value: str | None) -> int:
 async def stream_events(
     request: Request,
     project_id: list[str] | None = Query(default=None),
+    run_id: str | None = Query(default=None),
     last_event_id: str | None = Header(default=None, alias="Last-Event-ID"),
 ) -> StreamingResponse:
     """Stream platform events plus events of the caller's projects, authenticated via Authorization: Bearer."""
@@ -102,7 +118,9 @@ async def stream_events(
     if principal is None:
         raise AuthorizationError("missing bearer authentication for event stream")
     scope = await asyncio.to_thread(_visible_projects, principal, project_id)
-    body = sse_stream(events.bus, scope, _last_id(last_event_id))
+    parsed_id = _numeric_id(last_event_id)
+    run_scope = run_id if isinstance(run_id, str) and run_id else None
+    body = sse_stream(events.bus, scope, parsed_id or 0, mission_after=parsed_id, run_id=run_scope)
     return StreamingResponse(
         body,
         media_type="text/event-stream",

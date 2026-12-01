@@ -26,7 +26,8 @@ Every direct dependency of every Loom service and the console has one row here. 
 | opentelemetry-instrumentation-sqlalchemy | 0.50b0 | Apache-2.0 | Automatic SQLAlchemy instrumentation | adopt |
 | opentelemetry-instrumentation-redis | 0.50b0 | Apache-2.0 | Automatic Redis and Valkey client instrumentation | adopt |
 | docker | 7.1.0 | Apache-2.0 | docker-py SDK used by the container manager | adopt |
-| tecnativa-docker-socket-proxy | v0.4.2 | Apache-2.0 | Least-privilege Docker API proxy image tecnativa/docker-socket-proxy run as the loom-docker-proxy compose service so loom-api never mounts the Docker socket (ADR-009), never imported | adopt |
+| cetusguard | v1 | MIT | Least-privilege default-deny Docker API proxy image ghcr.io/hectorm/cetusguard:v1 run as the loom-docker-proxy compose service so loom-api never mounts the Docker socket (ADR-012), never imported | adopt |
+| tecnativa-docker-socket-proxy | n/a | Apache-2.0 | Avoided Docker socket proxy due to CVE-2026-78122 (/archive and /export exposure, superseded by ADR-012) | avoid |
 | xterm | 5.5.0 | MIT | xterm.js terminal rendering in loom-console, isolated leaf dependency | adopt |
 | openai | 1.58.1 | MIT | Official SDK, used only inside the openai adapter module | adopt |
 | anthropic | 0.40.0 | MIT | Official SDK, used only inside the anthropic adapter module | adopt |
@@ -59,5 +60,7 @@ Every direct dependency of every Loom service and the console has one row here. 
 | @testing-library/react | 16.1.0 | MIT | React component testing utilities | adopt |
 | @types/react | 18.3.17 | MIT | TypeScript definitions for React | adopt |
 | @types/react-dom | 18.3.5 | MIT | TypeScript definitions for React DOM | adopt |
+| openapi-fetch | 0.17.0 | MIT | Typed fetch client generated from OpenAPI schema for loom-console | adopt |
+| openapi-typescript | 7.13.0 | MIT | OpenAPI 3.x to TypeScript type generator for loom-console | adopt |
 | vue | n/a | MIT | Avoided console framework and bundler toolchain, vanilla ES modules used (ADR-005) | avoid |
 | svelte | n/a | MIT | Avoided console framework and bundler toolchain, vanilla ES modules used (ADR-005) | avoid |

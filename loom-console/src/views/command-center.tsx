@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bot, Code2, FolderKanban, Play, RefreshCw } from "lucide-react";
+import { Bot, FolderKanban, Play, RefreshCw, ShieldAlert, Sparkles } from "lucide-react";
 import { api } from "../core/api-client.ts";
 import { relTime, shortId } from "../core/format.ts";
 import { pushToast, setProjectId, useConsoleStore } from "../core/store.ts";
@@ -35,11 +35,19 @@ interface EventItem {
   project_id?: string | null;
 }
 
+interface ApprovalSummary {
+  id: string;
+  operation: string;
+  risk_class: string;
+  status: string;
+}
+
 export function CommandCenterView() {
   const { projectId, projects } = useConsoleStore();
   const [agents, setAgents] = useState<AgentItem[]>([]);
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [events, setEvents] = useState<EventItem[]>([]);
+  const [pendingApprovals, setPendingApprovals] = useState<ApprovalSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,14 +55,19 @@ export function CommandCenterView() {
     setError(null);
     try {
       const qs = projectId ? `?project_id=${encodeURIComponent(projectId)}` : "";
-      const [ag, tk, ev] = await Promise.all([
+      const apQs = projectId
+        ? `?project_id=${encodeURIComponent(projectId)}&status=pending`
+        : "?status=pending";
+      const [ag, tk, ev, ap] = await Promise.all([
         api.get<AgentItem[]>(`/api/agents${qs}`).catch(() => []),
         api.get<TaskItem[]>(`/api/tasks${qs}`).catch(() => []),
         api.get<EventItem[]>(`/api/events${qs}`).catch(() => []),
+        api.get<ApprovalSummary[]>(`/api/approvals${apQs}`).catch(() => []),
       ]);
       setAgents(Array.isArray(ag) ? ag : []);
       setTasks(Array.isArray(tk) ? tk : []);
       setEvents(Array.isArray(ev) ? ev : []);
+      setPendingApprovals(Array.isArray(ap) ? ap : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load command center");
     } finally {
@@ -77,25 +90,38 @@ export function CommandCenterView() {
   const reviewTasks = tasks.filter((t) => t.status === "in_review");
   const completionPct = tasks.length > 0 ? Math.round((doneTasks / tasks.length) * 100) : 0;
   const agentUtilPct = agents.length > 0 ? Math.round((activeAgents.length / agents.length) * 100) : 0;
+  const autopilotTarget = projectId ? `/projects/${encodeURIComponent(projectId)}` : "/projects";
 
   return (
     <div className="stack section-gap">
       <div className="view-head">
         <div>
           <h1>Command Center</h1>
-          <p className="muted small">Multi-workspace IDE and parallel agent control plane.</p>
+          <p className="muted small">Portfolio health, parallel SDLC agent lanes, and supervisor control plane.</p>
         </div>
         <div className="row">
           <button className="btn" type="button" onClick={load}>
             <RefreshCw size={14} />
             <span>Refresh</span>
           </button>
-          <button className="btn primary" type="button" onClick={() => navigate("/ide")}>
-            <Code2 size={14} />
-            <span>Open IDE Workbench</span>
+          <button className="btn primary" type="button" onClick={() => navigate(autopilotTarget)}>
+            <Sparkles size={14} />
+            <span>Open Autopilot</span>
           </button>
         </div>
       </div>
+
+      {pendingApprovals.length > 0 ? (
+        <div className="notice warn row" role="status">
+          <ShieldAlert size={16} aria-hidden="true" />
+          <span className="grow">
+            <strong>{pendingApprovals.length} pending approval(s)</strong> require supervisor sign-off before execution can resume.
+          </span>
+          <button className="btn small" type="button" onClick={() => navigate("/approvals")}>
+            Review Approvals
+          </button>
+        </div>
+      ) : null}
 
       <div className="grid cols-4">
         <KpiCard
@@ -117,8 +143,8 @@ export function CommandCenterView() {
         />
         <KpiCard
           label="Attention"
-          value={blockedTasks.length + reviewTasks.length}
-          hint={`${blockedTasks.length} blocked/failed`}
+          value={blockedTasks.length + reviewTasks.length + pendingApprovals.length}
+          hint={`${pendingApprovals.length} approvals, ${blockedTasks.length} blocked`}
         />
       </div>
 
@@ -134,7 +160,7 @@ export function CommandCenterView() {
         {agents.length === 0 ? (
           <EmptyState
             title="No agents registered yet"
-            how="Start a Mission in Orchestrator or register a sandbox/IDE agent."
+            how="Open Project Autopilot to launch a Mission or register a sandbox agent."
           />
         ) : (
           <div className="agent-lanes">
@@ -164,12 +190,16 @@ export function CommandCenterView() {
                       className="btn ghost small"
                       type="button"
                       onClick={() => {
-                        if (ag.project_id) setProjectId(ag.project_id);
-                        navigate("/ide");
+                        if (ag.project_id) {
+                          setProjectId(ag.project_id);
+                          navigate(`/projects/${encodeURIComponent(ag.project_id)}`);
+                        } else {
+                          navigate("/projects");
+                        }
                       }}
                     >
                       <Play size={12} />
-                      <span>Workspace</span>
+                      <span>Autopilot</span>
                     </button>
                   </div>
                 </div>
@@ -197,7 +227,15 @@ export function CommandCenterView() {
         </Card>
 
         <div className="stack">
-          <Card title="Attention" sub="Blocked tasks and pending reviews">
+          <Card
+            title="Attention"
+            sub="Blocked tasks and pending reviews"
+            actions={
+              <button className="btn small" type="button" onClick={() => navigate("/approvals")}>
+                Approvals Inbox
+              </button>
+            }
+          >
             {blockedTasks.length === 0 && reviewTasks.length === 0 ? (
               <EmptyState title="All clear" how="No blocked tasks or pending reviews." />
             ) : (
@@ -211,8 +249,8 @@ export function CommandCenterView() {
                         {t.assigned_agent_name ? ` - ${t.assigned_agent_name}` : ""}
                       </div>
                     </div>
-                    <button className="btn small" type="button" onClick={() => navigate("/tasks")}>
-                      Open
+                    <button className="btn small" type="button" onClick={() => navigate("/approvals")}>
+                      Review
                     </button>
                   </li>
                 ))}
@@ -222,7 +260,7 @@ export function CommandCenterView() {
 
           <Card
             title="Workspaces"
-            sub="Jump into a project IDE"
+            sub="Jump into a project's Autopilot cockpit"
             actions={
               <button className="btn small" type="button" onClick={() => navigate("/projects")}>
                 All Projects
@@ -230,7 +268,7 @@ export function CommandCenterView() {
             }
           >
             {projects.length === 0 ? (
-              <EmptyState title="No workspaces yet" how="Create a project in Projects to start." />
+              <EmptyState title="No workspaces yet" how="Create a project in Project Autopilot to start." />
             ) : (
               <ul className="list">
                 {projects.slice(0, 4).map((p) => (
@@ -246,10 +284,10 @@ export function CommandCenterView() {
                       onClick={() => {
                         setProjectId(p.id);
                         pushToast(`Switched to ${p.name}`, "info");
-                        navigate("/ide");
+                        navigate(`/projects/${encodeURIComponent(p.id)}`);
                       }}
                     >
-                      IDE
+                      Autopilot
                     </button>
                   </li>
                 ))}

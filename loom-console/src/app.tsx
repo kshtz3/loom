@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { api, setUnauthorizedHandler } from "./core/api-client.ts";
 import { parseHash } from "./routes.ts";
-import { setState, setToken, useConsoleStore, type ProjectSummary } from "./core/store.ts";
+import { setProjectId, setState, setToken, startEventStream, stopEventStream, useConsoleStore, type ProjectSummary } from "./core/store.ts";
 import { AppShell } from "./shell/app-shell.tsx";
+import { ApprovalsView } from "./views/approvals-view.tsx";
 import { CommandCenterView } from "./views/command-center.tsx";
+import { GovernanceView } from "./views/governance-view.tsx";
 import { IdeWorkbenchView } from "./views/ide-workbench.tsx";
 import { TasksBoardView } from "./views/tasks-board.tsx";
 import { ProjectsView } from "./views/projects-view.tsx";
@@ -22,20 +24,24 @@ import {
 } from "./views/platform-views.tsx";
 import { SettingsView } from "./views/settings-view.tsx";
 
-function renderRoute(path: string) {
+function renderRoute(path: string, param?: string) {
   switch (path) {
-    case "/ide":
-      return <IdeWorkbenchView />;
+    case "/projects":
+      return <ProjectsView projectId={param} />;
+    case "/approvals":
+      return <ApprovalsView />;
+    case "/governance":
+      return <GovernanceView />;
     case "/orchestrator":
-      return <OrchestratorView />;
+      return <OrchestratorView fixedProjectId={param} />;
     case "/missions":
       return <MissionsView />;
     case "/agents":
       return <AgentsView />;
     case "/tasks":
       return <TasksBoardView />;
-    case "/projects":
-      return <ProjectsView />;
+    case "/ide":
+      return <IdeWorkbenchView />;
     case "/git":
       return <GitView />;
     case "/terminal":
@@ -61,7 +67,7 @@ function renderRoute(path: string) {
 }
 
 export function App() {
-  const { token } = useConsoleStore();
+  const { token, projectId } = useConsoleStore();
   const [route, setRoute] = useState(() => parseHash(window.location.hash));
 
   useEffect(() => {
@@ -71,9 +77,26 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if (route.path === "/projects" && route.param && route.param !== projectId) {
+      setProjectId(route.param);
+    }
+  }, [route.path, route.param, projectId]);
+
+  useEffect(() => {
     setUnauthorizedHandler(() => setToken(""));
     return () => setUnauthorizedHandler(null);
   }, []);
+
+  useEffect(() => {
+    if (!token) {
+      stopEventStream();
+      return;
+    }
+    startEventStream(projectId || undefined);
+    return () => {
+      stopEventStream();
+    };
+  }, [token, projectId]);
 
   useEffect(() => {
     if (!token) return;
@@ -101,5 +124,5 @@ export function App() {
     };
   }, [token]);
 
-  return <AppShell activePath={route.path}>{renderRoute(route.path)}</AppShell>;
+  return <AppShell activePath={route.path}>{renderRoute(route.path, route.param)}</AppShell>;
 }

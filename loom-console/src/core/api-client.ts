@@ -231,6 +231,8 @@ export const api = {
   get: <T = unknown>(path: string) => apiRequest<T>(path),
   post: <T = unknown>(path: string, body?: unknown) =>
     apiRequest<T>(path, { method: "POST", body: body !== undefined ? JSON.stringify(body) : undefined }),
+  put: <T = unknown>(path: string, body?: unknown) =>
+    apiRequest<T>(path, { method: "PUT", body: body !== undefined ? JSON.stringify(body) : undefined }),
   patch: <T = unknown>(path: string, body?: unknown) =>
     apiRequest<T>(path, { method: "PATCH", body: body !== undefined ? JSON.stringify(body) : undefined }),
   del: <T = unknown>(path: string) => apiRequest<T>(path, { method: "DELETE" }),

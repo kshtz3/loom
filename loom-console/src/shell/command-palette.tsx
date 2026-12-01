@@ -52,7 +52,7 @@ export function CommandPalette() {
       keywords: `${p.id} ${p.name} ${p.root_path} workspace project`,
       run: () => {
         setProjectId(p.id);
-        navigate("/ide");
+        navigate(`/projects/${encodeURIComponent(p.id)}`);
       },
     }));
     const themeItems: PaletteEntry[] = THEME_OPTIONS.map((t) => ({
