@@ -5,6 +5,7 @@ Uses `validate_target` with a fake resolver so no real network is needed.
 from __future__ import annotations
 
 import asyncio
+import httpx
 import sys
 from pathlib import Path
 
@@ -13,7 +14,9 @@ from loom_common.ssrf import (  # noqa: E402
     FetchFailed,
     FetchLimitExceeded,
     SsrfBlocked,
+    SsrfPolicy,
     policy_for_endpoints,
+    safe_fetch,
     validate_target,
 )
 
@@ -93,3 +96,89 @@ def test_unresolvable_host_raises_fetch_failed() -> None:
         pass
     else:
         raise AssertionError("expected FetchFailed")
+
+
+PUBLIC, PRIVATE, METADATA = "93.184.216.34", "10.0.0.5", "169.254.169.254"
+
+
+def _fetch(handler, resolver, policy: SsrfPolicy | None = None, url: str = "http://example.com/start"):
+    transport = httpx.MockTransport(handler)
+    return asyncio.run(safe_fetch(url, policy=policy or SsrfPolicy(), resolver=resolver, transport=transport))
+
+
+def _expect(error: type[Exception], reason: str, run) -> None:
+    try:
+        run()
+    except error as caught:
+        assert caught.reason == reason, caught.reason
+    else:
+        raise AssertionError(f"expected {error.__name__} ({reason})")
+
+
+def test_mixed_public_and_private_answers_are_blocked() -> None:
+    _expect(SsrfBlocked, _reason_of(PRIVATE), lambda: _check(
+        "http://example.com/", addresses=(PUBLIC, PRIVATE)))
+
+
+def _reason_of(address: str) -> str:
+    try:
+        _check("http://example.com/", addresses=(address,))
+    except SsrfBlocked as caught:
+        return caught.reason
+    raise AssertionError(f"{address} should be blocked")
+
+
+def test_dns_rebinding_on_a_later_hop_is_blocked() -> None:
+    answers = iter([[PUBLIC], [PRIVATE]])
+
+    async def resolver(host: str, port: int) -> list[str]:
+        return next(answers)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(302, headers={"location": "http://example.com/again"})
+
+    _expect(SsrfBlocked, _reason_of(PRIVATE), lambda: _fetch(handler, resolver))
+
+
+def test_redirect_to_a_private_or_metadata_address_is_blocked() -> None:
+    async def resolver(host: str, port: int) -> list[str]:
+        return [PUBLIC]
+
+    for target in (PRIVATE, METADATA):
+        def handler(request: httpx.Request, target: str = target) -> httpx.Response:
+            return httpx.Response(302, headers={"location": f"http://{target}/secret"})
+
+        _expect(SsrfBlocked, _reason_of(target), lambda handler=handler: _fetch(handler, resolver))
+
+
+def test_redirect_chain_is_capped() -> None:
+    async def resolver(host: str, port: int) -> list[str]:
+        return [PUBLIC]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(302, headers={"location": "http://example.com/next"})
+
+    _expect(FetchLimitExceeded, "too_many_redirects", lambda: _fetch(handler, resolver, SsrfPolicy(max_redirects=2)))
+
+
+def test_oversized_responses_are_cut_off_declared_or_streamed() -> None:
+    async def resolver(host: str, port: int) -> list[str]:
+        return [PUBLIC]
+
+    policy = SsrfPolicy(max_bytes=1024)
+    declared = lambda request: httpx.Response(200, headers={"content-length": "4096"}, content=b"x")  # noqa: E731
+    streamed = lambda request: httpx.Response(200, content=b"x" * 4096)  # noqa: E731
+    for handler in (declared, streamed):
+        _expect(FetchLimitExceeded, "response_too_large", lambda handler=handler: _fetch(handler, resolver, policy))
+    assert _fetch(lambda request: httpx.Response(200, content=b"x" * 1024), resolver, policy).body == b"x" * 1024
+
+
+def test_slow_responses_hit_the_total_timeout() -> None:
+    async def resolver(host: str, port: int) -> list[str]:
+        return [PUBLIC]
+
+    async def slow(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(2)
+        return httpx.Response(200, content=b"late")
+
+    _expect(FetchLimitExceeded, "timeout", lambda: _fetch(slow, resolver, SsrfPolicy(total_timeout=0.2)))

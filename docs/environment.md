@@ -23,6 +23,8 @@ SonarQube answers on `http://localhost:9100` (status UP, version 26.11). Its con
 
 ## Commands
 
+The loom-mcp property tests need Hypothesis on the host: `python -m pip install hypothesis==6.131.15` (the version in the dependency register). Delete the root `.hypothesis` folder after a host run, because the root-files hygiene check rejects it.
+
 ```powershell
 # Node 22 for this shell
 $env:Path = "$env:LOCALAPPDATA\Programs\node-v22.23.5-win-x64;$env:Path"

@@ -159,7 +159,8 @@ Ordering principles:
     - Add routers, audit entries for every credential change, and unit tests for masking, rotation without data loss and selection
     - _Requirements: 16.1, 16.2, 16.3, 16.4, 28.2, 28.4, 28.6_
 
-  - [ ]* 4.10 Write property test for credential selection
+  - [x]* 4.10 Write property test for credential selection
+    - Verified by `tests/test_pure_properties.py` (Property 8, 150 examples) and `tests/test_credential_selection_property.py`
     - **Property 8: Credential selection never returns an ineligible credential**
     - Generate pools with random headroom per dimension and random exclusion sets; assert the result is in the pool with positive headroom on every dimension, or none
     - **Validates: Requirements 16.4, 16.5**
@@ -231,7 +232,8 @@ Ordering principles:
     - Write unit tests for illegal transitions returning structured errors
     - _Requirements: 8.2, 8.7, 21.1, 21.5_
 
-  - [ ]* 5.3 Write property test for done tasks and evidence
+  - [x]* 5.3 Write property test for done tasks and evidence
+    - Verified by `loom-api/tests/test_done_evidence_property.py` (Property 2, 150 examples against the loom_test database)
     - **Property 2: Done tasks always carry complete evidence**
     - Generate random transition and evidence-attachment sequences; assert every done Task has evidence for all required criteria
     - **Validates: Requirements 8.7, 21.1**
@@ -241,7 +243,8 @@ Ordering principles:
     - Expose a pure `decide_cas(current_token, supplied_token)` used by the scripts' test model
     - _Requirements: 9.1, 9.2, 9.4_
 
-  - [ ]* 5.5 Write property test for lock compare-and-swap
+  - [x]* 5.5 Write property test for lock compare-and-swap
+    - Verified by `tests/test_pure_properties.py` (Property 5, 150 examples, plus 150 live Valkey release checks on database 14)
     - **Property 5: Lock compare-and-swap only succeeds for the matching holder token**
     - Generate lock states and token pairs; assert success if and only if tokens match; add a live Valkey check with 20 sampled cases
     - **Validates: Requirements 9.2**
@@ -252,7 +255,8 @@ Ordering principles:
     - Wire claim and cancel routes in the task router
     - _Requirements: 8.3, 8.4, 8.5, 8.8_
 
-  - [ ]* 5.7 Write property test for exactly-one claim
+  - [x]* 5.7 Write property test for exactly-one claim
+    - Verified by `tests/test_pure_properties.py` (Property 3, 150 examples) and `loom-api/tests/test_claims.py::test_exactly_one_of_concurrent_claims_wins`
     - **Property 3: Exactly one claim is granted under concurrent requests**
     - Generate N simultaneous request sets against one Task through the claim-decision function; assert one grant and the rest structured conflicts
     - **Validates: Requirements 8.5**
@@ -262,7 +266,8 @@ Ordering principles:
     - Record the conflict resolution as an agent-visible record
     - _Requirements: 8.6, 15.5_
 
-  - [ ]* 5.9 Write property test for overlap acyclicity
+  - [x]* 5.9 Write property test for overlap acyclicity
+    - Verified by `tests/test_pure_properties.py` (Property 4, 150 examples)
     - **Property 4: Overlapping file scope never produces a scheduling cycle**
     - Generate random parent, child and sibling trees with overlapping scopes; assert the resulting graph is acyclic
     - **Validates: Requirements 8.6**
@@ -272,7 +277,8 @@ Ordering principles:
     - Bounded retry policy (default 3 counted attempts, exponential backoff, per-project override); approval pause and resume; cancelled marker so late planner writes are discarded (D-04)
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5_
 
-  - [ ]* 5.11 Write property test for checkpoint replay
+  - [x]* 5.11 Write property test for checkpoint replay
+    - Verified by `tests/test_skill_and_workflow_properties.py` (Property 6, 100 examples against the loom_test database)
     - **Property 6: Checkpoint replay is idempotent**
     - Generate workflows of random steps, replay any completed step; assert identical state and zero additional side-effect records
     - **Validates: Requirements 10.6**
@@ -299,7 +305,8 @@ Ordering principles:
     - Invalid drag transitions return structured errors
     - _Requirements: 8.1, 8.2, 22.4, 21.5_
 
-  - [ ]* 5.16 Write integration tests for registry and coordination
+  - [x]* 5.16 Write integration tests for registry and coordination
+    - Verified by `loom-api/tests/test_coordination_integration.py` (parallel renew and release, 3600 second planning marker, sub-task on parent scope) with `test_claims.py` (claim race, cancel, retry_counted) and `test_killswitch.py` (Valkey restart rebuild, fail-closed dispatch)
     - Live Postgres and Valkey: concurrent claim race, lock atomicity under parallel renew and release, Valkey restart rebuild with fail-closed dispatch, cancel releases leases, scheduler marker survives a 3600 second inference simulation, subtask on parent scope does not deadlock, `retry_counted=false` for platform failures
     - _Requirements: 8.3, 8.4, 8.5, 9.3, 9.6, 11.3, 8.6_
 
@@ -333,7 +340,8 @@ Ordering principles:
     - Use it for every outbound fetch in gateway, API and agent
     - _Requirements: 29.3, 29.4, 29.6_
 
-  - [ ]* 6.6 Write SSRF suite tests
+  - [x]* 6.6 Write SSRF suite tests
+    - Verified by `tests/test_ssrf_suite.py` (IP encodings, mixed answers, DNS rebinding on a later hop, redirect to private and metadata addresses, redirect cap, declared and streamed oversize, total timeout)
     - Cover IPv4, IPv6, decimal and hex IP encodings, DNS rebinding simulation, redirect to a private address, and oversized or slow responses
     - _Requirements: 29.3, 29.4, 29.6_
 
@@ -347,7 +355,8 @@ Ordering principles:
     - Budgets at project, Mission, credential and Attempt level with warning notifications and a stop of new model calls within 5 seconds at the limit, including Sub_Agent roll-up
     - _Requirements: 19.9, 16.3, 34.1, 34.2, 34.3, 34.4_
 
-  - [ ]* 6.9 Write property test for cost roll-up
+  - [x]* 6.9 Write property test for cost roll-up
+    - Verified by `tests/test_pure_properties.py` (Property 9, 150 examples)
     - **Property 9: Cost roll-up is conserved across the agent/task/mission hierarchy**
     - Generate agent trees with random per-call costs; assert parent, Task, Mission and project totals equal descendant sums within one cost unit
     - **Validates: Requirements 17.3, 34.5**
@@ -357,7 +366,8 @@ Ordering principles:
     - The gateway resolves provider credentials server-side; agents and prompts never receive plaintext keys; wire revoke and rotate to apply within 10 seconds
     - _Requirements: 16.5, 16.6, 16.7, 16.8, 28.6_
 
-  - [ ]* 6.11 Write integration tests for the gateway
+  - [x]* 6.11 Write integration tests for the gateway
+    - Verified by `loom-gateway/tests/test_gateway_integration.py` (429 failover under 2 seconds, Ollama-only operation, unhealthy-model exclusion, credential revoke under 10 seconds)
     - Failover under a mocked 429 within 2 seconds, operation offline with only Ollama, unhealthy-model exclusion, and credential revoke within 10 seconds
     - _Requirements: 16.5, 16.7, 19.3, 19.7, 19.8_
 
@@ -372,11 +382,13 @@ Ordering principles:
     - Add `loom-console`-facing routers for skills (list, import, enable/disable, version history) and presets (create, update, version history) with summaries and response schemas
     - _Requirements: 44.1, 44.2, 44.3, 44.4, 44.6, 45.1, 45.2, 45.3, 45.5_
 
-  - [ ]* 6.14 Write property test for skill frontmatter validation
+  - [x]* 6.14 Write property test for skill frontmatter validation
+    - Verified by `tests/test_skill_and_workflow_properties.py` (Property 12, 150 examples)
     - **Property 12: Skill frontmatter validation is sound**
     - **Validates: Requirements 44.1, 44.2**
 
-  - [ ]* 6.15 Write property test for skill license enablement
+  - [x]* 6.15 Write property test for skill license enablement
+    - Verified by `tests/test_skill_and_workflow_properties.py` (Property 13, 150 examples)
     - **Property 13: Skill enablement follows the license gate exactly**
     - **Validates: Requirements 44.4**
 
@@ -386,11 +398,13 @@ Ordering principles:
     - Extend `compute_swarm_plan` to call `select_preset` and `route_skills` once per planned agent and record the combined per-agent preset and skill choices, with reasoning, on `plan_versions`
     - _Requirements: 46.1, 46.2, 46.3, 46.4, 46.5, 46.6, 47.1, 47.2_
 
-  - [ ]* 6.17 Write property test for skill selection caps and eligibility
+  - [x]* 6.17 Write property test for skill selection caps and eligibility
+    - Verified by `tests/test_skill_and_workflow_properties.py` (Property 14, 150 examples)
     - **Property 14: Skill selection never exceeds its caps or its eligible set**
     - **Validates: Requirements 46.4, 46.5**
 
-  - [ ]* 6.18 Write property test for deterministic fallback stability and approval gating
+  - [x]* 6.18 Write property test for deterministic fallback stability and approval gating
+    - Verified by `tests/test_skill_and_workflow_properties.py` (Property 15, 150 examples)
     - **Property 15: Deterministic skill-routing fallback is stable and approval-gated**
     - **Validates: Requirements 46.3, 46.6, 48.3**
 
@@ -403,7 +417,8 @@ Ordering principles:
     - Clone by URL into the project's managed directory using stored masked Git credentials; never bind-mount another host path
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 23.1_
 
-  - [ ]* 7.2 Write property test for path validation idempotence
+  - [x]* 7.2 Write property test for path validation idempotence
+    - Verified by `tests/test_pure_properties.py` (Property 1, 150 examples)
     - **Property 1: Path validation is idempotent**
     - Generate path strings with traversal, absolute, relative and symlink-like segments; assert two evaluations give the same decision
     - **Validates: Requirements 5.5**
@@ -464,7 +479,8 @@ Ordering principles:
     - Derive agent, project and Task only from the verified token and check revocation on every call; ignore or reject any identity in the request body; reject arguments naming another project's resources (D-06)
     - _Requirements: 18.1, 18.2, 18.5_
 
-  - [ ]* 8.5 Write property test for identity derivation
+  - [x]* 8.5 Write property test for identity derivation
+    - Verified by `loom-mcp/tests/test_identity_property.py` (Property 10, 150 examples)
     - **Property 10: Session-token identity always wins over request-body identity**
     - Generate tokens and bodies asserting different agent, project and Task ids; assert the resolved identity equals the token identity
     - **Validates: Requirements 18.2**
@@ -482,7 +498,8 @@ Ordering principles:
     - Sub-agent credential must belong to a pool permitted for the parent's project; attribute actions, tokens and cost to the sub-agent and roll up to parent and Mission; stop sub-agents within 10 seconds when the parent ends
     - _Requirements: 13.2, 17.1, 17.2, 17.3, 17.4, 17.5, 17.6_
 
-  - [ ]* 8.9 Write property test for the spawn guard
+  - [x]* 8.9 Write property test for the spawn guard
+    - Verified by `tests/test_pure_properties.py` (Property 7, 150 examples)
     - **Property 7: Spawn and swarm-limit enforcement is sound**
     - Generate counts and limits; assert allowed if and only if every dimension stays within limit, and rejection names the first exceeded limit and value
     - **Validates: Requirements 13.2, 17.1, 17.2, 17.6**
@@ -511,7 +528,8 @@ Ordering principles:
     - Run it in CI
     - _Requirements: 29.2, 29.5, 29.1_
 
-  - [ ]* 8.15 Write integration tests for MCP and sub-agents
+  - [x]* 8.15 Write integration tests for MCP and sub-agents
+    - Verified by `loom-api/tests/test_spawn_guard.py` (token revoke under 5 seconds, cascade stop under 10 seconds, depth limit rejection) and `loom-mcp/tests/test_token_scope.py` (unauthenticated call, spoofed ids)
     - Unauthenticated MCP call rejected, spoofed agent id ignored, revoked token rejected within 5 seconds, sub-agent cascade stop within 10 seconds, depth limit rejection
     - _Requirements: 18.1, 18.2, 18.4, 17.5, 17.6_
 
@@ -524,7 +542,8 @@ Ordering principles:
     - Generate tool documentation so the existing MCP doc-build check (task 3.3) covers the new group
     - _Requirements: 49.1, 49.2, 49.3_
 
-  - [ ]* 8.18 Write property test for skill resource scope and path containment
+  - [x]* 8.18 Write property test for skill resource scope and path containment
+    - Verified by `tests/test_skill_and_workflow_properties.py` (Property 16, 150 examples)
     - **Property 16: Skill resource access is scope- and path-contained**
     - **Validates: Requirements 49.2, 49.3**
 
@@ -556,7 +575,8 @@ Ordering principles:
     - Generate tool documentation so the existing MCP doc-build check (task 3.3) covers the new groups
     - _Requirements: 53.5, 53.6, 18.6, 18.7, 18.8_
 
-  - [ ]* 8.25 Write property test for IDE tool scope and risk-class approval gating
+  - [x]* 8.25 Write property test for IDE tool scope and risk-class approval gating
+    - Verified by `loom-mcp/tests/test_identity_property.py` (Property 17: group and project scope over every IDE tool, High-risk effect waits for an Approval; 150 examples)
     - **Property 17: IDE tool calls never bypass Session_Token project scope or Risk_Class approval gating**
     - Generate Session_Tokens, Agent_Roles and tool calls across every new IDE tool group with random project and resource identifiers; assert a call is served if and only if the resource is within the token's project scope and the caller's Agent_Role permits that tool group, and assert a High-risk call's effect never runs before a matching Approval exists
     - **Validates: Requirements 53.5, 53.6, 18.2, 18.5**

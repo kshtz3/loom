@@ -1,6 +1,8 @@
 """Unit tests for the shared spawn guard, sub-agent spawning, cascade stop, and cost roll-up."""
+import time
+
 import pytest
-from sqlalchemy import delete
+from sqlalchemy import delete, func, select
 
 from lib.db import session_scope
 from lib.exceptions import AuthenticationError, ScopeViolation, ValidationFailed
@@ -262,6 +264,49 @@ def test_stop_sub_agents_cascades_and_revokes_tokens(db_env: dict) -> None:
     with pytest.raises(AuthenticationError):
         session_tokens.verify_session_token(grandchild_token, client=valkey)
     assert session_tokens.verify_session_token(db_env["parent_token"], client=valkey).agent_id == db_env["parent_id"]
+
+
+CASCADE_STOP_SECONDS = 10.0
+REVOCATION_SECONDS = 5.0
+
+
+def _spawn(db, env: dict, parent: Agent, token: str, groups: list[str]):
+    return spawn_sub_agent(
+        db, parent_agent=parent, parent_token=token, role_id=env["role_id"], task_id=env["task_id"],
+        requested_tool_groups=groups, credential_pool_id=env["pool_id"], valkey_client=env["valkey"],
+    )
+
+
+def test_revoked_token_is_rejected_within_five_seconds(db_env: dict) -> None:
+    """A revoked Session_Token fails verification at once, under the key loom-mcp reads."""
+    valkey = db_env["valkey"]
+    started = time.monotonic()
+    jti = session_tokens.revoke_token(db_env["parent_token"], client=valkey)
+    with pytest.raises(AuthenticationError):
+        session_tokens.verify_session_token(db_env["parent_token"], client=valkey)
+    assert time.monotonic() - started < REVOCATION_SECONDS
+    assert session_tokens.revoked_key(jti) == f"loom:revoked:jti:{jti}"
+    assert valkey.exists(session_tokens.revoked_key(jti)) == 1
+
+
+def test_sub_agent_cascade_stop_finishes_within_ten_seconds_and_depth_limit_holds(db_env: dict) -> None:
+    """Parent, child and grandchild fit the default depth; a fourth level is refused; stop is fast."""
+    valkey = db_env["valkey"]
+    with session_scope() as db:
+        parent = db.get(Agent, db_env["parent_id"])
+        child = _spawn(db, db_env, parent, db_env["parent_token"], ["files", "git"])
+        grandchild = _spawn(db, db_env, child.agent, child.token, ["files"])
+        with pytest.raises(SpawnLimitExceeded) as refused:
+            _spawn(db, db_env, grandchild.agent, grandchild.token, ["files"])
+        assert refused.value.field == "max_depth"
+        assert db.scalar(select(func.count()).select_from(Agent).where(Agent.parent_agent_id == grandchild.agent.id)) == 0
+        started = time.monotonic()
+        summary = stop_sub_agents(db, parent_agent_id=parent.id, valkey_client=valkey)
+        for token in (child.token, grandchild.token):
+            with pytest.raises(AuthenticationError):
+                session_tokens.verify_session_token(token, client=valkey)
+        assert time.monotonic() - started < CASCADE_STOP_SECONDS
+        assert set(summary["stopped_agent_ids"]) == {child.agent.id, grandchild.agent.id}
 
 
 def _usage_row(
