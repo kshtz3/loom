@@ -9,7 +9,7 @@ from sqlalchemy import engine_from_config, pool
 
 import models
 from config import settings
-from lib.db import Base
+from lib.db import Base, _normalize_url
 
 models.register_all_tables()
 config = context.config
@@ -27,7 +27,7 @@ def run_migrations_online() -> None:
     if supplied is not None:
         _migrate(supplied)
         return
-    config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
+    config.set_main_option("sqlalchemy.url", _normalize_url(settings.database_url).replace("%", "%%"))
     connectable = engine_from_config(
         config.get_section(config.config_ini_section) or {},
         prefix="sqlalchemy.", poolclass=pool.NullPool)

@@ -578,6 +578,25 @@ Ordering principles:
     - Hide controls the user's role cannot use
     - _Requirements: 37.4, 37.6, 1.3, 27.5_
 
+  - [~] 9.1b Fix Railway Nginx dynamic upstream DNS resolution
+    - Update `loom-console/docker/nginx.conf` to use `resolver [fd12::10] valid=10s;` (and `127.0.0.11` fallback or env-configurable `LOOM_DNS_RESOLVER`) with `set $upstream ${LOOM_API_UPSTREAM}; proxy_pass $upstream;` so Nginx boots cleanly on Railway without failing on `host not found in upstream "loom-api.railway.internal"`
+    - Redeploy `loom-console` to Railway and verify `https://loom-console-production.up.railway.app/health` returns `200 ok`
+    - _Requirements: 37.4_
+
+  - [~] 9.1c Expand symmetrical color themes & 4-step Settings clarity
+    - Add Ruby (`#240A12`, `#4A1020`, `#7A1F3D`, `#A83D5A`, `#D98A9B`, `#4A3A40`), Aqua, Forest, Plum, Monochrome, Slate, and Serenity symmetrical themes to `loom-console/css/tokens.css` and `THEME_OPTIONS` in `store.ts`
+    - Apply 4-step Settings clarity (`DfrIXMEISlV`): grouped Appearance, Workspace/Docker Mounts, and Platform Configuration sections with clear helper text, live swatch cards, and search filter
+    - _Requirements: 37.4_
+
+  - [~] 9.1d Build SearchableSelect custom dropdown component
+    - Implement `SearchableSelect` (`loom-console/src/ui/searchable-select.tsx`) with clickable trigger, viewport edge-flip, ArrowUp/ArrowDown/Enter/Escape keyboard navigation, and automatic search input when options >= 10 (`Df6mfAgiHBz`)
+    - Wire into Topbar Workspace switcher, Theme switcher, IDE Workspace switcher, and Task/Mission project selectors
+    - _Requirements: 37.4_
+
+  - [~] 9.1e Enforce 4-rule button hierarchy & UX micro-interactions
+    - Enforce 1 Primary CTA per card/view (`Df8GpU_JRPy`), clear Secondary/Ghost/Destructive separation, Doherty-threshold (<400ms) loading/toast feedback, Fitts's law hit targets (>=36px), and WCAG contrast across all themes (`Df7ehKURrLy`, `DgNJ8g6Nniw`)
+    - _Requirements: 37.4, 37.6_
+
   - [x] 9.2 Implement the Git backend and git tool group
     - Own Git service on task worktrees: status, branches, commits, diffs, stage, commit, pull, push, merge, branch create and delete, and revert-based rollback requiring Approval per policy; commit attribution to agent, Task and Attempt
     - A merge that conflicts or would overwrite unrelated changes aborts, marks the Task blocked and reports the conflicting files; pull request create and track where the provider supports it
@@ -651,7 +670,7 @@ Ordering principles:
     - _Requirements: 53.1, 24.1_
 
   - [~] 9.19 Build the IDE browser preview, screenshot capture and command palette
-    - Browser preview and screenshot capture backed by `build_run.start_app`/`build_run.logs` to launch the app and `browser.navigate`/`browser.screenshot`/`screenshots.store` to view and capture it inside the sandbox; command palette as a client-side fuzzy index over the console route table and the MCP tool catalog's human-readable names
+    - Browser preview and screenshot capture backed by `build_run.start_app`/`build_run.logs` to launch the app and `browser.navigate`/`browser.screenshot`/`screenshots.store` to view and capture it inside the sandbox; command palette as a client-side fuzzy index over the console route table, workspaces, themes, and MCP tool catalog
     - _Requirements: 53.1_
 
   - [~] 9.20 Build the orchestrator chat (project-manager) view
