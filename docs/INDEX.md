@@ -7,6 +7,8 @@ Every section below is owned by a milestone. A page is complete only when its li
 | Product vision | [vision.md](vision.md) | M1 |
 | Existing-system audit | [audit.md](audit.md) | M1 |
 | Research | [research.md](research.md) | M1 |
+| Full-SDLC Blueprint | [LOOM_AUTONOMOUS_SDLC_BLUEPRINT.md](research/LOOM_AUTONOMOUS_SDLC_BLUEPRINT.md) | M8 |
+| Standards & References | [STANDARDS_AND_REFERENCES.md](research/STANDARDS_AND_REFERENCES.md) | M8 |
 | Requirements | [requirements.md](requirements.md) | M1 |
 | Architecture | [architecture.md](architecture.md) | M2 |
 | Data models | [data-models.md](data-models.md) | M3 |

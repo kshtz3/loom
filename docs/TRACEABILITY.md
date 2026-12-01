@@ -5,7 +5,7 @@ Do not edit by hand. Regenerate with `python scripts/gen_traceability.py`.
 
 | Req | BR ID | Title | Design elements | Tasks | Tests |
 |---|---|---|---|---|---|
-| 1 | BR-PLAT-001 | Rebrand and naming | Docker Compose service naming; Hygiene_CI string scan; migration tooling (Alembic strategy); startup deprecation-warning check | 1.4, 4.1, 4.2, 4.6, 9.1 | 1.4, 4.1, 4.2, 4.6 |
+| 1 | BR-PLAT-001 | Rebrand and naming | Docker Compose service naming; Hygiene_CI string scan; migration tooling (Alembic strategy); startup deprecation-warning check | 1.4, 4.1, 4.2, 4.6, 8.29, 9.1 | 1.4, 4.1, 4.2, 4.6 |
 | 2 | BR-DOCK-001 | One-command Docker deployment | Deployment architecture table; Compose health checks and `depends_on`; startup secret validation; no published DB/cache ports | 4.1, 4.2, 7.7 | 4.1, 4.2 |
 | 3 | BR-PROJ-001 | Multi-project isolation | `project_id` on every table; `rbac` membership check; per-project worktree/network/Knowledge_Store partition; two-project isolation integration test; archive/delete flows with Approval gate | 4.4, 4.7, 4.12, 5.13, 7.9, 11.6 | 4.7, 4.12, 7.9 |
 | 4 | BR-WS-001 | Workspace configuration and profiles | `execution_profiles`, `workspace_configs` tables; versioned-config retention trigger; remote Docker host support in `containers` module | 7.3, 9.4, 12.3 | 7.3 |
@@ -20,20 +20,20 @@ Do not edit by hand. Regenerate with `python scripts/gen_traceability.py`.
 | 13 | BR-SWARM-001 | Dynamic swarm sizing and limits | Swarm sizing algorithm; Property 7; idle-pool termination timing | 7.8, 8.8, 8.9, 8.11, 8.26, 12.4 | 8.9 |
 | 14 | BR-AGENT-001 | Agent roles and registry | `agent_roles` table; tool-restriction enforcement in `loom-mcp`; console agent-detail display | 8.1, 8.7, 8.23, 9.6 | 8.23 |
 | 15 | BR-MSG-001 | Agent communication and handoff | `agent_messages` table; typed message schemas; Event and Message Contracts section | 5.8, 8.6, 9.5 | none |
-| 16 | BR-CRED-001 | Credential pools and segregation | `credentials`/`credential_pools`/`credential_usage` tables; Credential Pool and Capacity Algorithms section; Property 8; masking and redaction rules | 4.9, 4.10, 6.8, 6.10, 6.11, 8.10, 11.2 | 4.9, 4.10, 6.11, 11.2 |
+| 16 | BR-CRED-001 | Credential pools and segregation | `credentials`/`credential_pools`/`credential_usage` tables; Credential Pool and Capacity Algorithms section; Property 8; masking and redaction rules | 4.9, 4.10, 6.8, 6.10, 6.11, 8.10, 8.30, 11.2 | 4.9, 4.10, 6.11, 11.2 |
 | 17 | BR-SUB-001 | Sub-agents | Agent/sub-agent state machine; Property 7 (shared guard); Property 9 (cost roll-up); Session_Token scoping | 6.9, 8.2, 8.8, 8.9, 8.15 | 6.9, 8.9, 8.15 |
-| 18 | BR-MCP-001 | MCP server design | MCP Session-Token Design section; Property 10; tool catalog table; grouped tool exposure | 3.3, 8.2, 8.3, 8.4, 8.5, 8.15, 8.24, 8.25, 8.27, 11.5, 13.2, 13.5 | 3.3, 8.5, 8.15, 8.24, 8.25, 8.27, 13.5 |
+| 18 | BR-MCP-001 | MCP server design | MCP Session-Token Design section; Property 10; tool catalog table; grouped tool exposure | 3.3, 8.2, 8.3, 8.4, 8.5, 8.15, 8.24, 8.25, 8.27, 8.31, 11.5 | 3.3, 8.5, 8.15, 8.24, 8.25, 8.27 |
 | 19 | BR-MODEL-001 | Model provider modularity and routing | `Provider` interface (Decision 6); Model Routing section; `model_registry` table; health-check exclusion logic | 6.1, 6.2, 6.3, 6.4, 6.7, 6.8, 6.11 | 6.2, 6.3, 6.4, 6.11 |
 | 20 | BR-LOOP-001 | Autonomous development loop | Mission/workflow lifecycle diagram; Autonomy_Mode gating in `orchestrator`; stopping-condition handling | 10.5, 10.6, 10.7, 14.3 | 10.7 |
 | 21 | BR-VER-001 | Independent verification and evidence | Evidence-gated `done` transition; Property 2; Quality_Gate repair-task error handling; `evidence` table | 5.2, 5.3, 5.15, 8.13, 9.5, 10.6, 14.3 | 5.2, 5.3, 8.13 |
 | 22 | BR-KAN-001 | Kanban control surface | `loom-console` board Web Components; Redis-pub/sub-backed live updates; transition validation reusing the Task state machine | 5.15, 8.7, 9.5, 9.11 | 9.11 |
 | 23 | BR-GIT-001 | Git management | `git` module; Git Safety section; commit attribution; pull-request tracking; original Git/board implementation | 7.1, 9.2, 9.7, 12.1, 12.2, 12.5, 14.3 | 12.5 |
-| 24 | BR-TERM-001 | Terminal and file browser | Terminal session design (xterm.js in console, container-scoped session binding); file browser reusing `workspace` path validation; Audit_Log writes | 9.8, 9.18, 13.1, 13.3 | 9.18 |
-| 25 | BR-SHOT-001 | Screenshot intelligence | `screenshot_assets` table; vision-analysis call through `loom-gateway`; before/after diff; Evidence linkage | 9.9, 13.4 | none |
+| 24 | BR-TERM-001 | Terminal and file browser | Terminal session design (xterm.js in console, container-scoped session binding); file browser reusing `workspace` path validation; Audit_Log writes | 9.8, 9.18 | 9.18 |
+| 25 | BR-SHOT-001 | Screenshot intelligence | `screenshot_assets` table; vision-analysis call through `loom-gateway`; before/after diff; Evidence linkage | 9.9 | none |
 | 26 | BR-MEM-001 | Knowledge and memory | `knowledge_records` table with pgvector; Property 11; consolidation support; index-refresh timing | 10.1, 10.2, 10.3, 10.4, 14.1, 14.4, 14.5 | 10.2, 10.3, 14.5 |
-| 27 | BR-RBAC-001 | Authentication and RBAC | `rbac` middleware; `argon2-cffi` password hashing; session expiry configuration; unauthenticated-call test suite | 4.7, 4.13, 9.1, 9.11, 11.2, 15.2 | 4.7, 4.13, 9.11, 11.2 |
-| 28 | BR-SEC-001 | Secrets and security hygiene | Startup secret validation; encryption-at-rest for credentials/tokens; redaction filter; Hygiene_CI secret scan | 1.3, 1.4, 4.2, 4.3, 4.9, 6.10, 11.2, 15.2, 15.4 | 1.4, 4.2, 4.3, 4.9, 11.2, 15.4 |
-| 29 | BR-INJ-001 | Prompt injection, SSRF and untrusted content | Security Model prompt-injection and SSRF subsections; untrusted-data tagging; adversarial test suite | 6.5, 6.6, 7.7, 8.14 | 6.6, 8.14 |
+| 27 | BR-RBAC-001 | Authentication and RBAC | `rbac` middleware; `argon2-cffi` password hashing; session expiry configuration; unauthenticated-call test suite | 4.7, 4.13, 8.30, 9.1, 9.11, 11.2, 15.2 | 4.7, 4.13, 9.11, 11.2 |
+| 28 | BR-SEC-001 | Secrets and security hygiene | Startup secret validation; encryption-at-rest for credentials/tokens; redaction filter; Hygiene_CI secret scan | 1.3, 1.4, 4.2, 4.3, 4.9, 6.10, 8.30, 11.2, 15.2, 15.4 | 1.4, 4.2, 4.3, 4.9, 11.2, 15.4 |
+| 29 | BR-INJ-001 | Prompt injection, SSRF and untrusted content | Security Model prompt-injection and SSRF subsections; untrusted-data tagging; adversarial test suite | 6.5, 6.6, 7.7, 8.14, 8.31 | 6.6, 8.14 |
 | 30 | BR-APPR-001 | Risk-classified approvals | `approvals` table; RBAC and Approval Model section; risk-classification table; separation-of-duties check | 5.1, 5.13, 9.6 | none |
 | 31 | BR-KILL-001 | Global kill switch | `kill_switch_state` table; Kill Switch section; Redis-mirrored hot-path check | 5.1, 5.12, 9.6 | none |
 | 32 | BR-AUD-001 | Audit log | `audit_log` table with restricted database role; indexed query path for BR-AUD-001.3's latency target | 4.4, 4.8, 9.10, 15.2 | 4.8, 9.10 |
@@ -44,20 +44,20 @@ Do not edit by hand. Regenerate with `python scripts/gen_traceability.py`.
 | 37 | BR-UI-001 | Dashboard experience | `loom-console` component list; Decision 7; uniform response envelope (D-13 fix); provider/credential management UI | 4.3, 9.1, 9.3, 9.4, 9.6, 9.10, 9.11, 12.3, 12.4 | 4.3, 9.10, 9.11 |
 | 38 | BR-GOV-001 | Governance Rulebook and CI hygiene | `.agents/` Rulebook structure; Hygiene_CI checks (em-dash, root allow-list, line/function limits, env-var access, router layering); dependency register | 1.2, 1.3, 1.4, 3.2, 4.15, 4.16 | 1.2, 1.4, 4.15, 4.16 |
 | 39 | BR-LIC-001 | Original code and licensing | Stack Research and Decision section; dependency register table; license-scan Hygiene_CI step | 1.3, 1.4, 3.1, 3.2 | 1.4 |
-| 40 | BR-DOC-001 | Documentation | OpenAPI auto-generation; ADR list below; documentation index (tracked as a deliverable, not a design artifact itself) | 2.1, 2.2, 3.1, 3.3, 11.5, 11.8, 15.5 | 2.2, 3.3, 15.5 |
+| 40 | BR-DOC-001 | Documentation | OpenAPI auto-generation; ADR list below; documentation index (tracked as a deliverable, not a design artifact itself) | 2.1, 2.2, 3.1, 3.3, 8.29, 11.5, 11.8, 15.5 | 2.2, 3.3, 15.5 |
 | 41 | BR-ACC-001 | Live acceptance | Testing Strategy's live acceptance and failure-injection scenarios; D-01 to D-13 regression suite | 2.3, 2.4, 11.6, 11.7, 11.8, 15.5 | 2.3, 2.4, 11.7, 15.5 |
 | 42 | BR-PERF-001 | Reliability and performance targets | Reference_Deployment capacity assumptions; connection pooling in `loom-api`; event-delivery latency target tied to Redis pub/sub design | 11.4, 14.5, 15.3, 15.4 | 11.4, 14.5, 15.4 |
 | 43 | BR-REL-001 | Release and migration strategy | Migration strategy's backup-before-migrate rule; roadmap sequencing (Task_Registry/Redis/governance before feature work) is a planning concern carried into tasks.md | 1.1, 1.5, 2.1, 4.6 | 1.5, 4.6 |
-| 44 | BR-SKILL-001 | Skill registry and validation | `skills`/`skill_versions`/`skill_resources` tables; Skill Routing Algorithm's validator; Property 12, Property 13; Security Model's untrusted-Skill subsection | 6.13, 6.14, 6.15, 8.19, 8.20, 8.21, 15.1, 15.4 | 6.14, 6.15, 8.21, 15.4 |
+| 44 | BR-SKILL-001 | Skill registry and validation | `skills`/`skill_versions`/`skill_resources` tables; Skill Routing Algorithm's validator; Property 12, Property 13; Security Model's untrusted-Skill subsection | 6.13, 6.14, 6.15, 8.19, 8.20, 8.21, 8.31, 15.1, 15.4 | 6.14, 6.15, 8.21, 15.4 |
 | 45 | BR-PRESET-001 | Model presets | `presets`/`preset_skills` tables; `loom-console` presets view; versioned-config retention pattern reused from `workspace_configs` | 6.13 | none |
 | 46 | BR-ROUTE-001 | Orchestrator skill routing | `route_skills` function under Skill Routing Algorithm; Property 14, Property 15; `skill_activations` table | 6.16, 6.17, 6.18 | 6.17, 6.18 |
 | 47 | BR-SWARM-002 | Swarm decisions extended to presets and skills | `compute_swarm_plan` extension; `plan_versions` combined recording; reuses Property 7 and Property 14 | 6.16, 8.26 | none |
 | 48 | BR-LEARN-001 | Skill effectiveness learning | `skill_outcomes` table; meta-skill `pending` Skill_Version gate; Property 15's approval-gating half | 6.18, 10.9, 10.10 | 6.18, 10.10 |
-| 49 | BR-SKILLMCP-001 | Skill MCP tools | `skills` MCP tool group (`list_skills`, `describe_skill`, `load_resource`); Property 16 | 8.17, 8.18, 8.19 | 8.18 |
+| 49 | BR-SKILLMCP-001 | Skill MCP tools | `skills` MCP tool group (`list_skills`, `describe_skill`, `load_resource`); Property 16 | 8.17, 8.18, 8.19, 8.31 | 8.18 |
 | 50 | BR-SKILLUI-001 | Skill and preset dashboard views | `loom-console` skills/presets views; Skill_Activation list view | 9.13, 9.14, 15.1 | 9.14 |
 | 51 | BR-STRUCT-001 | Flat component folder layout | Repository Layout section; `hygiene/check_layout.py` | 4.1, 4.15, 4.16 | 4.1, 4.15, 4.16 |
 | 52 | BR-SONAR-001 | Static analysis quality gate | Static Analysis and Quality Gate section; `docker-compose.sonar.yml`; `scripts/verification/sonar_scan.py` | 4.18, 4.19, 4.20, 9.17 | 4.18, 4.19 |
-| 53 | BR-IDE-001 | Console as an in-browser IDE and project manager | IDE Workspace section; specialist role registry; MCP tool catalog table | 8.23, 8.24, 8.25, 8.26, 8.27, 9.16, 9.17, 9.18, 9.19, 9.20, 9.21, 13.1, 13.2, 13.3, 13.4, 13.5 | 8.23, 8.24, 8.25, 8.27, 9.18, 9.21, 13.5 |
+| 53 | BR-IDE-001 | Console as an in-browser IDE and project manager | IDE Workspace section; specialist role registry; MCP tool catalog table | 8.23, 8.24, 8.25, 8.26, 8.27, 9.16, 9.17, 9.18, 9.19, 9.20, 9.21, 13.1 | 8.23, 8.24, 8.25, 8.27, 9.18, 9.21 |
 
 ## Task index
 
@@ -173,6 +173,9 @@ Do not edit by hand. Regenerate with `python scripts/gen_traceability.py`.
 | 8.26 | Wire orchestrator role allocation for the IDE roles |
 | 8.27 | Write integration tests for the new IDE MCP tool groups |
 | 8.28 | Checkpoint - Ensure all tests pass and the Sonar quality gate passes |
+| 8.29 | Phase 0 Reality Audit, ADR-010/011/012 Ratification, and IDE Pruning Manifest |
+| 8.30 | Implement Credential-Scoped Execution Cells and CetusGuard Socket Hardening (Phase 1) |
+| 8.31 | Harden Zero-IDE Streamable HTTP loom-mcp and CaMeL / AST10 Security (Phase 2 & 3) |
 | 9.1 | Build the console shell and global design system |
 | 9.2 | Implement the Git backend and git tool group |
 | 9.3 | Build the global Command Center dashboard view |
@@ -188,11 +191,11 @@ Do not edit by hand. Regenerate with `python scripts/gen_traceability.py`.
 | 9.13 | Build the skills, presets, and skill-activations dashboard views |
 | 9.14 | Write console tests for the skills and presets views |
 | 9.15 | Checkpoint - Ensure skills/presets views and tests pass |
-| 9.16 | Build the IDE editor, file tree, and cross-file search views |
-| 9.17 | Build the IDE diff view, problems panel, and Sonar findings panel |
-| 9.18 | Build the IDE multi-tab terminal and test runner views |
-| 9.19 | Build the IDE browser preview, screenshot capture, and command palette |
-| 9.20 | Build the orchestrator chat (project-manager) view |
+| 9.16 | Build the Project Autopilot Read-Only Artifact & Diff Inspector (Zero Manual IDE) |
+| 9.17 | Build the Artifact Inspector Diff, Problems, and Sonar Evidence Panel |
+| 9.18 | Build the Multi-Tab Container Log Streamer and Test Evidence Runner |
+| 9.19 | Build the Sandbox App Preview, Screenshot Evidence Capture, and Command Palette |
+| 9.20 | Build the Project Autopilot Orchestrator Cockpit (Swarm Roster, Message Board, Trajectory Graph) |
 | 9.21 | Write console tests for the IDE views |
 | 9.22 | Checkpoint - Ensure M8 IDE workbench tests and hygiene pass |
 | 10.1 | Implement the Knowledge_Store |
@@ -221,12 +224,7 @@ Do not edit by hand. Regenerate with `python scripts/gen_traceability.py`.
 | 12.4 | Build Parallel Swarm Map and per-workspace resource/budget throttling |
 | 12.5 | Write property and integration tests for worktree isolation and merge queue |
 | 12.6 | Checkpoint - Ensure M11 multi-workspace orchestration tests and hygiene pass |
-| 13.1 | Implement containerized Language Server Protocol (LSP) bridge |
-| 13.2 | Build Inline AI Ghost-Diff and Composer inside IDE Workbench |
-| 13.3 | Implement interactive DAP Debugger panel |
-| 13.4 | Enhance Live Browser Preview with responsive device frames and DOM-to-Task capture |
-| 13.5 | Write unit and integration tests for LSP, inline-edit, and DAP bridges |
-| 13.6 | Checkpoint - Ensure M12 IDE intelligence tests and hygiene pass |
+| 13.1 | [RETIRED] External IDE plugins, LSP, DAP, and inline ghost-diff editors permanently removed |
 | 14.1 | Implement AST symbol indexing and hybrid BM25 + pgvector codebase graph |
 | 14.2 | Implement smart multi-provider model router and cost/latency fallback chains |
 | 14.3 | Build Self-Healing CI/CD & PR Autopilot |

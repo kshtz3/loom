@@ -569,6 +569,26 @@ Ordering principles:
   - [x] 8.28 Checkpoint - Ensure all tests pass and the Sonar quality gate passes
     - Ensure all tests pass, the Hygiene_CI checks pass and the Sonar quality gate passes for the files changed in this milestone, ask the user if questions arise.
 
+  - [~] 8.29 Phase 0 Reality Audit, ADR-010/011/012 Ratification, and IDE Pruning Manifest
+    - Perform read-only audit of all services (`loom-api`, `loom-gateway`, `loom-mcp`, `loom-agent`, `loom-console`, `loom-common`), migrations, and live Railway deployment contracts; produce `docs/IMPLEMENTATION_AUDIT.md`, `docs/ARCHITECTURE_GAPS.md`, and `docs/CONSOLIDATION_PLAN.md`
+    - Ratify `ADR-010` (React + TypeScript + Vite + `openapi-typescript` + `fetch()`-based authenticated SSE superseding `ADR-005`), `ADR-011` (zero external IDE integrations & M12 retirement), and `ADR-012` (Credential-Scoped Execution Cells + `CetusGuard`)
+    - _Prerequisites: 8.28_
+    - _Requirements: 1.3, 40.1_
+
+  - [~] 8.30 Implement Credential-Scoped Execution Cells and CetusGuard Socket Hardening (Phase 1)
+    - Provision an isolated `--internal` Docker bridge network, independent Valkey RPM/TPM/cost quota ledger, and Project/Role ACLs per API key/pool (zero silent cross-project fallback)
+    - Harden ephemeral worker containers (`--cap-drop=ALL`, `--security-opt=no-new-privileges:true`, `--user 10001:10001`, `--read-only`, `--tmpfs /tmp:rw,noexec,nosuid,size=64m`, `seccomp=RuntimeDefault`, `gVisor (runsc)` where supported) with zero plaintext provider keys inside
+    - Implement `loom-gateway` 7-step fail-closed Gatehouse proxy (out-of-band caller verification, reviewed host/path/method catalog, vault secret swap, fail-closed pre-log audit, redirect stripping, response secret-echo screening, post-call accounting)
+    - Replace `Tecnativa/docker-socket-proxy <= 0.5.0` (`CVE-2026-78122`) with `CetusGuard` mTLS + default-deny ABNF allowlist
+    - _Prerequisites: 8.29_
+    - _Requirements: 16.8, 27.6, 28.1, 28.3_
+
+  - [~] 8.31 Harden Zero-IDE Streamable HTTP loom-mcp and CaMeL / AST10 Security (Phase 2 & 3)
+    - Enforce Streamable HTTP only on `loom-mcp` (reject legacy HTTP+SSE), Layer 1 scoped per-client API keys (and OAuth 2.1 CIMD + PKCE `S256`), RFC 8707 `resource`/`aud` binding, zero token passthrough, `HTTP 403` bad-`Origin` rejection, SSRF IP blocklist, and SHA-256 hashed tool pinning
+    - Implement CaMeL-inspired Dual-LLM privilege separation (Quarantined read-only Explorer emitting strict Pydantic schemas tagged `provenance=untrusted_repo`) and OWASP AST10 skill pinning (SHA-256 content hashes, blocking AST05 runtime URL fetches, downward-only subagent attenuation `P_child <= P_parent`)
+    - _Prerequisites: 8.24, 8.30_
+    - _Requirements: 18.1, 18.2, 29.1, 44.4, 49.2_
+
 - [ ] 9. M8: Dashboard (shell, global and project dashboards, Kanban, Git, terminal and files, screenshots)
   - [x] 9.1 Build the console shell and global design system
     - React + TypeScript + Vite SPA built via multi-stage Dockerfile into nginx; exposes `/views/index.json` or typed route manifest; login screen, header and page title show Loom
@@ -678,34 +698,34 @@ Ordering principles:
     - Run `npm run build && npm test`, `python -m hygiene.run_all`, and `loom-api` skill router tests
     - _Prerequisites: 9.13, 9.14_
 
-  - [~] 9.16 Build the IDE editor, file tree, and cross-file search views
-    - Backend (`loom-api/src/routers/ide.py` + `loom-mcp` `editor`/`files`): project-scoped file tree, file read/write/format endpoints bridged to `editor` MCP tools with path validator and audit logging, plus `GET /api/projects/{id}/files/search` backed by ripgrep/files.search
-    - Frontend (`loom-console/src/views/ide-workbench.tsx` + `ide-editor.tsx`): CodeMirror 6 editor with syntax highlighting by extension, collapsible workspace file tree, open-file tabs with dirty indicator, and cross-file regex/text search panel
+  - [~] 9.16 Build the Project Autopilot Read-Only Artifact & Diff Inspector (Zero Manual IDE)
+    - Backend (`loom-api/src/routers/ide.py`, `files.py`): project-scoped read-only file tree, file viewer, and cross-file search (`files.search`) with path validator and audit logging (no LSP, DAP, or external IDE bridges per `ADR-011`)
+    - Frontend (`loom-console/src/views/ide-workbench.tsx`): slide-over Read-Only Artifact Inspector drawer inside Project Autopilot (`/projects/:id`) displaying syntax-highlighted file contents, Git diffs, and search results for human supervision of autonomous agents
     - _Prerequisites: 8.24, 9.1, 9.8_
     - _Requirements: 53.1_
 
-  - [~] 9.17 Build the IDE diff view, problems panel, and Sonar findings panel
+  - [~] 9.17 Build the Artifact Inspector Diff, Problems, and Sonar Evidence Panel
     - Backend (`loom-api/src/routers/ide.py`): expose `/api/projects/{id}/quality/findings` aggregating `quality.lint`, `quality.type_check`, and `quality.sonar_scan` results grouped by file and severity
-    - Frontend (`loom-console/src/views/ide-workbench.tsx`): reuse `diff-viewer.tsx` (task 9.7) for inline/tabbed Git diff inspection and add bottom Problems + Sonar Findings tabs with click-to-jump to file and line
+    - Frontend (`loom-console/src/views/ide-workbench.tsx`): reuse `diff-viewer.tsx` (task 9.7) and add read-only Problems + Sonar Evidence tabs for the 4-gate verification audit
     - _Prerequisites: 8.24, 9.7, 9.16_
     - _Requirements: 53.1, 52.2_
 
-  - [~] 9.18 Build the IDE multi-tab terminal and test runner views
-    - Backend (`loom-api/src/routers/terminal.py`, `ide.py`): support multiple concurrent container-scoped terminal sessions per user/project and expose `/api/projects/{id}/tests/discover|run|results` backed by `tests` MCP tools
-    - Frontend (`loom-console/src/views/ide-workbench.tsx`, `terminal-view.tsx`): multi-tab xterm.js terminal strip inside IDE bottom dock plus interactive Test Runner panel showing suite tree, pass/fail badges, duration, and failure output
+  - [~] 9.18 Build the Multi-Tab Container Log Streamer and Test Evidence Runner
+    - Backend (`loom-api/src/routers/terminal.py`, `ide.py`): container-scoped session logs and `/api/projects/{id}/tests/discover|run|results` backed by `tests` MCP tools
+    - Frontend (`loom-console/src/views/ide-workbench.tsx`, `terminal-view.tsx`): multi-tab xterm.js log/terminal viewer and Test Evidence panel showing suite pass/fail, coverage, and real stdout
     - _Prerequisites: 8.24, 9.8, 9.16_
     - _Requirements: 53.1, 24.1_
 
-  - [~] 9.19 Build the IDE browser preview, screenshot capture, and command palette
-    - Backend (`loom-api/src/routers/ide.py`): expose `build_run.start_app`, `build_run.logs`, `browser.navigate`, and `browser.screenshot` bridged to `screenshots.store` so live sandbox app previews can be launched and captured into project screenshot collections
-    - Frontend (`loom-console/src/views/ide-preview.tsx`, `command-palette.tsx`): split-pane live sandbox preview iframe/screenshot frame with console logs, one-click Capture to Evidence, and `Ctrl+K` Command Palette fuzzy-indexing routes, workspaces, themes, and MCP tool catalog
+  - [~] 9.19 Build the Sandbox App Preview, Screenshot Evidence Capture, and Command Palette
+    - Backend (`loom-api/src/routers/ide.py`): expose `build_run.start_app`, `build_run.logs`, `browser.navigate`, and `browser.screenshot` bridged to `screenshots.store`
+    - Frontend (`loom-console/src/views/ide-preview.tsx`, `command-palette.tsx`): live sandbox preview frame with Capture-to-Evidence action and `Ctrl+K` Command Palette over the 4 consolidated surfaces (`/command`, `/projects/:id`, `/approvals`, `/governance`)
     - _Prerequisites: 8.24, 9.9, 9.16_
     - _Requirements: 53.1_
 
-  - [~] 9.20 Build the orchestrator chat (project-manager) view
-    - Backend (`loom-api/src/routers/missions.py`, `operations.py`): expose Mission chat stream combining `plan_versions`, `agent_messages`, and specialist role allocations (`8.23`, `8.26`), plus `POST /api/missions` objective submission
-    - Frontend (`loom-console/src/views/orchestrator-view.tsx`): real-time Project Manager chat showing structured Mission plan cards, assigned specialist roles/models, live progress updates, and objective composer with workspace & autonomy mode selectors
-    - _Prerequisites: 8.23, 8.26, 9.1_
+  - [~] 9.20 Build the Project Autopilot Orchestrator Cockpit (Swarm Roster, Message Board, Trajectory Graph)
+    - Backend (`loom-api/src/routers/missions.py`, `operations.py`): expose `fetch()`-based authenticated SSE (`Authorization: Bearer` + `Last-Event-ID`) streaming `plan_versions`, `agent_messages`, and 13-role SDLC allocations (`8.23`, `8.26`) plus `POST /api/missions`
+    - Frontend (`loom-console/src/views/orchestrator-view.tsx`): unified 3-pane Project Autopilot cockpit with Objective/DAG brief, live Swarm Roster, Append-Only Agent Message Board, Interactive Trajectory Graph, and `openapi-typescript`/`openapi-fetch` typed client (zero mocked UI state)
+    - _Prerequisites: 8.23, 8.26, 9.1, 8.29_
     - _Requirements: 53.2_
 
   - [ ]* 9.21 Write console tests for the IDE views
@@ -856,39 +876,11 @@ Ordering principles:
     - Run `docker exec loom-api python -m pytest`, `npm run build && npm test` in `loom-console`, and `python -m hygiene.run_all`
     - _Prerequisites: 12.3, 12.4, 12.5_
 
-- [ ] 13. M12: Deep IDE Intelligence (LSP, Inline AI Ghost-Diffs, DAP Debugger & Live Preview)
-  - [ ] 13.1 Implement containerized Language Server Protocol (LSP) bridge
-    - Backend (`loom-api/src/ide/lsp_bridge.py`, `routers/ide.py`): WebSocket JSON-RPC proxy routing LSP requests (`textDocument/definition`, `hover`, `completion`, `publishDiagnostics`) to containerized language servers (`pyright`, `typescript-language-server`, `gopls`) scoped strictly to project worktrees
-    - Frontend (`loom-console/src/views/ide-editor.tsx`): connect CodeMirror 6 LSP client plugin for live inline squiggles, hover type tooltips, symbol outline, and Ctrl+Click go-to-definition
-    - _Prerequisites: 9.16_
-    - _Requirements: 53.1, 24.1_
-
-  - [ ] 13.2 Build Inline AI Ghost-Diff and Composer inside IDE Workbench
-    - Backend (`loom-api/src/routers/ide.py`, `loom-gateway`): expose `POST /api/projects/{id}/ide/inline-edit` streaming targeted multi-hunk diffs from the active coding Model_Preset using open-file + selection + LSP diagnostics context
-    - Frontend (`loom-console/src/views/ide-editor.tsx`): `Ctrl+I` inline prompt bar over selected code rendering unified ghost-diff hunks with per-hunk Accept / Reject / Retry actions and audit logging
-    - _Prerequisites: 9.16, 13.1_
-    - _Requirements: 53.1, 18.6_
-
-  - [ ] 13.3 Implement interactive DAP Debugger panel
-    - Backend (`loom-api/src/ide/dap_bridge.py`, `routers/ide.py`): Debug Adapter Protocol proxy (`debugpy`, `node-debug2`) inside project sandbox containers with breakpoints, step-over/into/out, stack frames, and variable evaluation gated by project scope
-    - Frontend (`loom-console/src/views/ide-debugger.tsx`): IDE bottom/side Debugger dock with gutter breakpoint toggles, call stack tree, watch expressions, and debug console
-    - _Prerequisites: 9.18, 13.1_
-    - _Requirements: 53.1, 24.1_
-
-  - [ ] 13.4 Enhance Live Browser Preview with responsive device frames and DOM-to-Task capture
-    - Backend (`loom-api/src/routers/ide.py`, `screenshots`): add hot-reload proxy detection, console/network error capture from sandboxed headless browser, and one-click `POST /api/projects/{id}/screenshots/to-task` creating a linked UI fix Task with DOM selector + screenshot Evidence
-    - Frontend (`loom-console/src/views/ide-preview.tsx`): mobile/tablet/desktop viewport switcher (`375px`, `768px`, `1280px`), live console/network drawer, and Capture-to-Task action
-    - _Prerequisites: 9.19_
-    - _Requirements: 53.1, 25.1, 25.4_
-
-  - [ ]* 13.5 Write unit and integration tests for LSP, inline-edit, and DAP bridges
-    - Verify path traversal rejection on LSP/DAP URIs, inline-edit streaming envelope, and DAP session cleanup on container stop
-    - _Prerequisites: 13.1, 13.2, 13.3, 13.4_
-    - _Requirements: 53.1, 18.2_
-
-  - [ ] 13.6 Checkpoint - Ensure M12 IDE intelligence tests and hygiene pass
-    - Run `npm run build && npm test`, `docker exec loom-api python -m pytest`, and `python -m hygiene.run_all`
-    - _Prerequisites: 13.5_
+- [ ] 13. M12: [RETIRED per ADR-011] Deep IDE Intelligence
+  - [x] 13.1 [RETIRED] External IDE plugins, LSP, DAP, and inline ghost-diff editors permanently removed
+    - Per `ADR-011`, all VS Code/Cursor/JetBrains/ACP integrations, LSP bridges, DAP debuggers, and manual browser IDE editors are retired; external clients connect solely via Streamable HTTP `loom-mcp` (`8.31`) and Loom Console provides read-only Artifact & Diff Inspection (`9.16`–`9.19`)
+    - _Prerequisites: 8.29, 8.31_
+    - _Requirements: 53.1_
 
 - [ ] 14. M13: Semantic Codebase Graph, Smart Multi-Provider Routing & Self-Healing CI
   - [ ] 14.1 Implement AST symbol indexing and hybrid BM25 + pgvector codebase graph
@@ -949,7 +941,7 @@ Ordering principles:
 
   - [ ] 15.5 Finalize M14 production readiness report and full regression gate
     - Re-run full live acceptance, chaos, security, traceability, and `hygiene.run_all` checks across M0-M14 and update `docs/ACCEPTANCE_REPORT.md`
-    - _Prerequisites: 11.9, 12.6, 13.6, 14.6, 15.4_
+    - _Prerequisites: 11.9, 12.6, 13.1, 14.6, 15.4_
     - _Requirements: 40.5, 41.6_
 
 ## Notes
@@ -1022,6 +1014,9 @@ Ordering principles:
     { "id": 54, "tasks": ["8.25", "8.26"] },
     { "id": 55, "tasks": ["8.27"] },
     { "id": 56, "tasks": ["8.28"] },
+    { "id": 56.5, "tasks": ["8.29"] },
+    { "id": 56.6, "tasks": ["8.30"] },
+    { "id": 56.7, "tasks": ["8.31"] },
     { "id": 57, "tasks": ["9.1", "9.2"] },
     { "id": 58, "tasks": ["9.3", "9.4"] },
     { "id": 59, "tasks": ["9.5", "9.6", "9.7"] },
@@ -1056,10 +1051,7 @@ Ordering principles:
     { "id": 88, "tasks": ["12.2", "12.4"] },
     { "id": 89, "tasks": ["12.5"] },
     { "id": 90, "tasks": ["12.6"] },
-    { "id": 91, "tasks": ["13.1", "13.4"] },
-    { "id": 92, "tasks": ["13.2", "13.3"] },
-    { "id": 93, "tasks": ["13.5"] },
-    { "id": 94, "tasks": ["13.6"] },
+    { "id": 91, "tasks": ["13.1"] },
     { "id": 95, "tasks": ["14.1", "14.2"] },
     { "id": 96, "tasks": ["14.3", "14.4"] },
     { "id": 97, "tasks": ["14.5"] },
