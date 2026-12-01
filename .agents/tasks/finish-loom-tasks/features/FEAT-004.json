@@ -1,0 +1,23 @@
+{
+    "id":  "FEAT-004",
+    "type":  "feat",
+    "description":  "Task 8.31 (depends on FEAT-003): loom-mcp Streamable HTTP only, scoped API keys and OAuth 2.1 CIMD+PKCE S256, RFC 8707 aud binding, zero token passthrough, bad-Origin 403, SSRF blocklist, SHA-256 tool pinning at startup; CaMeL quarantined read-only Explorer with provenance=untrusted_repo, AST10 skill pinning, AST05 URL-fetch block, downward-only attenuation.",
+    "status":  "completed",
+    "steps":  [
+                  "Audit loom-mcp/src/lib/{auth,http_security,pinning,scope}.py and server.py against each clause; list gaps.",
+                  "Implement missing clauses with tests in loom-mcp/tests.",
+                  "Audit loom-api/src/skills and loom-mcp/src/spawn for pinning and attenuation; implement gaps with tests (loom-api/tests/test_skill_ast10.py, test_spawn_guard.py).",
+                  "Tick 8.31."
+              ],
+    "acceptance_criteria":  [
+                                "Legacy HTTP+SSE rejected, bad Origin returns 403, token passthrough rejected",
+                                "P_child \u003c= P_parent enforced"
+                            ],
+    "verification":  [
+                         "python -m pytest loom-mcp/tests tests/security -q -p no:cacheprovider (env and --basetemp)",
+                         "docker exec loom-api python -m pytest /app/tests -q -p no:cacheprovider",
+                         "python -m hygiene.run_all"
+                     ],
+    "blocked_reason":  null,
+    "findings":  "Audit: Streamable HTTP only (legacy /sse,/messages 404), Origin 403, RFC 8707 aud/resource, no token passthrough, startup+list_tools SHA-256 pinning, AST10 skill pinning, AST05 URL block, quarantined Explorer, session-token attenuation were already implemented and tested. Added loom-mcp/src/lib/oauth.py + tests (CIMD via loom_common.ssrf, PKCE S256, redirect_uri, resource) and a 3-level attenuation test in test_spawn_guard.py. Results: loom-mcp 77 passed (host, --basetemp), tests/security 12 passed (PYTHONPATH=loom-agent\\src;loom-gateway\\src;loom-common\\src), loom-api 744 passed 1 skipped, hygiene 0 findings. Remaining: task 8.31a (serve OAuth authorization/metadata endpoints on loom-mcp). No migration, no new dependency."
+}

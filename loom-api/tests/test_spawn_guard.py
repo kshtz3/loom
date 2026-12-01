@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import delete, func, select
 
 from lib.db import session_scope
-from lib.exceptions import AuthenticationError, ScopeViolation, ValidationFailed
+from lib.exceptions import AuthenticationError, AuthorizationError, ScopeViolation, ValidationFailed
 from lib.leases import default_store
 from lib.timeutil import new_id, utcnow
 from models.agent import Agent, AgentRole
@@ -307,6 +307,19 @@ def test_sub_agent_cascade_stop_finishes_within_ten_seconds_and_depth_limit_hold
                 session_tokens.verify_session_token(token, client=valkey)
         assert time.monotonic() - started < CASCADE_STOP_SECONDS
         assert set(summary["stopped_agent_ids"]) == {child.agent.id, grandchild.agent.id}
+
+
+def test_spawn_attenuates_downward_only_across_levels(db_env: dict) -> None:
+    """P_child <= P_parent: a child cannot regain a group its parent dropped, at any level."""
+    with session_scope() as db:
+        parent = db.get(Agent, db_env["parent_id"])
+        child = _spawn(db, db_env, parent, db_env["parent_token"], ["files"])
+        assert set(child.claims.tool_groups) <= {"files", "git", "tasks"}
+        with pytest.raises(AuthorizationError):
+            _spawn(db, db_env, child.agent, child.token, ["files", "git"])
+        with pytest.raises(AuthorizationError):
+            _spawn(db, db_env, child.agent, child.token, ["tasks"])
+        assert db.scalar(select(func.count()).select_from(Agent).where(Agent.parent_agent_id == child.agent.id)) == 0
 
 
 def _usage_row(

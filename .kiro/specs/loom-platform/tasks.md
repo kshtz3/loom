@@ -631,11 +631,16 @@ Ordering principles:
     - _Prerequisites: 8.29_
     - _Requirements: 27.6, 28.3_
 
-  - [ ] 8.31 Harden Zero-IDE Streamable HTTP loom-mcp and CaMeL / AST10 Security (Phase 2 & 3)
+  - [x] 8.31 Harden Zero-IDE Streamable HTTP loom-mcp and CaMeL / AST10 Security (Phase 2 & 3)
     - Enforce Streamable HTTP only on `loom-mcp` (reject legacy HTTP+SSE), Layer 1 scoped per-client API keys (and OAuth 2.1 CIMD + PKCE `S256`), RFC 8707 `resource`/`aud` binding, zero token passthrough, `HTTP 403` bad-`Origin` rejection, SSRF IP blocklist, and SHA-256 hashed tool pinning
     - Implement CaMeL-inspired Dual-LLM privilege separation (Quarantined read-only Explorer emitting strict Pydantic schemas tagged `provenance=untrusted_repo`) and OWASP AST10 skill pinning (SHA-256 content hashes, blocking AST05 runtime URL fetches, downward-only subagent attenuation `P_child <= P_parent`)
     - _Prerequisites: 8.24, 8.30_
     - _Requirements: 18.1, 18.2, 29.1, 44.4, 49.2_
+    - Delivered: audit found Streamable-HTTP-only, Origin 403, RFC 8707 binding, zero passthrough, startup tool pinning, AST10 skill pinning, AST05 URL block, quarantined Explorer and downward attenuation already in place; added loom-mcp/src/lib/oauth.py (CIMD metadata fetch through the shared SSRF guard, PKCE S256, exact redirect_uri and resource checks) with loom-mcp/tests/test_oauth.py, and 	est_spawn_attenuates_downward_only_across_levels in loom-api/tests/test_spawn_guard.py. Verified: loom-mcp 77 passed, tests/security 12 passed, loom-api 744 passed 1 skipped, hygiene 0 findings.
+    - Open follow-up: the OAuth helpers are not yet served from an authorization endpoint or metadata route on loom-mcp; tracked as 8.31a.
+
+  - [ ] 8.31a Expose OAuth 2.1 authorization and protected-resource metadata endpoints on loom-mcp using lib/oauth.py (needs a code store and token issuance design)
+    - _Prerequisites: 8.31_
 
   - [x] 8.32 Execute Phase 0 De-IDE Pruning Manifest and Layer 1 McpApiKey / OAuth 2.1 Auth
     - Remove remaining legacy `/ide` (`ide-workbench.tsx`), `loom-mcp/src/ide/` (`tools.py`, `exec_tools.py`), and IDE-coupled references in `loom-api/src/orchestrator/policy.py` per `ADR-011` and `docs/CONSOLIDATION_PLAN.md`
