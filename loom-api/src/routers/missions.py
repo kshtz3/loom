@@ -16,8 +16,18 @@ def list_missions(request: Request, project_id: str | None = None, db: Session =
 
 
 @router.post("", summary="Submit a new mission")
-def submit_mission(body: MissionIn, db: Session = Depends(get_db)) -> dict:
-    return missions.submit(db, body)
+def submit_mission(body: MissionIn, request: Request, db: Session = Depends(get_db)) -> dict:
+    return missions.submit(db, body, request.state.principal.user_id)
+
+
+@router.get("/{mission_id}/plan-versions", summary="Plan iterations of a mission, oldest first")
+def mission_plan_versions(mission_id: str, db: Session = Depends(get_db)) -> list[dict]:
+    return missions.plan_versions(db, mission_id)
+
+
+@router.get("/{mission_id}/roster", summary="Specialist role allocations and assigned agents of a mission")
+def mission_roster(mission_id: str, db: Session = Depends(get_db)) -> dict:
+    return missions.roster(db, mission_id)
 
 
 @router.get("/{mission_id}", summary="Get mission details")

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from config import settings
 from lib.exceptions import ConflictError, NotFoundError, ValidationFailed
 from lib.timeutil import iso, new_id, utcnow
+from models.agent import Agent
 from models.comms import AgentMessage
 from models.coordination import Approval
 from models.credential import CredentialPool
@@ -180,6 +181,9 @@ def visible_project_ids(db: Session, principal: Principal) -> set[str] | None:
 
 def project_of_record(db: Session, table: str, record_id: str) -> str | None:
     """The project that owns a task, mission, run or credential pool, or None when it is unknown."""
+    if table == "agents":
+        owner = func.coalesce(Agent.project_id, Agent.home_project_id)
+        return db.scalar(select(owner).where(Agent.id == record_id))
     model = _OWNED_MODELS.get(table)
     if model is None:
         return None

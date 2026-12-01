@@ -32,6 +32,7 @@ MAX_BODY_SCAN_BYTES = 1_000_000
 # Routes addressed by the id of a project-owned record: (path pattern, owning table name).
 _OWNED_PATHS = (
     (re.compile(r"^/api/tasks/([^/]+)"), "tasks"),
+    (re.compile(r"^/api/agents/([^/]+)"), "agents"),
     (re.compile(r"^/api/missions/([^/]+)"), "missions"),
     (re.compile(r"^/api/runs/([^/]+)"), "runs"),
     (re.compile(r"^/api/credential-pools/([^/]+)"), "credential_pools"),

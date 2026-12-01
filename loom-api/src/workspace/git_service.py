@@ -114,6 +114,18 @@ def stage(db: Session, project_id: str, file_paths: list[str], task_id: str | No
     return {"project_id": project_id, "staged": safe}
 
 
+def unstage(db: Session, project_id: str, file_paths: list[str], task_id: str | None = None) -> dict[str, Any]:
+    """Remove files from the index and keep their working tree changes."""
+    cwd = _resolve_repo_dir(db, project_id, task_id)
+    if not file_paths:
+        raise ValidationFailed("paths must not be empty", field="paths")
+    safe = [_safe_relative(cwd, p) for p in file_paths]
+    proc = _run_git(cwd, "restore", "--staged", "--", *safe)
+    if proc.returncode != 0:
+        _git_ok(cwd, "rm", "--cached", "-r", "--", *safe)
+    return {"project_id": project_id, "unstaged": safe}
+
+
 def commit(
     db: Session,
     project_id: str,

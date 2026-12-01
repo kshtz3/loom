@@ -14,7 +14,7 @@ from lib.schemas import AgentAction, TaskIn, TaskPatch
 from rbac import accounts
 from registry import service as registry
 from registry.transitions import STATUSES
-from services import claims, runs, tasks
+from services import claims, task_detail, tasks
 from services.serialize import task_json
 
 router = APIRouter(prefix="/api", tags=["tasks"])
@@ -72,6 +72,17 @@ class ClaimOut(TaskOut):
 
 class TaskDetailOut(TaskOut):
     runs: list[dict[str, Any]] = []
+    dependencies: list[dict[str, Any]] = []
+    subtasks: list[dict[str, Any]] = []
+    parent: dict[str, Any] | None = None
+    mission: dict[str, Any] | None = None
+    evidence: list[dict[str, Any]] = []
+    gates: list[dict[str, Any]] = []
+    missing_criteria: list[str] = []
+    git: dict[str, Any] = {}
+    screenshots: list[dict[str, Any]] = []
+    messages: list[dict[str, Any]] = []
+    attempts_log: list[dict[str, Any]] = []
 
 
 class EvidenceOut(BaseModel):
@@ -110,10 +121,9 @@ def create_task(body: TaskIn, request: Request, db: Session = Depends(get_db)) -
     return task_json(tasks.create(db, body, _actor(request)))
 
 
-@router.get("/tasks/{task_id}", summary="Read one task with its runs")
+@router.get("/tasks/{task_id}", summary="Read one task with relations, evidence, gates, Git links and message trail")
 def get_task(task_id: str, db: Session = Depends(get_db)) -> TaskDetailOut:
-    row = tasks.get(db, task_id)
-    return {**task_json(row), "runs": runs.list_runs(db, None, None, task_id, 50)}
+    return task_detail.detail(db, tasks.get(db, task_id))
 
 
 @router.patch("/tasks/{task_id}", summary="Update the editable fields of a task")
@@ -126,6 +136,7 @@ def claim(task_id: str, body: AgentAction, db: Session = Depends(get_db)) -> Cla
     return claims.claim(db, task_id, body.agent_id)
 
 
+@router.patch("/tasks/{task_id}/transition", summary="Move a task to another status; refusals carry a structured code")
 @router.post("/tasks/{task_id}/transition", summary="Move a task to another status along the state machine")
 def transition(task_id: str, body: TransitionIn, request: Request, db: Session = Depends(get_db)) -> TaskOut:
     return tasks.move(db, task_id, body.status, _actor(request), body.note)

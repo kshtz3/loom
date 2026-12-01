@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from git import conflicts
 from lib.db import get_db
 from models.work import Task
-from workspace import git_service
+from workspace import git_service, worktrees
 
 router = APIRouter(prefix="/api/projects/{project_id}/git", tags=["git"])
 
@@ -110,6 +110,16 @@ def git_diff(project_id: str, task_id: str | None = None, path: str = "", db: Se
 @router.post("/stage", summary="Stage files in a project worktree")
 def git_stage(project_id: str, body: StageIn, db: Session = Depends(get_db)) -> dict:
     return git_service.stage(db, project_id, body.paths, body.task_id)
+
+
+@router.post("/unstage", summary="Unstage files in a project worktree")
+def git_unstage(project_id: str, body: StageIn, db: Session = Depends(get_db)) -> dict:
+    return git_service.unstage(db, project_id, body.paths, body.task_id)
+
+
+@router.get("/worktrees", summary="Active task worktrees of a project for the worktree switcher")
+def git_worktrees(project_id: str, db: Session = Depends(get_db)) -> list[dict]:
+    return worktrees.switcher(db, project_id)
 
 
 @router.post("/commit", summary="Create a git commit in a project worktree")

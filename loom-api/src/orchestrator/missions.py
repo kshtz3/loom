@@ -8,9 +8,9 @@ from sqlalchemy.orm import Session
 from lib.exceptions import NotFoundError
 from lib.schemas import MissionIn, ProjectPatch
 from services.serialize import mission_json, run_json, task_json
-from lib.timeutil import new_id
+from lib.timeutil import iso, new_id
 from models.run import Run
-from models.work import Mission, Task
+from models.work import Mission, PlanVersion, Task
 from rbac import accounts
 from services import events, projects, settings_store, tasks
 from workflow import checkpoints
@@ -56,6 +56,28 @@ def detail(db: Session, mission_id: str) -> dict[str, Any]:
         "blockers": [task_json(t) for t in items if t.status in ("failed", "blocked")],
         "active_runs": [run_json(r) for r in live],
     }
+
+
+def plan_versions(db: Session, mission_id: str) -> list[dict[str, Any]]:
+    """Plan iterations of one mission, oldest first, for the cockpit's trajectory view."""
+    row = get(db, mission_id)
+    query = select(PlanVersion).where(PlanVersion.mission_id == row.id, PlanVersion.project_id == row.project_id)
+    return [{"id": p.id, "version": p.version, "model": p.model, "inputs_summary": p.inputs_summary,
+             "rationale": p.rationale, "plan": p.plan_json or {}, "created_at": iso(p.created_at)}
+            for p in db.scalars(query.order_by(PlanVersion.version))]
+
+
+def roster(db: Session, mission_id: str) -> dict[str, Any]:
+    """Specialist role allocations of the latest plan version, plus the mission's assigned agents."""
+    row = get(db, mission_id)
+    latest = db.scalar(select(PlanVersion).where(PlanVersion.mission_id == row.id)
+                       .order_by(PlanVersion.version.desc()).limit(1))
+    plan = (latest.plan_json or {}) if latest is not None else {}
+    names = db.scalars(select(Task.assigned_agent_name).where(Task.mission_id == row.id,
+                                                              Task.assigned_agent_name != "").distinct())
+    return {"mission_id": row.id, "plan_version": latest.version if latest is not None else None,
+            "role_allocations": plan.get("role_allocations", []), "swarm_plan": plan.get("swarm_plan"),
+            "assigned_agents": sorted(names)}
 
 
 def list_missions(db: Session, project_id: str | None, allowed: set[str] | None = None) -> list[dict]:

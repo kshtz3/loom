@@ -1,11 +1,13 @@
 """Agent registry and controls."""
-from fastapi import APIRouter, Depends
+from typing import Any
+
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from lib.db import get_db
 from lib.schemas import AgentIn, AgentPatch
-from services import agents, messages, tasks
+from services import agent_control, agents, messages, tasks
 from swarm import spawn_guard
 
 router = APIRouter(prefix="/api/agents", tags=["agents"])
@@ -40,6 +42,20 @@ class StopSubAgentsOut(BaseModel):
     parent_agent_id: str
     stopped_agent_ids: list[str]
     revoked_tokens: int
+
+
+class ReassignIn(BaseModel):
+    """Move one task from this agent to another agent of the same project."""
+
+    task_id: str = Field(min_length=1, max_length=32)
+    target_agent_id: str = Field(min_length=1, max_length=64)
+
+
+class ContextIn(BaseModel):
+    """An operator note delivered to the agent inbox."""
+
+    note: str = Field(min_length=1, max_length=20000)
+    task_id: str | None = Field(default=None, max_length=32)
 
 
 class SubAgentCostOut(BaseModel):
@@ -154,3 +170,48 @@ def sub_agent_cost_route(
 ) -> SubAgentCostOut:
     agents.get(db, agent_id)
     return SubAgentCostOut(**spawn_guard.roll_up_sub_agent_cost(db, parent_agent_id=agent_id))
+
+
+def _actor(request: Request) -> str:
+    return request.state.principal.user_id
+
+
+@router.get("/{agent_id}/telemetry", response_model=dict,
+            summary="Live agent telemetry: role, task, model, credential, container, tokens, calls and blockers")
+def agent_telemetry(agent_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
+    return agent_control.telemetry(db, agents.get(db, agent_id))
+
+
+@router.post("/{agent_id}/pause", response_model=dict, summary="Stop offering new work to an agent")
+def pause_agent(agent_id: str, request: Request, db: Session = Depends(get_db)) -> dict[str, Any]:
+    return agent_control.pause(db, agents.get(db, agent_id), _actor(request))
+
+
+@router.post("/{agent_id}/resume", response_model=dict,
+             summary="Offer work to an agent again and release its kill switch")
+def resume_agent(agent_id: str, request: Request, db: Session = Depends(get_db)) -> dict[str, Any]:
+    return agent_control.resume(db, agents.get(db, agent_id), _actor(request))
+
+
+@router.post("/{agent_id}/restart", response_model=dict,
+             summary="Return live work to ready and mark the agent offline for a clean reconnect")
+def restart_agent(agent_id: str, request: Request, db: Session = Depends(get_db)) -> dict[str, Any]:
+    return agent_control.restart(db, agents.get(db, agent_id), _actor(request))
+
+
+@router.post("/{agent_id}/reassign", response_model=dict,
+             summary="Move a task from this agent to another agent of the same project")
+def reassign_agent(agent_id: str, body: ReassignIn, request: Request,
+                   db: Session = Depends(get_db)) -> dict[str, Any]:
+    return agent_control.reassign(db, agents.get(db, agent_id), body.task_id, body.target_agent_id, _actor(request))
+
+
+@router.post("/{agent_id}/context", response_model=dict, summary="Send an operator note to an agent inbox")
+def agent_context(agent_id: str, body: ContextIn, request: Request,
+                  db: Session = Depends(get_db)) -> dict[str, Any]:
+    return agent_control.send_context(db, agents.get(db, agent_id), body.note, body.task_id, _actor(request))
+
+
+@router.post("/{agent_id}/stop", response_model=dict, summary="Stop an agent through the agent-scope kill switch")
+def stop_agent(agent_id: str, request: Request, db: Session = Depends(get_db)) -> dict[str, Any]:
+    return agent_control.stop(db, agents.get(db, agent_id), _actor(request))

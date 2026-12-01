@@ -714,30 +714,35 @@ Ordering principles:
 
   - [ ] 9.3 Build the global Command Center dashboard view
     - Backend (`loom-api/src/routers/operations.py`, `telemetry.py`): expose aggregated `/api/dashboard/summary` returning active runs, per-project agent/worktree map, pending approvals count, failed executions, container health, AI token/cost totals, recent Git commits, and recent screenshots in a single query-optimized payload
+    - Backend delivered in FEAT-006 as `loom-api/src/routers/dashboard.py` (not `operations.py`) with `services/dashboard.py`; verified by `loom-api/tests/test_dashboard.py` (shape, project scope, 401). Frontend still open
     - Frontend (`loom-console/src/views/command-center.tsx`): render glassmorphic KPI cards with radial health gauges, live Parallel Agent Map (agent, role, project, active worktree), Daily Brief (closed, stalled, pending approvals), recent screenshots, and SSE live-refresh within 2 seconds; load interactive within 3 seconds for 20 projects and alert within 10 seconds on failing service health
     - _Prerequisites: 9.1, 8.23_
     - _Requirements: 37.1, 33.5, 33.6, 37.7_
 
   - [ ] 9.4 Build the project workspace shell and container lifecycle views
     - Backend (`loom-api/src/routers/projects.py`, `sandbox.py`): add container lifecycle endpoints (`GET /api/projects/{id}/containers`, `POST /api/containers/{id}/start|stop|restart`, `GET /api/containers/{id}/logs` SSE/tail, `GET /api/containers/{id}/stats` CPU/mem) and project worktree switcher metadata
+    - Backend delivered in FEAT-006: the container routes already live in `routers/containers.py` under `/api/projects/{id}/containers/...` (project scoped, so there is no top-level `/api/containers/{id}` route), plus `GET /api/projects/{id}/git/worktrees` for the switcher; verified by `test_git_routes.py` and `test_containers_*`. Frontend still open
     - Frontend (`loom-console/src/views/project-autopilot-view.tsx` containers panel, `projects-view.tsx`): per-project scoped workspace view with quick-switch across active worktrees, VS Code/Antigravity `.code-workspace` import trigger, container lifecycle controls, live log tailer, and 5-second resource polling
     - _Prerequisites: 9.1, 7.3_
     - _Requirements: 37.2, 6.3, 4.1_
 
   - [ ] 9.5 Build the Kanban board and Task detail drawer
     - Backend (`loom-api/src/routers/tasks.py`): support full Task detail payload (dependencies, subtasks, milestones, epics, acceptance criteria, attachments, linked Evidence, quality gate results, Git commit/branch links, screenshot Evidence, and chronological message trail) plus `PATCH /api/tasks/{id}/transition` with structured precondition error codes
+    - Backend delivered in FEAT-006: `GET /api/tasks/{id}` returns dependencies, subtasks, parent, mission, evidence, gate results, missing criteria, Git links, screenshots, message trail and attempts; `PATCH` and `POST` transition share the codes `illegal_transition` and `missing_evidence`; verified by `test_task_detail.py` and `test_task_routes.py`. Milestones and epics are the parent and mission relations. Frontend still open
     - Frontend (`loom-console/src/views/tasks-board.tsx`): drag-and-drop columns mapped to Task statuses with priority/label badges, live SSE updates within 2 seconds, structured transition error banners, and slide-over Task Detail Drawer displaying Evidence, gates, and message trail
     - _Prerequisites: 9.1, 8.13_
     - _Requirements: 22.1, 22.2, 22.3, 22.4, 22.6, 21.6, 15.4_
 
   - [ ] 9.6 Build the agent control center, approvals inbox, and kill switch views
     - Backend (`loom-api/src/routers/agents.py`, `approvals.py`): expose live agent telemetry (identity, role, project, task, model, credential label, container ID, duration, token count, recent tool calls, blockers) and lifecycle actions (`pause`, `resume`, `restart`, `reassign`, `context`, `stop`) plus scoped kill switches (agent, project, platform)
+    - Backend delivered in FEAT-006: `GET /api/agents/{id}/telemetry` and `POST /api/agents/{id}/pause|resume|restart|reassign|context|stop`, project scoped through the owned-record policy; kill switches keep `/api/system/kill-switch` (admin); verified by `test_agent_control.py`. Frontend still open
     - Frontend (`loom-console/src/views/agents-view.tsx`, `approvals-view.tsx`): fleet table + agent inspector drawer (context, tool call trail, logs), Approval inbox with approve/reject + rationale, and 3-scope kill switch controls
     - _Prerequisites: 9.1, 8.1, 8.12_
     - _Requirements: 37.3, 14.5, 30.2, 31.1_
 
   - [ ] 9.7 Build the Git workbench and original diff renderer
     - Backend (`loom-api/src/routers/git.py`): expose worktree status, branch list/create/delete, commit log, unified diff per file, conflict report, stage/unstage, commit, merge, and approval-gated rollback endpoints
+    - Backend delivered in FEAT-006: `POST /api/projects/{id}/git/unstage` added next to the existing status, branches, commits, diff, conflicts, stage, commit, merge and approval-gated revert routes; verified by `test_git_routes.py`, `test_git_service.py` and `test_git_conflicts.py`. Frontend still open
     - Frontend (`GitView` in `loom-console/src/views/platform-views.tsx`, new `loom-console/src/ui/diff-viewer.tsx`): original unified/split diff-to-HTML renderer with syntax line numbers and add/del tokens, branch switcher, staging checklist, commit box, conflict resolver banner, and rollback trigger
     - _Prerequisites: 9.2_
     - _Requirements: 23.2, 23.3_
@@ -754,6 +759,7 @@ Ordering principles:
 
   - [ ] 9.10 Build provider, credential, cost, and audit log views
     - Backend (`loom-api/src/routers/credentials.py`, `telemetry.py`, `operations.py`): masked credential listing, pool-binding CRUD, `POST /api/credentials/{id}/test` connection probe, cost/token aggregation by project/agent/model/credential/date-range, and paginated/filtered `/api/audit` endpoint
+    - Backend delivered in FEAT-006: `POST /api/credentials/{id}/test` checks decryption, gateway reachability, provider models and headroom without sending the secret (a live provider call stays with loom-gateway); cost aggregation is `GET /api/usage/summary` (group by project, agent, model, credential, task, mission or provider, with a date range) and `/api/audit` was already paginated and filtered; verified by `test_credential_probe.py`, `test_metering.py` and `test_auth.py`. Frontend still open
     - Frontend (`CredentialsView` and `ActivityView` in `loom-console/src/views/platform-views.tsx`, Cells tab of `governance-view.tsx`): credential & pool manager with masked secrets and live probe status, cost breakdown cards/table, and filterable audit trail viewer
     - _Prerequisites: 9.1, 5.1, 5.14_
     - _Requirements: 37.5, 34.6, 32.3_
@@ -769,6 +775,7 @@ Ordering principles:
 
   - [ ] 9.13 Build the skills, presets, and skill-activations dashboard views
     - Backend (`loom-api/src/routers/skills.py`): verify endpoints for listing Skills with version history, enable/disable toggle, re-import from `skills/`, Model_Preset CRUD (global and project-scoped) rejecting disabled Skills, and `GET /api/projects/{id}/skill-activations` with reasoning summary and `used_fallback`
+    - Backend delivered in FEAT-006: `GET /api/projects/{id}/skill-activations`; skills list, versions, enable, import and preset CRUD already existed; verified by `test_skill_activations.py` and `test_skill_registry.py`. Frontend still open
     - Frontend (`SkillsView` in `loom-console/src/views/platform-views.tsx`, Skills tab of `governance-view.tsx`): 3-tab view for Skills Registry, Model Presets Editor, and Recent Skill Activations with inline disabled-skill error surfacing
     - _Prerequisites: 6.13, 6.16, 9.1_
     - _Requirements: 50.1, 50.2, 50.3_
@@ -784,30 +791,35 @@ Ordering principles:
 
   - [ ] 9.16 Build the Project Autopilot Read-Only Artifact & Diff Inspector (Zero Manual IDE)
     - Backend (`loom-api/src/routers/ide.py`, `files.py`): project-scoped read-only file tree, file viewer, and cross-file search (`files.search`) with path validator and audit logging (no LSP, DAP, or external IDE bridges per `ADR-011`)
+    - Backend delivered in FEAT-006: `GET /api/projects/{id}/files/search` (read-only, path validated, audited) beside the existing tree and viewer routes; verified by `test_ide_routes.py`. Frontend still open
     - Frontend (`loom-console/src/views/ide-workbench.tsx`): slide-over Read-Only Artifact Inspector drawer inside Project Autopilot (`/projects/:id`) displaying syntax-highlighted file contents, Git diffs, and search results for human supervision of autonomous agents
     - _Prerequisites: 8.24, 9.1, 9.8_
     - _Requirements: 53.1_
 
   - [ ] 9.17 Build the Artifact Inspector Diff, Problems, and Sonar Evidence Panel
     - Backend (`loom-api/src/routers/ide.py`): expose `/api/projects/{id}/quality/findings` aggregating `quality.lint`, `quality.type_check`, and `quality.sonar_scan` results grouped by file and severity
+    - Backend delivered in FEAT-006: `GET` and `POST /api/projects/{id}/quality/findings` in `routers/ide.py`; findings are stored as `quality.<tool>` events (no migration) and the newest run of each tool wins; verified by `test_ide_routes.py`. Frontend still open
     - Frontend (`loom-console/src/views/ide-workbench.tsx`): reuse `diff-viewer.tsx` (task 9.7) and add read-only Problems + Sonar Evidence tabs for the 4-gate verification audit
     - _Prerequisites: 8.24, 9.7, 9.16_
     - _Requirements: 53.1, 52.2_
 
   - [ ] 9.18 Build the Multi-Tab Container Log Streamer and Test Evidence Runner
     - Backend (`loom-api/src/routers/terminal.py`, `ide.py`): container-scoped session logs and `/api/projects/{id}/tests/discover|run|results` backed by `tests` MCP tools
+    - Backend delivered in FEAT-006: `GET /api/projects/{id}/terminal/sessions/{sid}/logs`, `POST .../tests/discover`, `POST .../tests/run` (runs in a container of the project, results stored as `tests.run` events) and `GET .../tests/results`; verified by `test_ide_routes.py`. Frontend still open
     - Frontend (`loom-console/src/views/ide-workbench.tsx`, `TerminalView` in `platform-views.tsx`): multi-tab xterm.js log/terminal viewer and Test Evidence panel showing suite pass/fail, coverage, and real stdout
     - _Prerequisites: 8.24, 9.8, 9.16_
     - _Requirements: 53.1, 24.1_
 
   - [ ] 9.19 Build the Sandbox App Preview, Screenshot Evidence Capture, and Command Palette
     - Backend (`loom-api/src/routers/ide.py`): expose `build_run.start_app`, `build_run.logs`, `browser.navigate`, and `browser.screenshot` bridged to `screenshots.store`
+    - Backend NOT delivered in FEAT-006: the `build_run` and `browser` bridges need a sandbox app runner and headless browser that do not exist yet. Needs its own task with an approval-gated start route and a browser image
     - Frontend (preview pane in `loom-console/src/views/ide-workbench.tsx`, `loom-console/src/shell/command-palette.tsx`): live sandbox preview frame with Capture-to-Evidence action and `Ctrl+K` Command Palette over the 4 consolidated surfaces (`/command`, `/projects/:id`, `/approvals`, `/governance`)
     - _Prerequisites: 8.24, 9.9, 9.16_
     - _Requirements: 53.1_
 
   - [ ] 9.20 Build the Project Autopilot Orchestrator Cockpit (Swarm Roster, Message Board, Trajectory Graph)
     - Backend (`loom-api/src/routers/missions.py`, `operations.py`): expose `fetch()`-based authenticated SSE (`Authorization: Bearer` + `Last-Event-ID`) streaming `plan_versions`, `agent_messages`, and 13-role SDLC allocations (`8.23`, `8.26`) plus `POST /api/missions`
+    - Backend delivered in FEAT-006: SSE with `Authorization` and `Last-Event-ID` and `POST /api/missions` already existed (the POST now records the caller as actor); added `GET /api/missions/{id}/plan-versions` and `GET /api/missions/{id}/roster` for the cockpit; verified by `test_mission_cockpit.py` and `test_stream_auth.py`. Frontend still open
     - Frontend (`loom-console/src/views/orchestrator-view.tsx`): unified 3-pane Project Autopilot cockpit with Objective/DAG brief, live Swarm Roster, Append-Only Agent Message Board, Interactive Trajectory Graph, and `openapi-typescript`/`openapi-fetch` typed client (zero mocked UI state)
     - _Prerequisites: 8.23, 8.26, 9.1, 8.29_
     - _Requirements: 53.2_

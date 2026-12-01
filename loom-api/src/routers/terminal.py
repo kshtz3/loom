@@ -1,5 +1,5 @@
 """Terminal session routes scoped to a project and container (Task 9.8)."""
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -52,6 +52,12 @@ def exec_command(
     return terminal_service.exec_command(
         db, project_id, session_id, body.command, actor=_actor(request)
     )
+
+
+@router.get("/sessions/{session_id}/logs", summary="Tail the output buffer and command history of a session")
+def session_logs(project_id: str, session_id: str, tail: int = Query(default=200, ge=1, le=5000),
+                 db: Session = Depends(get_db)) -> dict:
+    return terminal_service.session_logs(db, project_id, session_id, tail)
 
 
 @router.post("/sessions/{session_id}/disconnect", summary="Disconnect a terminal session")

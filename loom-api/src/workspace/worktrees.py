@@ -165,6 +165,16 @@ def get_worktree(db: Session, task_id: str) -> dict:
     return _view(row)
 
 
+def switcher(db: Session, project_id: str) -> list[dict]:
+    """Active and conflicted worktrees of one project with task title and status, newest first."""
+    if db.get(Project, project_id) is None:
+        raise NotFoundError(f"project {project_id} not found")
+    rows = db.execute(select(Worktree, Task.title, Task.status).join(Task, Task.id == Worktree.task_id)
+                      .where(Worktree.project_id == project_id, Worktree.status != "removed")
+                      .order_by(Worktree.created_at.desc()).limit(MAX_LISTED))
+    return [{**_view(tree), "task_title": title, "task_status": status} for tree, title, status in rows]
+
+
 def _live(db: Session, task_id: str, root: Path | str | None) -> tuple[Worktree, Path, Path]:
     """Return the live row, the clone and the validated Worktree directory, or raise."""
     task, project = _task_and_project(db, task_id)

@@ -59,6 +59,21 @@ def _run_in_container(db: Session, project_id: str, container_id: str, cwd: str,
         raise ValidationFailed(f"container exec failed: {exc}") from exc
 
 
+def run_in_container(db: Session, project_id: str, container_id: str, cwd: str, command: str) -> tuple[int, str]:
+    """Run one command in a container of this project. A container of another project is refused."""
+    container_service.plain_manager(db, project_id).get(project_id, container_id)
+    return _run_in_container(db, project_id, container_id, cwd, command)
+
+
+def session_logs(db: Session, project_id: str, session_id: str, tail: int = 200) -> dict[str, Any]:
+    """The last `tail` lines of a session's replay buffer and its command history."""
+    _require_project(db, project_id)
+    row = _require_session(db, project_id, session_id)
+    lines = (row.buffer or "").splitlines()[-max(1, min(tail, 5000)):]
+    return {"session_id": row.id, "project_id": project_id, "container_id": row.container_id,
+            "status": row.status, "lines": lines, "command_history": list(row.command_history or [])[-100:]}
+
+
 def create_session(
     db: Session,
     project_id: str,

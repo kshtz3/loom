@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from credentials import service
+from credentials import probe, service
 from credentials.crypto import MIN_SECRET_LENGTH
 from credentials.selection import Requirements
 from lib.db import get_db
@@ -69,6 +69,21 @@ class UsageOut(BaseModel):
     headroom: dict[str, int | None]
 
 
+class ProbeCheck(BaseModel):
+    ok: bool
+    detail: str
+
+
+class ProbeOut(BaseModel):
+    credential_id: str
+    provider: str
+    masked: str
+    ok: bool
+    checks: dict[str, ProbeCheck]
+    models: list[str]
+    headroom: dict[str, int | None]
+
+
 class SelectionOut(BaseModel):
     credential: CredentialOut | None
 
@@ -115,6 +130,12 @@ def delete_credential(credential_id: str, request: Request, db: Session = Depend
             summary="Current usage window and headroom of a credential")
 def credential_usage(credential_id: str, db: Session = Depends(get_db)) -> dict:
     return service.usage_view(db, credential_id)
+
+
+@router.post("/api/credentials/{credential_id}/test", response_model=ProbeOut,
+             summary="Probe a credential: decryption, gateway, provider models and headroom")
+def test_credential(credential_id: str, request: Request, db: Session = Depends(get_db)) -> dict:
+    return probe.probe(db, credential_id, _actor(request))
 
 
 @router.post("/api/projects/{project_id}/credential-pools", response_model=PoolOut, status_code=201,

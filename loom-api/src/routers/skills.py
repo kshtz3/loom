@@ -2,14 +2,14 @@
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from config import settings
 from lib.db import get_db
 from lib.exceptions import ValidationFailed
-from skills import outcomes, registry
+from skills import activations, outcomes, registry
 from skills.validator import SkillValidationError
 
 router = APIRouter(tags=["skills"])
@@ -37,6 +37,19 @@ class SkillVersionOut(BaseModel):
     body_tokens_estimate: int
     frontmatter: dict
     imported_at: str | None
+
+
+class ActivationOut(BaseModel):
+    id: str
+    attempt_id: str
+    task_id: str
+    agent_id: str | None
+    skill_id: str
+    skill_name: str
+    skill_version: int
+    reasoning: str
+    used_fallback: bool
+    created_at: str | None
 
 
 class ImportIn(BaseModel):
@@ -144,6 +157,13 @@ def reject_proposal(proposal_id: str, body: ProposalDecisionIn, request: Request
     return outcomes.reject_proposal(
         db, proposal_id, actor=actor, project_id=body.project_id, reason=body.reason
     )
+
+
+@router.get("/api/projects/{project_id}/skill-activations", response_model=list[ActivationOut],
+            summary="Recent Skill activations of a project with reasoning and fallback flag")
+def project_activations(project_id: str, limit: int = Query(default=50, ge=1, le=activations.MAX_LIMIT),
+                        db: Session = Depends(get_db)) -> list[dict]:
+    return activations.list_for_project(db, project_id, limit)
 
 
 @router.get("/api/skills/{skill_id}", response_model=SkillOut, summary="Show one Skill")
