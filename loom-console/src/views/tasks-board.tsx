@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus, RefreshCw } from "lucide-react";
-import { api } from "../core/api-client.ts";
+import { ApiError, api } from "../core/api-client.ts";
 import { shortId } from "../core/format.ts";
 import { pushToast, useConsoleStore } from "../core/store.ts";
 import { SearchableSelect } from "../ui/searchable-select.tsx";
@@ -16,12 +16,39 @@ interface TaskItem {
   assigned_agent_name?: string | null;
 }
 
-const COLUMNS = ["ready", "claimed", "running", "in_review", "done", "blocked", "failed"];
+const COLUMNS = ["backlog", "ready", "claimed", "running", "in_review", "verifying", "done", "blocked", "failed", "cancelled"];
+
+interface TaskDetail extends TaskItem {
+  dependencies: { id: string; title: string; status: string }[];
+  subtasks: { id: string; title: string; status: string }[];
+  parent: { id: string; title: string; status: string } | null;
+  mission: { id: string; goal: string; status: string } | null;
+  evidence: { id: string; acceptance_criterion_id: string; evidence_type: string }[];
+  gates: { stage: string; passed: boolean; summary: string }[];
+  missing_criteria: string[];
+  git: { branch: string | null; head_commit: string | null; base_commit: string | null };
+  screenshots: { id: string; source: string | null }[];
+  messages: { at: string | null; from: string | null; to: string | null; kind: string | null; body: unknown }[];
+}
+
+interface TransitionFailure {
+  code: string;
+  message: string;
+}
+
+const TRANSITION_HINTS: Record<string, string> = {
+  illegal_transition: "That move is not allowed from the current status.",
+  missing_evidence: "Record evidence for every acceptance criterion before closing this task.",
+};
 
 export function TasksBoardView() {
-  const { projectId, projects } = useConsoleStore();
+  const { projectId, projects, liveEvents } = useConsoleStore();
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [selected, setSelected] = useState<TaskItem | null>(null);
+  const [detail, setDetail] = useState<TaskDetail | null>(null);
+  const [failure, setFailure] = useState<TransitionFailure | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overCol, setOverCol] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [desc, setDesc] = useState("");
@@ -46,17 +73,38 @@ export function TasksBoardView() {
     load();
   }, [load]);
 
-  const moveTask = async (task: TaskItem, status: string) => {
+  const openTask = async (task: TaskItem) => {
+    setSelected(task);
+    setDetail(null);
     try {
-      await api.post(`/api/tasks/${encodeURIComponent(task.id)}/status`, { status });
-      pushToast(`Moved "${task.title}" to ${status}`, "good");
-      setSelected(null);
-      load();
+      setDetail(await api.get<TaskDetail>(`/api/tasks/${encodeURIComponent(task.id)}`));
     } catch (err) {
-      pushToast(err instanceof Error ? err.message : "Transition failed", "bad");
+      pushToast(err instanceof Error ? err.message : "Could not load task detail", "bad");
     }
   };
 
+  const moveTask = async (task: TaskItem, status: string) => {
+    if (task.status === status) return;
+    setFailure(null);
+    try {
+      await api.patch(`/api/tasks/${encodeURIComponent(task.id)}/transition`, { status });
+      pushToast(`Moved "${task.title}" to ${status}`, "good");
+      setSelected(null);
+      setDetail(null);
+      void load();
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : "error";
+      const message = err instanceof Error ? err.message : "Transition failed";
+      setFailure({ code, message });
+    }
+  };
+
+  const latestEvent = liveEvents[0]?.id;
+  useEffect(() => {
+    if (!latestEvent) return undefined;
+    const timer = setTimeout(() => void load(), 500);
+    return () => clearTimeout(timer);
+  }, [latestEvent, load]);
   const createTask = async (e: React.FormEvent) => {
     e.preventDefault();
     const pid = targetProj || projectId || projects[0]?.id;
@@ -95,11 +143,38 @@ export function TasksBoardView() {
         </div>
       </div>
 
+      {failure ? (
+        <div className="notice bad tx-banner" role="alert">
+          <span className="grow">
+            <strong>{failure.code}</strong>: {TRANSITION_HINTS[failure.code] || failure.message}
+          </span>
+          <button className="btn ghost small" type="button" onClick={() => setFailure(null)}>
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+
       <div className="board">
         {COLUMNS.map((col) => {
           const colTasks = tasks.filter((t) => t.status === col);
           return (
-            <section key={col} className="board-col">
+            <section
+              key={col}
+              className={`board-col ${overCol === col ? "drop-target" : ""}`}
+              aria-label={`${col.replace("_", " ")} column`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setOverCol(col);
+              }}
+              onDragLeave={() => setOverCol((cur) => (cur === col ? null : cur))}
+              onDrop={(e) => {
+                e.preventDefault();
+                setOverCol(null);
+                const dragged = tasks.find((t) => t.id === dragId);
+                setDragId(null);
+                if (dragged) void moveTask(dragged, col);
+              }}
+            >
               <div className="board-col-head">
                 <h3>{col.replace("_", " ")}</h3>
                 <Badge tone={col === "done" ? "good" : col === "failed" || col === "blocked" ? "bad" : "info"}>
@@ -111,7 +186,15 @@ export function TasksBoardView() {
                   <EmptyState title="Empty" />
                 ) : (
                   colTasks.map((t) => (
-                    <button key={t.id} type="button" className="task-card" onClick={() => setSelected(t)}>
+                    <button
+                      key={t.id}
+                      type="button"
+                      className="task-card"
+                      draggable
+                      onDragStart={() => setDragId(t.id)}
+                      onDragEnd={() => setDragId(null)}
+                      onClick={() => void openTask(t)}
+                    >
                       <span className="title">{t.title}</span>
                       <span className="meta">
                         <span>{shortId(t.project_id)}</span>
@@ -128,7 +211,7 @@ export function TasksBoardView() {
       </div>
 
       {selected ? (
-        <Drawer title={selected.title} onClose={() => setSelected(null)}>
+        <Drawer title={selected.title} onClose={() => { setSelected(null); setDetail(null); }}>
           <div className="stack">
             <div className="drawer-section">
               <h3>Details</h3>
@@ -140,6 +223,65 @@ export function TasksBoardView() {
               </dl>
               {selected.description ? <p>{selected.description}</p> : null}
             </div>
+            {detail ? (
+              <>
+                <div className="drawer-section">
+                  <h3>Evidence</h3>
+                  {detail.evidence.length === 0 ? <p className="muted small">No evidence recorded.</p> : (
+                    <ul className="list">
+                      {detail.evidence.map((ev) => (
+                        <li key={ev.id} className="item">
+                          <span className="grow">{ev.acceptance_criterion_id}</span>
+                          <Badge tone="good">{ev.evidence_type}</Badge>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {detail.missing_criteria.length > 0 ? (
+                    <p className="muted small">Missing: {detail.missing_criteria.join(", ")}</p>
+                  ) : null}
+                </div>
+                <div className="drawer-section">
+                  <h3>Quality gates</h3>
+                  {detail.gates.length === 0 ? <p className="muted small">No gate results yet.</p> : (
+                    <ul className="list">
+                      {detail.gates.map((g) => (
+                        <li key={g.stage} className="item">
+                          <span className="grow">{g.stage}</span>
+                          <Badge tone={g.passed ? "good" : "bad"}>{g.passed ? "pass" : "fail"}</Badge>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div className="drawer-section">
+                  <h3>Relations and Git</h3>
+                  <dl className="kv">
+                    <dt>Parent</dt><dd>{detail.parent ? detail.parent.title : "None"}</dd>
+                    <dt>Depends on</dt><dd>{detail.dependencies.map((d) => d.title).join(", ") || "None"}</dd>
+                    <dt>Subtasks</dt><dd>{detail.subtasks.length}</dd>
+                    <dt>Mission</dt><dd>{detail.mission ? detail.mission.goal : "None"}</dd>
+                    <dt>Branch</dt><dd className="path">{detail.git.branch || "No worktree"}</dd>
+                    <dt>Screenshots</dt><dd>{detail.screenshots.length}</dd>
+                  </dl>
+                </div>
+                <div className="drawer-section">
+                  <h3>Message trail</h3>
+                  {detail.messages.length === 0 ? <p className="muted small">No messages.</p> : (
+                    <div className="feed">
+                      {detail.messages.map((m, i) => (
+                        <div key={`${m.at}-${i}`} className="feed-item">
+                          <span className="feed-kind">{m.from || "system"}</span>
+                          <span className="feed-text">{typeof m.body === "string" ? m.body : JSON.stringify(m.body)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              <LoadingState label="Loading task detail..." />
+            )}
             <div className="drawer-section">
               <h3>Transition</h3>
               <div className="row">

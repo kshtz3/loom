@@ -5,6 +5,7 @@ import { setProjectId, setState, setToken, startEventStream, stopEventStream, us
 import { AppShell } from "./shell/app-shell.tsx";
 import { ApprovalsView } from "./views/approvals-view.tsx";
 import { CommandCenterView } from "./views/command-center.tsx";
+import { GitWorkbenchView } from "./views/git-workbench.tsx";
 import { GovernanceView } from "./views/governance-view.tsx";
 import { IdeWorkbenchView } from "./views/ide-workbench.tsx";
 import { TasksBoardView } from "./views/tasks-board.tsx";
@@ -15,7 +16,6 @@ import { MissionsView } from "./views/missions-view.tsx";
 import {
   ActivityView,
   CredentialsView,
-  GitView,
   MessagesView,
   SchedulerView,
   ScreenshotsView,
@@ -43,7 +43,7 @@ function renderRoute(path: string, param?: string) {
     case "/ide":
       return <IdeWorkbenchView />;
     case "/git":
-      return <GitView />;
+      return <GitWorkbenchView />;
     case "/terminal":
       return <TerminalView />;
     case "/screenshots":

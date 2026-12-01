@@ -303,3 +303,19 @@ tr.expand-row td { background: var(--surface-subtle); }
   .drawer-backdrop { background: var(--backdrop-opaque); }
   .board-col, .item, .stat, .factor, .pill, .chat-msg.assistant { background: var(--bg-1); }
 }
+
+/* Diff viewer (ui/diff-viewer.tsx) */
+.diff-viewer { display: flex; flex-direction: column; gap: var(--space-2); }
+.diff-body { font-family: var(--mono); font-size: 12.5px; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow-x: auto; }
+.diff-line.diff-file { background: var(--glass-strong); font-weight: 700; }
+.diff-line.diff-hunk { color: var(--accent-2); background: var(--glass); }
+.diff-line.diff-meta { color: var(--muted); }
+.diff-split-row { display: grid; grid-template-columns: 1fr 1fr; }
+.diff-cell { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: var(--space-2); padding: 1px var(--space-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.diff-cell.add { background: var(--diff-add-bg); color: var(--diff-add-fg); }
+.diff-cell.del { background: var(--diff-del-bg); color: var(--diff-del-fg); }
+.diff-cell.empty { background: var(--glass); }
+.diff-empty { padding: var(--space-2); }
+.tx-banner { display: flex; align-items: center; gap: var(--space-2); }
+.board-col.drop-target { border-color: var(--accent); }
+.gauge-row { display: flex; align-items: center; gap: var(--space-2); }

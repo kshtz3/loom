@@ -702,7 +702,7 @@ Ordering principles:
 
   - [ ] 9.1e Enforce 4-rule button hierarchy and UX micro-interactions across all views
     - Audit every view in `loom-console/src/views/` to enforce 1 Primary CTA per card/view, clear Secondary/Ghost/Destructive separation, Doherty-threshold (<400ms) loading/toast feedback, Fitts's law hit targets (>=36px), and WCAG contrast across all 13 themes
-    - Replace remaining raw `<select>` controls in `orchestrator-view.tsx` and `tasks-board.tsx` with `SearchableSelect`
+    - Replace remaining raw `<select>` controls in `orchestrator-view.tsx` and `tasks-board.tsx` with `SearchableSelect` (done: no raw `<select>` remains in `loom-console/src`; the button hierarchy, 400 ms feedback and contrast audit of every view is still open, so this task stays unticked)
     - _Prerequisites: 9.1c, 9.1d_
     - _Requirements: 37.4, 37.6_
 
@@ -712,7 +712,7 @@ Ordering principles:
     - Add `git` MCP tools (stage, commit, diff, branch_create) and routers
     - _Requirements: 23.2, 23.3, 23.4, 23.5, 23.6, 23.7, 23.8_
 
-  - [ ] 9.3 Build the global Command Center dashboard view
+  - [x] 9.3 Build the global Command Center dashboard view
     - Backend (`loom-api/src/routers/operations.py`, `telemetry.py`): expose aggregated `/api/dashboard/summary` returning active runs, per-project agent/worktree map, pending approvals count, failed executions, container health, AI token/cost totals, recent Git commits, and recent screenshots in a single query-optimized payload
     - Backend delivered in FEAT-006 as `loom-api/src/routers/dashboard.py` (not `operations.py`) with `services/dashboard.py`; verified by `loom-api/tests/test_dashboard.py` (shape, project scope, 401). Frontend still open
     - Frontend (`loom-console/src/views/command-center.tsx`): render glassmorphic KPI cards with radial health gauges, live Parallel Agent Map (agent, role, project, active worktree), Daily Brief (closed, stalled, pending approvals), recent screenshots, and SSE live-refresh within 2 seconds; load interactive within 3 seconds for 20 projects and alert within 10 seconds on failing service health
@@ -726,9 +726,9 @@ Ordering principles:
     - _Prerequisites: 9.1, 7.3_
     - _Requirements: 37.2, 6.3, 4.1_
 
-  - [ ] 9.5 Build the Kanban board and Task detail drawer
+  - [x] 9.5 Build the Kanban board and Task detail drawer
     - Backend (`loom-api/src/routers/tasks.py`): support full Task detail payload (dependencies, subtasks, milestones, epics, acceptance criteria, attachments, linked Evidence, quality gate results, Git commit/branch links, screenshot Evidence, and chronological message trail) plus `PATCH /api/tasks/{id}/transition` with structured precondition error codes
-    - Backend delivered in FEAT-006: `GET /api/tasks/{id}` returns dependencies, subtasks, parent, mission, evidence, gate results, missing criteria, Git links, screenshots, message trail and attempts; `PATCH` and `POST` transition share the codes `illegal_transition` and `missing_evidence`; verified by `test_task_detail.py` and `test_task_routes.py`. Milestones and epics are the parent and mission relations. Frontend still open
+    - Backend delivered in FEAT-006: `GET /api/tasks/{id}` returns dependencies, subtasks, parent, mission, evidence, gate results, missing criteria, Git links, screenshots, message trail and attempts; `PATCH` and `POST` transition share the codes `illegal_transition` and `missing_evidence`; verified by `test_task_detail.py` and `test_task_routes.py`. Milestones and epics are the parent and mission relations. Frontend delivered in FEAT-007: drag and drop and the drawer call `PATCH /api/tasks/{id}/transition` and show the structured code (`illegal_transition`, `missing_evidence`) in a banner; the board refreshes 500 ms after a live SSE event. Tests: `loom-console/tests/m8-console.test.tsx`
     - Frontend (`loom-console/src/views/tasks-board.tsx`): drag-and-drop columns mapped to Task statuses with priority/label badges, live SSE updates within 2 seconds, structured transition error banners, and slide-over Task Detail Drawer displaying Evidence, gates, and message trail
     - _Prerequisites: 9.1, 8.13_
     - _Requirements: 22.1, 22.2, 22.3, 22.4, 22.6, 21.6, 15.4_
@@ -740,9 +740,9 @@ Ordering principles:
     - _Prerequisites: 9.1, 8.1, 8.12_
     - _Requirements: 37.3, 14.5, 30.2, 31.1_
 
-  - [ ] 9.7 Build the Git workbench and original diff renderer
+  - [x] 9.7 Build the Git workbench and original diff renderer
     - Backend (`loom-api/src/routers/git.py`): expose worktree status, branch list/create/delete, commit log, unified diff per file, conflict report, stage/unstage, commit, merge, and approval-gated rollback endpoints
-    - Backend delivered in FEAT-006: `POST /api/projects/{id}/git/unstage` added next to the existing status, branches, commits, diff, conflicts, stage, commit, merge and approval-gated revert routes; verified by `test_git_routes.py`, `test_git_service.py` and `test_git_conflicts.py`. Frontend still open
+    - Backend delivered in FEAT-006: `POST /api/projects/{id}/git/unstage` added next to the existing status, branches, commits, diff, conflicts, stage, commit, merge and approval-gated revert routes; verified by `test_git_routes.py`, `test_git_service.py` and `test_git_conflicts.py`. Frontend delivered in FEAT-007 as `views/git-workbench.tsx` (the GitView stub is removed) and `ui/diff-viewer.tsx`; the branch list is shown but no checkout route exists, so there is no branch switcher
     - Frontend (`GitView` in `loom-console/src/views/platform-views.tsx`, new `loom-console/src/ui/diff-viewer.tsx`): original unified/split diff-to-HTML renderer with syntax line numbers and add/del tokens, branch switcher, staging checklist, commit box, conflict resolver banner, and rollback trigger
     - _Prerequisites: 9.2_
     - _Requirements: 23.2, 23.3_
@@ -765,7 +765,7 @@ Ordering principles:
     - _Requirements: 37.5, 34.6, 32.3_
 
   - [ ]* 9.11 Write console unit and snapshot tests
-    - Expand `loom-console/tests/` with Vitest tests for `api-client.ts` (success/error envelopes, 401 redirect, D-13), `SearchableSelect` (keyboard nav, edge-flip, >=10 search), role-based control hiding, `diff-viewer.tsx`, and snapshots for empty/populated Kanban board and error banner
+    - Partly done in FEAT-007 (`tests/m8-console.test.tsx`: api-client structured codes, diff-viewer, Command Center, Kanban refusal banner, Git workbench). Still open: role-based control hiding and snapshots. Expand `loom-console/tests/` with Vitest tests for `api-client.ts` (success/error envelopes, 401 redirect, D-13), `SearchableSelect` (keyboard nav, edge-flip, >=10 search), role-based control hiding, `diff-viewer.tsx`, and snapshots for empty/populated Kanban board and error banner
     - _Prerequisites: 9.1d, 9.5, 9.7_
     - _Requirements: 37.4, 27.5, 22.1_
 

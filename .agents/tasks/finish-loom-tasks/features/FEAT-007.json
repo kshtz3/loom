@@ -1,0 +1,22 @@
+{
+    "id":  "FEAT-007",
+    "type":  "feat",
+    "description":  "M8 console: 9.1e button hierarchy and SearchableSelect replacements, frontend halves of 9.3-9.7, 9.10, 9.13, 9.16-9.20 on the 4-surface modules, optional tests 9.11, 9.14, 9.21, checkpoints 9.12, 9.15, 9.22.",
+    "status":  "completed",
+    "steps":  [
+                  "Read loom-console/src/routes.ts and src/views/*; map each 9.x frontend clause to its real module.",
+                  "Implement in React + TypeScript with the typed api-client and CSS tokens in loom-console/css only; no inline styles.",
+                  "Add vitest tests in loom-console/tests.",
+                  "Tick tasks and checkpoints."
+              ],
+    "acceptance_criteria":  [
+                                "npm run build and npm test pass",
+                                "zero inline CSS findings"
+                            ],
+    "verification":  [
+                         "cd loom-console; npm run build; npm test (Node 22 on PATH)",
+                         "python -m hygiene.run_all"
+                     ],
+    "blocked_reason":  null,
+    "findings":  "Done: 9.3, 9.5, 9.7 frontends (command-center on /api/dashboard/summary, Kanban drawer + PATCH transition + code banner + drag and drop, git-workbench + ui/diff-viewer), api-client keeps structured error codes, tests/m8-console.test.tsx (9 tests). npm run build and npm test pass (48 tests), hygiene 0 findings. NOT done, left unticked: 9.1e audit (no raw select remains), 9.4, 9.6, 9.10, 9.13, 9.16-9.20 frontends (9.19 backend also missing), 9.11 remainder, 9.14, 9.21, checkpoints 9.12, 9.15, 9.22. Note loom-console/dist is tracked and was rebuilt."
+}

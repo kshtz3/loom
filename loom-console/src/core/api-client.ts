@@ -56,10 +56,9 @@ export async function apiRequest<T = unknown>(path: string, init: RequestInit = 
     }
   }
   if (!res.ok) {
-    const msg = (parsed as { detail?: string; error?: { message?: string } } | null)?.error?.message
-      || (parsed as { detail?: string } | null)?.detail
-      || `HTTP ${res.status}`;
-    throw new ApiError(msg, res.status, "http_error", parsed);
+    const body = parsed as { detail?: string; error?: { message?: string; code?: string } } | null;
+    const msg = body?.error?.message || body?.detail || `HTTP ${res.status}`;
+    throw new ApiError(msg, res.status, body?.error?.code || "http_error", parsed);
   }
   return parseEnvelope(parsed, res.status) as T;
 }

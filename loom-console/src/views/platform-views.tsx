@@ -4,26 +4,6 @@ import { fmtNum, fmtUsd, relTime } from "../core/format.ts";
 import { pushToast, useConsoleStore } from "../core/store.ts";
 import { Badge, Card, EmptyState, ErrorState, LoadingState } from "../ui/shared.tsx";
 
-export function GitView() {
-  const { projectId, projects } = useConsoleStore();
-  const active = projects.find((p) => p.id === projectId) || projects[0];
-  return (
-    <div className="stack">
-      <h1>Git &amp; Diffs</h1>
-      {!active ? (
-        <EmptyState title="Select a workspace" how="Choose a project from the top bar to inspect its branches, commits, and diffs." />
-      ) : (
-        <Card title={active.name} sub={active.root_path} actions={<Badge tone="violet">Worktree-isolated</Badge>}>
-          <div className="ide-editor">
-            <div className="diff-line"><span className="diff-ln">1</span><span>branch: main (task worktrees isolated under .loom-worktrees/)</span></div>
-            <div className="diff-line add"><span className="diff-ln">2</span><span>+ Ready for task branch diff, stage, commit, and merge operations</span></div>
-          </div>
-        </Card>
-      )}
-    </div>
-  );
-}
-
 export function TerminalView() {
   const { projectId, projects } = useConsoleStore();
   const active = projects.find((p) => p.id === projectId) || projects[0];
