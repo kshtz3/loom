@@ -16,12 +16,12 @@ Do not edit by hand. Regenerate with `python scripts/gen_traceability.py`.
 | 9 | BR-LOCK-001 | Leases, locks and Redis state | Redis lease/lock design; Property 5; sliding-window rate counters; Redis pub/sub event fan-out; Redis-restart rebuild from Postgres | 4.11, 5.4, 5.5, 5.12, 5.14, 5.16 | 4.11, 5.4, 5.5, 5.16 |
 | 10 | BR-WF-001 | Durable and resumable workflows | `workflow_checkpoints` table; Decision 5; Mission/workflow lifecycle diagram; Property 6; cancellation-discard rule (D-04 fix) | 5.1, 5.10, 5.11, 10.12, 10.13 | 5.11, 10.13 |
 | 11 | BR-SCHED-001 | Independent scheduler | `loom-api-scheduler` separate process; reconciliation loop; run-marker TTL bound; Owner_Checked_Lock leader election; abandoned-task recovery | 5.14, 5.16, 7.8, 10.12 | 5.16 |
-| 12 | BR-ORCH-001 | Orchestrator and mission lifecycle | `orchestrator` module; Mission lifecycle diagram; plan_versions table; untrusted-content handling in Security Model | 8.12, 10.4, 10.6 | none |
+| 12 | BR-ORCH-001 | Orchestrator and mission lifecycle | `orchestrator` module; Mission lifecycle diagram; plan_versions table; untrusted-content handling in Security Model | 8.12, 8.37, 10.4, 10.6 | none |
 | 13 | BR-SWARM-001 | Dynamic swarm sizing and limits | Swarm sizing algorithm; Property 7; idle-pool termination timing | 7.8, 8.8, 8.9, 8.11, 8.26, 12.4 | 8.9 |
-| 14 | BR-AGENT-001 | Agent roles and registry | `agent_roles` table; tool-restriction enforcement in `loom-mcp`; console agent-detail display | 8.1, 8.7, 8.23, 8.33, 9.6 | 8.23 |
+| 14 | BR-AGENT-001 | Agent roles and registry | `agent_roles` table; tool-restriction enforcement in `loom-mcp`; console agent-detail display | 8.1, 8.7, 8.23, 8.33, 8.37, 9.6 | 8.23 |
 | 15 | BR-MSG-001 | Agent communication and handoff | `agent_messages` table; typed message schemas; Event and Message Contracts section | 5.8, 8.6, 9.5 | 9.5 |
 | 16 | BR-CRED-001 | Credential pools and segregation | `credentials`/`credential_pools`/`credential_usage` tables; Credential Pool and Capacity Algorithms section; Property 8; masking and redaction rules | 4.9, 4.10, 6.8, 6.10, 6.11, 8.10, 8.30, 8.35, 11.2 | 4.9, 4.10, 6.11, 8.35, 11.2 |
-| 17 | BR-SUB-001 | Sub-agents | Agent/sub-agent state machine; Property 7 (shared guard); Property 9 (cost roll-up); Session_Token scoping | 6.9, 8.2, 8.8, 8.9, 8.15, 8.35 | 6.9, 8.9, 8.15, 8.35 |
+| 17 | BR-SUB-001 | Sub-agents | Agent/sub-agent state machine; Property 7 (shared guard); Property 9 (cost roll-up); Session_Token scoping | 6.9, 8.2, 8.8, 8.9, 8.15, 8.35, 8.37 | 6.9, 8.9, 8.15, 8.35 |
 | 18 | BR-MCP-001 | MCP server design | MCP Session-Token Design section; Property 10; tool catalog table; grouped tool exposure | 3.3, 8.2, 8.3, 8.4, 8.5, 8.15, 8.24, 8.25, 8.27, 8.31, 8.32, 8.35, 11.5 | 3.3, 8.5, 8.15, 8.24, 8.25, 8.27, 8.31, 8.35 |
 | 19 | BR-MODEL-001 | Model provider modularity and routing | `Provider` interface (Decision 6); Model Routing section; `model_registry` table; health-check exclusion logic | 6.1, 6.2, 6.3, 6.4, 6.7, 6.8, 6.11 | 6.2, 6.3, 6.4, 6.11 |
 | 20 | BR-LOOP-001 | Autonomous development loop | Mission/workflow lifecycle diagram; Autonomy_Mode gating in `orchestrator`; stopping-condition handling | 10.5, 10.6, 10.7, 14.3 | 10.5, 10.7 |
@@ -48,12 +48,12 @@ Do not edit by hand. Regenerate with `python scripts/gen_traceability.py`.
 | 41 | BR-ACC-001 | Live acceptance | Testing Strategy's live acceptance and failure-injection scenarios; D-01 to D-13 regression suite | 2.3, 2.4, 10.13, 11.6, 11.7, 11.8, 15.5 | 2.3, 2.4, 10.13, 11.7, 15.5 |
 | 42 | BR-PERF-001 | Reliability and performance targets | Reference_Deployment capacity assumptions; connection pooling in `loom-api`; event-delivery latency target tied to Redis pub/sub design | 11.4, 14.5, 15.3, 15.4 | 11.4, 14.5, 15.4 |
 | 43 | BR-REL-001 | Release and migration strategy | Migration strategy's backup-before-migrate rule; roadmap sequencing (Task_Registry/Redis/governance before feature work) is a planning concern carried into tasks.md | 1.1, 1.5, 2.1, 4.6 | 1.5, 4.6 |
-| 44 | BR-SKILL-001 | Skill registry and validation | `skills`/`skill_versions`/`skill_resources` tables; Skill Routing Algorithm's validator; Property 12, Property 13; Security Model's untrusted-Skill subsection | 6.13, 6.14, 6.15, 8.19, 8.20, 8.21, 8.31, 8.33, 15.1, 15.4 | 6.14, 6.15, 8.21, 8.31, 15.1, 15.4 |
+| 44 | BR-SKILL-001 | Skill registry and validation | `skills`/`skill_versions`/`skill_resources` tables; Skill Routing Algorithm's validator; Property 12, Property 13; Security Model's untrusted-Skill subsection | 6.13, 6.14, 6.15, 8.19, 8.20, 8.21, 8.31, 8.33, 8.37, 15.1, 15.4 | 6.14, 6.15, 8.21, 8.31, 15.1, 15.4 |
 | 45 | BR-PRESET-001 | Model presets | `presets`/`preset_skills` tables; `loom-console` presets view; versioned-config retention pattern reused from `workspace_configs` | 6.13 | none |
 | 46 | BR-ROUTE-001 | Orchestrator skill routing | `route_skills` function under Skill Routing Algorithm; Property 14, Property 15; `skill_activations` table | 6.16, 6.17, 6.18 | 6.17, 6.18 |
 | 47 | BR-SWARM-002 | Swarm decisions extended to presets and skills | `compute_swarm_plan` extension; `plan_versions` combined recording; reuses Property 7 and Property 14 | 6.16, 8.26, 8.33 | none |
 | 48 | BR-LEARN-001 | Skill effectiveness learning | `skill_outcomes` table; meta-skill `pending` Skill_Version gate; Property 15's approval-gating half | 6.18, 10.9, 10.10 | 6.18, 10.10 |
-| 49 | BR-SKILLMCP-001 | Skill MCP tools | `skills` MCP tool group (`list_skills`, `describe_skill`, `load_resource`); Property 16 | 8.17, 8.18, 8.19, 8.31 | 8.18, 8.31 |
+| 49 | BR-SKILLMCP-001 | Skill MCP tools | `skills` MCP tool group (`list_skills`, `describe_skill`, `load_resource`); Property 16 | 8.17, 8.18, 8.19, 8.31, 8.37 | 8.18, 8.31 |
 | 50 | BR-SKILLUI-001 | Skill and preset dashboard views | `loom-console` skills/presets views; Skill_Activation list view | 9.13, 9.14, 15.1 | 9.14, 15.1 |
 | 51 | BR-STRUCT-001 | Flat component folder layout | Repository Layout section; `hygiene/check_layout.py` | 4.1, 4.15, 4.16 | 4.1, 4.15, 4.16 |
 | 52 | BR-SONAR-001 | Static analysis quality gate | Static Analysis and Quality Gate section; `docker-compose.sonar.yml`; `scripts/verification/sonar_scan.py` | 4.18, 4.19, 4.20, 9.17 | 4.18, 4.19 |
@@ -181,6 +181,7 @@ Do not edit by hand. Regenerate with `python scripts/gen_traceability.py`.
 | 8.34 | Harden Parallel Worktree Guards, Ephemeral Test DBs, and Single-Writer Schema Lock |
 | 8.35 | Write Cross-Cell, CetusGuard, loom-mcp Security, and Subagent Attenuation Verification Suite |
 | 8.36 | Deploy Native Late-2026 Google Antigravity Execution Pack in `.agents/` |
+| 8.37 | Enforce BRD -> SRS -> SVS -> Mission -> Task -> Subagent Pipeline, Loom Rules & Lookup-First Skills |
 | 9.1 | Build the console shell and global design system |
 | 9.2 | Implement the Git backend and git tool group |
 | 9.3 | Build the global Command Center dashboard view |

@@ -673,6 +673,11 @@ Ordering principles:
     - _Prerequisites: 1.3, 8.32_
     - _Requirements: 38.1, 38.2, 38.3_
 
+  - [x] 8.37 Enforce BRD -> SRS -> SVS -> Mission -> Task -> Subagent Pipeline, Loom Rules & Lookup-First Skills
+    - Add `specs_pipeline.py` (`load_loom_rules`, `generate_brd`, `generate_srs` with best tech-stack selection, `generate_svs`) chained cumulatively into `planner.py` before Mission/Task creation (`DgU6E--R81e` document-first principle), update `policy.py` to remove legacy IDE/Cline wording, wire `skills.router.route_skills` + `compile_assignment` + `attenuate_permissions` into `sandbox_dispatch.py` and `spawn_guard.py`, and add `skills/modern-web-guidance/SKILL.md` (`Dfw_8SEsf7G` lookup-first native web primitives with zero telemetry)
+    - _Prerequisites: 8.33, 8.36_
+    - _Requirements: 12.1, 14.1, 17.7, 44.5, 49.1_
+
 - [ ] 9. M8: Dashboard (shell, global and project dashboards, Kanban, Git, terminal and files, screenshots)
   - [x] 9.1 Build the console shell and global design system
     - React + TypeScript + Vite SPA built via multi-stage Dockerfile into nginx; exposes `/views/index.json` or typed route manifest; login screen, header and page title show Loom

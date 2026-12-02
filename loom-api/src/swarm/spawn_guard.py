@@ -1,5 +1,6 @@
 """Shared spawn guard, sub-agent lifecycle, token revocation, and cost roll-up."""
 from collections import deque
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -21,8 +22,10 @@ from models.agent import Agent, AgentRole
 from models.credential import CredentialPool
 from models.usage import UsageLedger
 from models.work import Task
+from orchestrator import compiler
 from rbac import session_tokens
 from services import events
+from swarm import attenuation
 from swarm.limits import (
     DEFAULT_MAX_CONCURRENT_AGENTS,
     DEFAULT_MAX_DEPTH,
@@ -60,12 +63,13 @@ __all__ = [
 
 @dataclass(frozen=True)
 class SpawnResult:
-    """Result of spawning a sub-agent, including its narrowed Session_Token."""
+    """Result of spawning a sub-agent, including its narrowed Session_Token and compiled rules."""
 
     agent: Agent
     token: str
     claims: session_tokens.SessionClaims
     decision: SpawnDecision
+    compiled: compiler.CompiledAssignment | None = None
 
 
 def agent_jtis_key(agent_id: str) -> str:
@@ -115,9 +119,11 @@ def _validate_pool_for_project(db: Session, credential_pool_id: str | None, proj
     return pool.id
 
 
-def _validate_role(db: Session, role_id: str | None, project_id: str, requested_tool_groups: list[str]) -> None:
+def _validate_role(
+    db: Session, role_id: str | None, project_id: str, requested_tool_groups: list[str]
+) -> AgentRole | None:
     if role_id is None:
-        return
+        return None
     role = db.get(AgentRole, role_id)
     if role is None:
         raise NotFoundError(f"agent role {role_id} not found")
@@ -134,9 +140,10 @@ def _validate_role(db: Session, role_id: str | None, project_id: str, requested_
                 f"requested tool_groups exceed role scope: {', '.join(extra)}",
                 field="requested_tool_groups",
             )
+    return role
 
 
-def _resolve_task_mission(db: Session, task_id: str | None, project_id: str) -> str | None:
+def _resolve_task(db: Session, task_id: str | None, project_id: str) -> Task | None:
     if task_id is None:
         return None
     task = db.get(Task, task_id)
@@ -144,7 +151,7 @@ def _resolve_task_mission(db: Session, task_id: str | None, project_id: str) -> 
         raise NotFoundError(f"task {task_id} not found")
     if task.project_id != project_id:
         raise ScopeViolation(f"task {task_id} does not belong to project {project_id}", field="task_id")
-    return task.mission_id
+    return task
 
 
 def _issue_child_token(
@@ -188,6 +195,9 @@ def _persist_child_agent(
     runtime: str,
     model: str,
     moment: datetime,
+    policy_hash: str = "",
+    role_name: str = "",
+    skill_ids: list[str] | None = None,
 ) -> Agent:
     child = Agent(
         id=sub_agent_id,
@@ -207,13 +217,24 @@ def _persist_child_agent(
         created_at=moment,
     )
     db.add(child)
+    event_data: dict[str, Any] = {
+        "agent_id": child.id,
+        "parent_agent_id": parent_agent.id,
+        "task_id": task_id,
+    }
+    if policy_hash:
+        event_data["policy_hash"] = policy_hash
+    if role_name:
+        event_data["role"] = role_name
+    if skill_ids:
+        event_data["skill_ids"] = skill_ids
     events.record(
         db,
         "swarm.sub_agent_spawned",
         f"{child.display_name} spawned by {parent_agent.id}",
         actor=parent_agent.id,
         project_id=project_id,
-        data={"agent_id": child.id, "parent_agent_id": parent_agent.id, "task_id": task_id},
+        data=event_data,
     )
     db.commit()
     db.refresh(child)
@@ -239,56 +260,65 @@ def spawn_sub_agent(
     estimated_cost_usd: float = 0.0,
     now: datetime | None = None,
     valkey_client: redis.Redis | None = None,
+    parent_permissions: compiler.PermissionSet | None = None,
+    writable_globs: Sequence[str] | None = None,
+    max_turns: int | None = None,
+    max_usd: float | None = None,
+    parent_max_turns: int | None = None,
+    parent_max_usd: float | None = None,
 ) -> SpawnResult:
-    """Validate spawn limits, pool scope, and role, issue narrowed token, and create child Agent."""
+    """Validate spawn limits, enforce downward attenuation, compile 5-tier rules, and create child Agent."""
     if not parent_agent.project_id:
         raise ValidationFailed("parent_agent must belong to a project", field="project_id")
     project_id = parent_agent.project_id
     moment = now or utcnow()
+    conn = _valkey(valkey_client)
 
-    mission_id = _resolve_task_mission(db, task_id, project_id)
-    _validate_role(db, role_id, project_id, requested_tool_groups)
+    parent_task = _resolve_task(db, task_id, project_id)
+    mission_id = parent_task.mission_id if parent_task is not None else None
+    role_row = _validate_role(db, role_id, project_id, requested_tool_groups)
     effective_pool_id = _validate_pool_for_project(
         db, credential_pool_id or parent_agent.credential_pool_id, project_id
     )
     decision = check_spawn_allowed(
-        db,
-        parent_agent=parent_agent,
-        project_id=project_id,
-        mission_id=mission_id,
-        max_concurrent_agents=max_concurrent_agents,
-        max_depth=max_depth,
-        max_spawn_rate=max_spawn_rate,
-        estimated_cost_usd=estimated_cost_usd,
-        now=moment,
-        raise_on_exceed=True,
+        db, parent_agent=parent_agent, project_id=project_id, mission_id=mission_id,
+        max_concurrent_agents=max_concurrent_agents, max_depth=max_depth, max_spawn_rate=max_spawn_rate,
+        estimated_cost_usd=estimated_cost_usd, now=moment, raise_on_exceed=True,
     )
+    parent_claims = session_tokens.verify_session_token(parent_token, now=moment, client=conn)
+    sub_role = role_row.name if role_row is not None else (role_id or "backend_engineer")
+    parent_perms = attenuation.resolve_parent_permissions(
+        db, parent_agent=parent_agent, parent_claims=parent_claims, mission_id=mission_id,
+        max_depth=max_depth, parent_permissions=parent_permissions,
+        parent_max_turns=parent_max_turns, parent_max_usd=parent_max_usd,
+    )
+    child_perms = attenuation.build_child_permissions(
+        parent_perms=parent_perms, sub_role=sub_role, requested_tool_groups=requested_tool_groups,
+        writable_globs=writable_globs, max_turns=max_turns, max_usd=max_usd,
+    )
+    compiler.attenuate_permissions(parent_perms, child_perms, strict=True)
 
     sub_agent_id = new_id("ag")
+    compiled, skills, skill_decision = attenuation.compile_sub_agent_assignment(
+        db, project_id=project_id, sub_agent_id=sub_agent_id, sub_role=sub_role,
+        display_name=display_name, parent_task=parent_task,
+        parent_perms=parent_perms, child_perms=child_perms,
+    )
     token, claims = _issue_child_token(
-        _valkey(valkey_client),
-        parent_token=parent_token,
-        sub_agent_id=sub_agent_id,
-        project_id=project_id,
-        requested_tool_groups=requested_tool_groups,
-        ttl_seconds=ttl_seconds,
-        moment=moment,
+        conn, parent_token=parent_token, sub_agent_id=sub_agent_id, project_id=project_id,
+        requested_tool_groups=requested_tool_groups, ttl_seconds=ttl_seconds, moment=moment,
     )
     child = _persist_child_agent(
-        db,
-        sub_agent_id=sub_agent_id,
-        parent_agent=parent_agent,
-        project_id=project_id,
-        role_id=role_id,
-        task_id=task_id,
-        effective_pool_id=effective_pool_id,
-        claims=claims,
-        display_name=display_name,
-        runtime=runtime,
-        model=model,
-        moment=moment,
+        db, sub_agent_id=sub_agent_id, parent_agent=parent_agent, project_id=project_id,
+        role_id=role_id, task_id=task_id, effective_pool_id=effective_pool_id, claims=claims,
+        display_name=display_name, runtime=runtime, model=model, moment=moment,
+        policy_hash=compiled.policy_hash, role_name=sub_role,
+        skill_ids=[str(item["skill_id"]) for item in skills if item.get("skill_id")],
     )
-    return SpawnResult(agent=child, token=token, claims=claims, decision=decision)
+    compiler.record_skill_activations(
+        db, attempt_id=parent_claims.attempt_id, agent_id=child.id, decision=skill_decision
+    )
+    return SpawnResult(agent=child, token=token, claims=claims, decision=decision, compiled=compiled)
 
 
 def _revoke_agent_jtis(conn: redis.Redis, agent_id: str, ttl_seconds: int = 3600) -> int:

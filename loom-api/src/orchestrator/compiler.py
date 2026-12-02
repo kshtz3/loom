@@ -6,19 +6,32 @@ Tier 3: Task specification (id, title, description, acceptance criteria, quality
 Tier 4: Verified, SHA-256 pinned Skill bodies.
 Tier 5: Untrusted context (repository snippets, tool output, web content) wrapped in delimiters.
 """
+import fnmatch
 import hashlib
 import json
+import logging
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Any
 
-from lib.exceptions import LoomError
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from lib.exceptions import AuthorizationError
+from models.coordination import Attempt
 from models.project import Project
+from models.skill import SkillVersion
 from models.work import Task
 from orchestrator import policy
 from registry.specialist_roles import get_sdlc_role
 from services import scope
+from skills import router as skill_router
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_SKILL_BUDGET_TOKENS = 4000
 
 LOOM_BRANDING_MARKERS: tuple[str, ...] = (
     "#24103d",
@@ -44,7 +57,7 @@ GIT_GUARD = (
 )
 
 
-class PermissionAttenuationError(LoomError):
+class PermissionAttenuationError(AuthorizationError):
     """Raised when a child assignment requests permissions exceeding its parent."""
 
     status_code = 403
@@ -60,6 +73,8 @@ class PermissionSet:
     can_write: bool = False
     can_network: bool = False
     max_depth: int = 1
+    max_turns: int | None = None
+    max_usd: float | None = None
 
 
 @dataclass(frozen=True)
@@ -93,13 +108,36 @@ def normalize_permissions(perms: PermissionSet) -> PermissionSet:
     """Return a normalized copy of `perms` with cleaned tool names and relative paths."""
     tools = frozenset(t.strip() for t in perms.tools if t and t.strip())
     paths = frozenset(_normalize_path(p) for p in perms.paths) or frozenset({"."})
+    max_turns = None if perms.max_turns is None else max(0, int(perms.max_turns))
+    max_usd = None if perms.max_usd is None else round(max(0.0, float(perms.max_usd)), 6)
     return PermissionSet(
         tools=tools,
         paths=paths,
         can_write=bool(perms.can_write),
         can_network=bool(perms.can_network),
         max_depth=max(0, int(perms.max_depth)),
+        max_turns=max_turns,
+        max_usd=max_usd,
     )
+
+
+def _strip_glob_tail(parts: tuple[str, ...]) -> tuple[str, ...]:
+    return parts[:-1] if parts and parts[-1] == "**" else parts
+
+
+def _single_path_covered(child_path: str, parent_path: str) -> bool:
+    if parent_path in ("*", ".") or child_path == parent_path:
+        return True
+    if child_path in ("*", "."):
+        return False
+    child_base = _strip_glob_tail(PurePosixPath(child_path).parts)
+    parent_base = _strip_glob_tail(PurePosixPath(parent_path).parts)
+    if parent_base and not any("*" in part or "?" in part for part in parent_base):
+        if len(child_base) >= len(parent_base) and child_base[: len(parent_base)] == parent_base:
+            return True
+    if fnmatch.fnmatchcase(child_path, parent_path):
+        return True
+    return parent_path.startswith("**/") and fnmatch.fnmatchcase(child_path, parent_path[3:])
 
 
 def _path_covered(child_path: str, parent_paths: frozenset[str]) -> bool:
@@ -107,12 +145,7 @@ def _path_covered(child_path: str, parent_paths: frozenset[str]) -> bool:
         return True
     if child_path in ("*", "."):
         return False
-    child_parts = PurePosixPath(child_path).parts
-    for parent in parent_paths:
-        parent_parts = PurePosixPath(parent).parts
-        if len(child_parts) >= len(parent_parts) and child_parts[: len(parent_parts)] == parent_parts:
-            return True
-    return False
+    return any(_single_path_covered(child_path, parent) for parent in parent_paths)
 
 
 def is_subset_permissions(child: PermissionSet, parent: PermissionSet) -> bool:
@@ -127,6 +160,10 @@ def is_subset_permissions(child: PermissionSet, parent: PermissionSet) -> bool:
         return False
     if c.max_depth > p.max_depth:
         return False
+    if p.max_turns is not None and (c.max_turns is None or c.max_turns > p.max_turns):
+        return False
+    if p.max_usd is not None and (c.max_usd is None or c.max_usd > p.max_usd):
+        return False
     return all(_path_covered(cp, p.paths) for cp in c.paths)
 
 
@@ -135,6 +172,14 @@ def _intersect_paths(requested: frozenset[str], parent: frozenset[str]) -> froze
         return requested
     kept = {cp for cp in requested if _path_covered(cp, parent)}
     return frozenset(kept) if kept else parent
+
+
+def _clamp_cap(child_val: int | float | None, parent_val: int | float | None) -> Any:
+    if parent_val is None:
+        return child_val
+    if child_val is None:
+        return parent_val
+    return min(child_val, parent_val)
 
 
 def attenuate_permissions(
@@ -157,6 +202,8 @@ def attenuate_permissions(
             can_write=p.can_write,
             can_network=p.can_network,
             max_depth=max(0, p.max_depth - 1),
+            max_turns=p.max_turns,
+            max_usd=p.max_usd,
         )
     r = normalize_permissions(requested)
     if strict and not is_subset_permissions(r, p):
@@ -170,6 +217,8 @@ def attenuate_permissions(
         can_write=r.can_write and p.can_write,
         can_network=r.can_network and p.can_network,
         max_depth=min(r.max_depth, p.max_depth),
+        max_turns=_clamp_cap(r.max_turns, p.max_turns),
+        max_usd=_clamp_cap(r.max_usd, p.max_usd),
     )
 
 
@@ -188,6 +237,8 @@ def compute_policy_hash(
         "can_write": norm.can_write,
         "can_network": norm.can_network,
         "max_depth": norm.max_depth,
+        "max_turns": norm.max_turns,
+        "max_usd": norm.max_usd,
     }
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
@@ -246,13 +297,18 @@ def _format_tier_task(
 def _format_tier_permissions(perms: PermissionSet, policy_hash: str) -> str:
     tools = ", ".join(sorted(perms.tools)) or "(none)"
     paths = ", ".join(sorted(perms.paths)) or "(none)"
+    extra = ""
+    if perms.max_turns is not None:
+        extra += f"\nmax_turns: {perms.max_turns}"
+    if perms.max_usd is not None:
+        extra += f"\nmax_usd: {perms.max_usd:.6f}"
     return (
         f"policy_hash: {policy_hash}\n"
         f"allowed_tools: {tools}\n"
         f"allowed_paths: {paths}\n"
         f"can_write: {perms.can_write}\n"
         f"can_network: {perms.can_network}\n"
-        f"max_depth: {perms.max_depth}\n"
+        f"max_depth: {perms.max_depth}{extra}\n"
         f"git_guard: {GIT_GUARD}"
     )
 
@@ -319,7 +375,8 @@ def compile_assignment(
 
 def permissions_from_tools(tools: Iterable[str], paths: Iterable[str] = (".",), *,
                            can_write: bool = True, can_network: bool = False,
-                           max_depth: int = 1) -> PermissionSet:
+                           max_depth: int = 1, max_turns: int | None = None,
+                           max_usd: float | None = None) -> PermissionSet:
     """Helper to construct a normalized `PermissionSet` from iterables."""
     return normalize_permissions(
         PermissionSet(
@@ -328,6 +385,8 @@ def permissions_from_tools(tools: Iterable[str], paths: Iterable[str] = (".",), 
             can_write=can_write,
             can_network=can_network,
             max_depth=max_depth,
+            max_turns=max_turns,
+            max_usd=max_usd,
         )
     )
 
@@ -337,11 +396,18 @@ def permissions_for_sdlc_role(
     *,
     touches: Sequence[str] = (),
     max_depth: int = 3,
+    max_turns: int | None = None,
+    max_usd: float | None = None,
 ) -> PermissionSet:
     """Derive a bounded `PermissionSet` from one of the 13 SDLC runtime role specs."""
     spec = get_sdlc_role(role_name)
     if spec is None:
-        return PermissionSet(paths=frozenset(touches or (".",)), max_depth=max_depth)
+        return PermissionSet(
+            paths=frozenset(touches or (".",)),
+            max_depth=max_depth,
+            max_turns=max_turns,
+            max_usd=max_usd,
+        )
     can_write = not bool(spec.get("read_only", False))
     raw_paths = [p for p in touches if p] if touches else list(spec.get("writable_globs") or [])
     if not raw_paths:
@@ -352,4 +418,67 @@ def permissions_for_sdlc_role(
         can_write=can_write,
         can_network=False,
         max_depth=max_depth,
+        max_turns=max_turns,
+        max_usd=max_usd,
     )
+
+
+def route_assignment_skills(
+    db: Session | None,
+    *,
+    project_id: str | None,
+    task_text: str,
+    role: str,
+    budget_tokens: int = DEFAULT_SKILL_BUDGET_TOKENS,
+) -> tuple[list[dict[str, Any]], skill_router.RouteDecision | None]:
+    """Route enabled skills for `role` and hydrate SHA-256 checksummed bodies."""
+    if db is None or not hasattr(db, "execute"):
+        return [], None
+    try:
+        decision = skill_router.route_skills(db, task_text, role, project_id, budget_tokens)
+    except SQLAlchemyError:
+        logger.warning("skill routing skipped due to database error", exc_info=True)
+        return [], None
+    if not decision.selected:
+        return [], decision
+    version_ids = [item.candidate.skill_version_id for item in decision.selected]
+    versions: dict[str, SkillVersion] = {}
+    try:
+        rows = db.scalars(select(SkillVersion).where(SkillVersion.id.in_(version_ids)))
+        versions = {row.id: row for row in rows}
+    except SQLAlchemyError:
+        logger.warning("skill version hydration fell back to metadata", exc_info=True)
+    payloads: list[dict[str, Any]] = []
+    for item in decision.selected:
+        ver = versions.get(item.candidate.skill_version_id)
+        payloads.append(
+            {
+                "skill_id": item.candidate.skill_id,
+                "skill_version_id": item.candidate.skill_version_id,
+                "name": item.candidate.name,
+                "checksum": ver.checksum if ver is not None else "",
+                "body": ver.body_text if ver is not None else item.candidate.description,
+            }
+        )
+    return payloads, decision
+
+
+def record_skill_activations(
+    db: Session | None,
+    *,
+    attempt_id: str | None,
+    agent_id: str | None,
+    decision: skill_router.RouteDecision | None,
+) -> list[str]:
+    """Persist SkillActivation rows when `decision` selected skills for a real Attempt."""
+    if db is None or not attempt_id or decision is None or not decision.selected:
+        return []
+    if not hasattr(db, "get"):
+        return []
+    try:
+        if db.get(Attempt, attempt_id) is None:
+            return []
+        return skill_router.record_activations(db, attempt_id, agent_id, decision)
+    except SQLAlchemyError:
+        logger.warning("skill activation persistence skipped due to database error", exc_info=True)
+        return []
