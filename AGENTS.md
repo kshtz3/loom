@@ -16,3 +16,6 @@ Single entry point for all AI coding agents (Antigravity, Claude Code, Codex, Cu
 1. Run `python -m hygiene.run_all` (must report `hygiene: 0 finding(s)`).
 2. Run relevant component tests (`docker exec loom-api python -m pytest ...`, `python -m pytest loom-mcp/tests`, `npm run build && npm test` in `loom-console`).
 3. Update [.kiro/specs/loom-platform/tasks.md](.kiro/specs/loom-platform/tasks.md) in the same change.
+
+## Additional Worker Suit (Cline-Nemotron)
+- Follow [.agents/rules/04-cline-nemotron-delegation.md](.agents/rules/04-cline-nemotron-delegation.md) and [.agents/skills/cline-nemotron-suite/SKILL.md](.agents/skills/cline-nemotron-suite/SKILL.md): dispatch `cline-nemotron-worker` (or `cline` CLI with Nemotron when available) in bounded `2-5` disjoint shards for repetitive, multi-file, and cross-check work, with mandatory double cross-checking.

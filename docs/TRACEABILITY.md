@@ -18,7 +18,7 @@ Do not edit by hand. Regenerate with `python scripts/gen_traceability.py`.
 | 11 | BR-SCHED-001 | Independent scheduler | `loom-api-scheduler` separate process; reconciliation loop; run-marker TTL bound; Owner_Checked_Lock leader election; abandoned-task recovery | 5.14, 5.16, 7.8, 10.12 | 5.16 |
 | 12 | BR-ORCH-001 | Orchestrator and mission lifecycle | `orchestrator` module; Mission lifecycle diagram; plan_versions table; untrusted-content handling in Security Model | 8.12, 8.37, 10.4, 10.6 | none |
 | 13 | BR-SWARM-001 | Dynamic swarm sizing and limits | Swarm sizing algorithm; Property 7; idle-pool termination timing | 7.8, 8.8, 8.9, 8.11, 8.26, 12.4 | 8.9 |
-| 14 | BR-AGENT-001 | Agent roles and registry | `agent_roles` table; tool-restriction enforcement in `loom-mcp`; console agent-detail display | 8.1, 8.7, 8.23, 8.33, 8.37, 9.6 | 8.23 |
+| 14 | BR-AGENT-001 | Agent roles and registry | `agent_roles` table; tool-restriction enforcement in `loom-mcp`; console agent-detail display | 8.1, 8.7, 8.23, 8.33, 8.37, 9.6, 9.24 | 8.23, 9.24 |
 | 15 | BR-MSG-001 | Agent communication and handoff | `agent_messages` table; typed message schemas; Event and Message Contracts section | 5.8, 8.6, 9.5 | 9.5 |
 | 16 | BR-CRED-001 | Credential pools and segregation | `credentials`/`credential_pools`/`credential_usage` tables; Credential Pool and Capacity Algorithms section; Property 8; masking and redaction rules | 4.9, 4.10, 6.8, 6.10, 6.11, 8.10, 8.30, 8.35, 11.2 | 4.9, 4.10, 6.11, 8.35, 11.2 |
 | 17 | BR-SUB-001 | Sub-agents | Agent/sub-agent state machine; Property 7 (shared guard); Property 9 (cost roll-up); Session_Token scoping | 6.9, 8.2, 8.8, 8.9, 8.15, 8.35, 8.37 | 6.9, 8.9, 8.15, 8.35 |
@@ -34,14 +34,14 @@ Do not edit by hand. Regenerate with `python scripts/gen_traceability.py`.
 | 27 | BR-RBAC-001 | Authentication and RBAC | `rbac` middleware; `argon2-cffi` password hashing; session expiry configuration; unauthenticated-call test suite | 4.7, 4.13, 8.30, 9.1, 9.11, 11.2, 15.2 | 4.7, 4.13, 9.11, 11.2, 15.2 |
 | 28 | BR-SEC-001 | Secrets and security hygiene | Startup secret validation; encryption-at-rest for credentials/tokens; redaction filter; Hygiene_CI secret scan | 1.3, 1.4, 4.2, 4.3, 4.9, 6.10, 8.30, 11.2, 15.2, 15.4 | 1.4, 4.2, 4.3, 4.9, 11.2, 15.2, 15.4 |
 | 29 | BR-INJ-001 | Prompt injection, SSRF and untrusted content | Security Model prompt-injection and SSRF subsections; untrusted-data tagging; adversarial test suite | 6.5, 6.6, 7.7, 8.14, 8.31, 8.35 | 6.6, 8.14, 8.31, 8.35 |
-| 30 | BR-APPR-001 | Risk-classified approvals | `approvals` table; RBAC and Approval Model section; risk-classification table; separation-of-duties check | 5.1, 5.13, 9.6 | none |
-| 31 | BR-KILL-001 | Global kill switch | `kill_switch_state` table; Kill Switch section; Redis-mirrored hot-path check | 5.1, 5.12, 9.6 | none |
+| 30 | BR-APPR-001 | Risk-classified approvals | `approvals` table; RBAC and Approval Model section; risk-classification table; separation-of-duties check | 5.1, 5.13, 9.6, 9.24 | 9.24 |
+| 31 | BR-KILL-001 | Global kill switch | `kill_switch_state` table; Kill Switch section; Redis-mirrored hot-path check | 5.1, 5.12, 9.6, 9.24 | 9.24 |
 | 32 | BR-AUD-001 | Audit log | `audit_log` table with restricted database role; indexed query path for BR-AUD-001.3's latency target | 4.4, 4.8, 9.10, 15.2 | 4.8, 9.10, 15.2 |
 | 33 | BR-OBS-001 | Observability | OpenTelemetry instrumentation (Decision 8); structured logging; Redis pub/sub event delivery (D-11 fix); health-check notification | 4.3, 4.11, 9.3, 10.12, 11.1, 14.2, 15.3 | 4.3, 4.11, 9.3 |
 | 34 | BR-COST-001 | Cost management | `credential_usage` tracking; budget fields on `tasks`/`missions`/`credentials`; Property 9; console cost display | 6.8, 6.9, 9.10, 14.2 | 6.9, 9.10 |
 | 35 | BR-DR-001 | Backup and disaster recovery | Backup and Disaster Recovery section; encrypted/checksum-verified backups; CI restore test | 1.1, 1.5, 11.3 | 1.5, 11.3 |
 | 36 | BR-DATA-001 | Database migrations and ownership | Alembic migration strategy subsection; Hygiene_CI model/migration diff check; service-owned data boundaries | 4.4, 4.5, 8.34 | 4.5, 8.34 |
-| 37 | BR-UI-001 | Dashboard experience | `loom-console` component list; Decision 7; uniform response envelope (D-13 fix); provider/credential management UI | 4.3, 9.1, 9.3, 9.4, 9.6, 9.10, 9.11, 9.23, 12.3, 12.4 | 4.3, 9.3, 9.10, 9.11 |
+| 37 | BR-UI-001 | Dashboard experience | `loom-console` component list; Decision 7; uniform response envelope (D-13 fix); provider/credential management UI | 4.3, 9.1, 9.3, 9.4, 9.6, 9.10, 9.11, 9.23, 9.24, 12.3, 12.4 | 4.3, 9.3, 9.10, 9.11, 9.24 |
 | 38 | BR-GOV-001 | Governance Rulebook and CI hygiene | `.agents/` Rulebook structure; Hygiene_CI checks (em-dash, root allow-list, line/function limits, env-var access, router layering); dependency register | 1.2, 1.3, 1.4, 3.2, 4.15, 4.16, 8.36 | 1.2, 1.4, 4.15, 4.16 |
 | 39 | BR-LIC-001 | Original code and licensing | Stack Research and Decision section; dependency register table; license-scan Hygiene_CI step | 1.3, 1.4, 3.1, 3.2 | 1.4 |
 | 40 | BR-DOC-001 | Documentation | OpenAPI auto-generation; ADR list below; documentation index (tracked as a deliverable, not a design artifact itself) | 2.1, 2.2, 3.1, 3.3, 8.29, 11.5, 11.8, 15.5 | 2.2, 3.3, 15.5 |
@@ -205,6 +205,7 @@ Do not edit by hand. Regenerate with `python scripts/gen_traceability.py`.
 | 9.21 | Write console tests for the IDE views |
 | 9.22 | Checkpoint - Ensure M8 IDE workbench tests and hygiene pass |
 | 9.23 | Consolidate Loom Console to 4 Supervisor Surfaces, Antigravity-Style AI Chat, Live SSE, and OpenAPI Types |
+| 9.24 | Manage agents from the console: create, edit, clone and retire, mission launch and kill switch |
 | 10.1 | Implement the Knowledge_Store |
 | 10.2 | Write property test for knowledge isolation |
 | 10.3 | Implement indexing, task findings and consolidation |
