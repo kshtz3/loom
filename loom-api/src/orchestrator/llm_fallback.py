@@ -13,7 +13,6 @@ from config import settings
 from credentials import crypto
 from lib.db import SessionLocal
 from models.credential import Credential, CredentialPool
-from models.project import Project
 
 logger = logging.getLogger(__name__)
 
@@ -37,12 +36,11 @@ def resolve_fallback_credential(project_id: str | None) -> tuple[str, str] | Non
     with SessionLocal() as db:
         candidates: list[Credential] = []
         if project_id:
-            project = db.get(Project, project_id)
-            if project and project.credential_pool_id:
-                pool = db.get(CredentialPool, project.credential_pool_id)
-                if pool and pool.credential_ids:
-                    rows = list(db.scalars(select(Credential).where(Credential.id.in_(pool.credential_ids))))
-                    candidates.extend(rows)
+            pools = list(db.scalars(select(CredentialPool).where(CredentialPool.project_id == project_id)))
+            cred_ids = [cid for p in pools for cid in (p.credential_ids or [])]
+            if cred_ids:
+                rows = list(db.scalars(select(Credential).where(Credential.id.in_(cred_ids))))
+                candidates.extend(rows)
         if not candidates:
             candidates = list(db.scalars(select(Credential).order_by(Credential.created_at.desc())))
         by_rank = sorted(
