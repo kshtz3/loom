@@ -14,15 +14,15 @@ router = APIRouter(tags=["credentials"])
 class CredentialIn(BaseModel):
     provider: str = Field(min_length=1, max_length=60)
     secret: str = Field(min_length=MIN_SECRET_LENGTH, max_length=4096, repr=False)
-    request_limit: int | None = Field(default=None, ge=1)
+    request_limit: int | None = Field(default=None, ge=1, le=2_000_000_000)
     token_limit: int | None = Field(default=None, ge=1)
-    budget_cents: int | None = Field(default=None, ge=0)
+    budget_cents: int | None = Field(default=None, ge=0, le=2_000_000_000)
 
 
 class LimitsPatch(BaseModel):
-    request_limit: int | None = Field(default=None, ge=1)
+    request_limit: int | None = Field(default=None, ge=1, le=2_000_000_000)
     token_limit: int | None = Field(default=None, ge=1)
-    budget_cents: int | None = Field(default=None, ge=0)
+    budget_cents: int | None = Field(default=None, ge=0, le=2_000_000_000)
 
 
 class SecretIn(BaseModel):

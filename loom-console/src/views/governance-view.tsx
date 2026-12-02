@@ -730,9 +730,11 @@ export function GovernanceView() {
                     value={newProvider}
                     onChange={(val) => setNewProvider(val)}
                     options={[
+                      { value: "nvidia", label: "nvidia (Nemotron)", subtitle: "NVIDIA NIM / Nemotron" },
                       { value: "anthropic", label: "anthropic", subtitle: "Claude models" },
                       { value: "openai", label: "openai", subtitle: "GPT / o-series models" },
                       { value: "google", label: "google", subtitle: "Gemini models" },
+                      { value: "openrouter", label: "openrouter", subtitle: "OpenRouter multi-model" },
                       { value: "ollama", label: "ollama", subtitle: "Local / private inference" },
                     ]}
                   />
@@ -741,9 +743,10 @@ export function GovernanceView() {
                   <span>API Secret</span>
                   <input
                     type="password"
+                    autoComplete="new-password"
                     value={newSecret}
                     onChange={(e) => setNewSecret(e.target.value)}
-                    placeholder="sk-..."
+                    placeholder="nvapi-... or sk-..."
                     required
                   />
                 </label>
@@ -752,6 +755,7 @@ export function GovernanceView() {
                   <input
                     type="number"
                     min={0}
+                    max={2000000000}
                     value={newBudgetCents}
                     onChange={(e) => setNewBudgetCents(e.target.value)}
                   />
@@ -985,6 +989,53 @@ export function GovernanceView() {
               </form>
             </Card>
           </div>
+
+          <Card
+            title="Connect External Clients &amp; IDEs via Streamable HTTP MCP"
+            sub="Paste this config into Antigravity, Cline, Claude Code, or Cursor (mcp_config.json) using a scoped Layer 1 key above"
+            actions={
+              <button
+                type="button"
+                className="btn small"
+                onClick={() => {
+                  const mcpUrl = typeof window !== "undefined"
+                    ? `${window.location.protocol}//${window.location.hostname}:7063/mcp/`
+                    : "http://localhost:7063/mcp/";
+                  const snippet = JSON.stringify({
+                    mcpServers: {
+                      "loom-mcp": {
+                        serverUrl: mcpUrl,
+                        headers: { Authorization: "Bearer ${LOOM_MCP_API_KEY}" },
+                        timeoutSeconds: 300,
+                        disabled: false,
+                      },
+                    },
+                  }, null, 2);
+                  void navigator.clipboard?.writeText(snippet).then(
+                    () => pushToast("Copied MCP client config", "good"),
+                    () => pushToast("Copy from snippet box below", "info"),
+                  );
+                }}
+              >
+                <Copy size={13} /> Copy Config
+              </button>
+            }
+          >
+            <pre className="log" aria-label="External MCP client config">
+{`{
+  "mcpServers": {
+    "loom-mcp": {
+      "serverUrl": "http://localhost:7063/mcp/",
+      "headers": {
+        "Authorization": "Bearer \${LOOM_MCP_API_KEY}"
+      },
+      "timeoutSeconds": 300,
+      "disabled": false
+    }
+  }
+}`}
+            </pre>
+          </Card>
         </div>
       ) : null}
 

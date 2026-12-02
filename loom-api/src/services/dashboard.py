@@ -3,6 +3,7 @@ from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from containers import service as container_service
@@ -113,9 +114,13 @@ def _recent_commits(db: Session, projects: list[Project]) -> list[dict[str, Any]
 
 def _recent_screenshots(db: Session, allowed: set[str] | None) -> list[dict[str, Any]]:
     query = accounts.restrict(select(Screenshot), Screenshot.project_id, allowed)
-    rows = db.scalars(query.order_by(Screenshot.created_at.desc()).limit(LIST_LIMIT))
-    return [{"id": s.id, "project_id": s.project_id, "task_id": s.task_id, "source": s.source,
-             "created_at": iso(s.created_at)} for s in rows]
+    try:
+        rows = db.scalars(query.order_by(Screenshot.created_at.desc()).limit(LIST_LIMIT))
+        return [{"id": s.id, "project_id": s.project_id, "task_id": s.task_id, "source": s.source,
+                 "created_at": iso(s.created_at)} for s in rows]
+    except SQLAlchemyError:
+        db.rollback()
+        return []
 
 
 def _brief(db: Session, allowed: set[str] | None, since: Any, pending: int) -> dict[str, int]:
