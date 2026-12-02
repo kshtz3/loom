@@ -11,7 +11,7 @@ Verified on Windows 11 with PowerShell, branch `master`, on the day this file wa
 | npm | 6.14 with Node 14, bundled with Node 22 otherwise | |
 | Docker | 29.9.3, Compose v5.7.0 | Docker Desktop running. |
 
-`loom-console/node_modules` is already installed (and tracked in git, which is why `git status` shows noise there). `npm ci` was not re-run, to avoid rewriting tracked files.
+`loom-console/node_modules` and `loom-console/dist` are installed or built locally and ignored by git. Run `npm ci` in `loom-console` to recreate them.
 
 ## Services
 

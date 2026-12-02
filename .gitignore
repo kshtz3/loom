@@ -11,3 +11,6 @@ runner-logs/
 *.db
 .scannerwork/
 coverage/
+
+loom-console/node_modules/
+loom-console/dist/

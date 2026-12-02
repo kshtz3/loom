@@ -1,0 +1,30 @@
+{
+    "project_type":  "Python 3.12 microservices (loom-api FastAPI/SQLAlchemy/Alembic, loom-gateway, loom-mcp, loom-agent, loom-common) + React 18/TypeScript/Vite console; docker compose stack already running on Windows host",
+    "language":  "Python 3.12 (containers; host has 3.13 only) and TypeScript",
+    "build_system":  "Docker compose per component; console built with Vite; flattened component layout enforced by hygiene/check_layout.py",
+    "test_framework":  "pytest + Hypothesis (backend, repo tests/), vitest (loom-console/tests), unittest (scripts/automation/tests)",
+    "build_command":  "cd loom-console; npm run build  (prepend Node 22: $env:Path = \"$env:LOCALAPPDATA\\Programs\\node-v22.23.5-win-x64;$env:Path\")",
+    "test_command":  "docker exec loom-api python -m pytest /app/tests -q -p no:cacheprovider; docker exec loom-gateway python -m pytest /app/tests -q -p no:cacheprovider; python -m pytest tests hygiene/tests -q -p no:cacheprovider; cd loom-console; npm test",
+    "verification_instructions":  "Read docs/environment.md first. Run hygiene with LOOM_DATABASE_URL=sqlite+pysqlite:///./hygiene-check.db, LOOM_API_TOKEN=hygiene-operator-token-0001, LOOM_RUNNER_TOKEN=hygiene-runner-token-0001 then python -m hygiene.run_all (must print hygiene: 0 finding(s)), then Remove-Item Env:LOOM_*. loom-mcp host: set LOOM_API_TOKEN and PYTHONPATH=loom-mcp\\src;loom-common\\src, add --basetemp to dodge PermissionError. Final gate: python scripts/verification/dod.py. Update tasks.md in the same commit.",
+    "snapshot_or_generated_files":  "docs/ACCEPTANCE_REPORT.md, docs/TRACEABILITY.md (scripts/gen_traceability.py), OpenAPI and MCP docs (hygiene check_openapi/check_mcp_docs). loom-console/node_modules is tracked in git: never run npm ci, ignore its diff noise, never stage it.",
+    "environment_constraints":  "Never docker compose down -v; never touch loom_pg_data or loom_valkey_data; never overwrite backups/; migrations need a verified backup (scripts/backup_db.py, scripts/require_verified_backup.py); alembic heads must equal 1, one migration per session; loom-api tests hit the live compose DB; Sonar at http://localhost:9100 reports container unhealthy but API is up; repo tests/ do not collect on host without component paths (dod.py environment).",
+    "contribution_requirements":  "AGENTS.md: read .agents/INDEX.md and .agents/RULES.md before editing; tasks.md is the only task board; every direct dependency in .agents/DEPENDENCY_REGISTER.md with approved license; plain hyphens only; routers only under loom-api/src/routers; env vars only via config module; zero inline CSS; original code only; commit locally, never push.",
+    "key_patterns":  "Property tests: tests/test_*_property.py with Hypothesis \u003e=100 examples and tag Feature: loom-platform, Property N; container tests in loom-api/tests, loom-gateway/tests, loom-mcp/tests; console views in loom-console/src/views, routes in routes.ts, shared SearchableSelect in src/ui; gatehouse in loom-gateway/src/gatehouse.",
+    "relevant_files":  [
+                           ".kiro/specs/loom-platform/tasks.md",
+                           "docs/environment.md",
+                           "scripts/verification/dod.py",
+                           "hygiene/limits.toml",
+                           "loom-api/migrations/versions/0020_durable_and_cells.py",
+                           "docker-compose.yml",
+                           "loom-gateway/src/gatehouse/proxy.py",
+                           "loom-mcp/src/lib/auth.py",
+                           "loom-mcp/src/lib/pinning.py",
+                           "loom-api/src/git/merge_queue.py",
+                           "loom-api/src/routers",
+                           "loom-console/src/routes.ts",
+                           "loom-console/src/views/platform-views.tsx",
+                           "tests/security/test_camel_and_gatehouse.py"
+                       ],
+    "directory_structure":  "loom-api/src/{routers,models,orchestrator,git,loop,knowledge,skills,scheduler,credentials,...}; loom-gateway/src/{gatehouse,routing,providers,routers}; loom-mcp/src/{lib,ide,git,skills,spawn,...}; loom-console/{src,css,tests}; tests/{security,acceptance}; hygiene/; scripts/; docs/"
+}

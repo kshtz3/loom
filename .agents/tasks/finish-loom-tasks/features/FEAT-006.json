@@ -1,0 +1,21 @@
+{
+    "id":  "FEAT-006",
+    "type":  "feat",
+    "description":  "M8 backend halves: 9.3, 9.4, 9.5, 9.6, 9.7, 9.10, 9.13, 9.16-9.20 endpoints in existing routers/ modules with loom-api tests. No migrations.",
+    "status":  "completed",
+    "steps":  [
+                  "For each task diff the named endpoints against loom-api/src/routers and add the missing ones (dashboard summary, container lifecycle, task transition codes, agent lifecycle, git routes, credential test and cost aggregation, quality findings, tests discover/run, SSE with Last-Event-ID, POST /api/missions).",
+                  "Add tests per endpoint: unauthenticated rejected, project scope, error codes.",
+                  "Regenerate OpenAPI and MCP docs if hygiene requires."
+              ],
+    "acceptance_criteria":  [
+                                "All new routes authenticated and project scoped",
+                                "hygiene check_routes and check_openapi pass"
+                            ],
+    "verification":  [
+                         "docker exec loom-api python -m pytest /app/tests -q -p no:cacheprovider",
+                         "python -m hygiene.run_all"
+                     ],
+    "blocked_reason":  null,
+    "findings":  "Result: loom-api 782 passed, 1 skipped; hygiene 0 findings. Added routes: GET /api/dashboard/summary; GET /api/agents/{id}/telemetry and POST /api/agents/{id}/pause|resume|restart|reassign|context|stop; PATCH /api/tasks/{id}/transition (alias of POST) and a full GET /api/tasks/{id} detail; POST /api/projects/{id}/git/unstage and GET .../git/worktrees; POST /api/credentials/{id}/test; GET /api/projects/{id}/skill-activations; GET /api/projects/{id}/files/search; GET and POST /api/projects/{id}/quality/findings; POST .../tests/discover, POST .../tests/run, GET .../tests/results; GET .../terminal/sessions/{sid}/logs; GET /api/missions/{id}/plan-versions and /roster. Already existed and were only verified: container lifecycle routes (project scoped, under /api/projects/{id}/containers), usage summary (cost aggregation), /api/audit filters, preset CRUD, SSE /api/v1/events with Last-Event-ID, POST /api/missions. No migration: quality findings and test runs are stored as events (kinds quality.<tool> and tests.run). Policy change: /api/agents/{id}/... is now an owned-record path, so a project member can reach only agents whose project (or home project) they belong to; GET /api/agents (the list) is still unfiltered. Remaining for later steps: (1) 9.19 build_run and browser bridges are NOT done (no sandbox app runner or headless browser exists); (2) the credential probe does not call the provider, it checks decryption, gateway reachability, provider models and headroom; (3) loom-mcp tools quality.*, tests.*, build_run.*, browser.* and terminal.* call unscoped paths (/api/quality/lint, /api/tests/run, /api/terminal/sessions, ...) that do not exist, so MCP and API disagree; they should be pointed at the project-scoped routes added here; (4) terminal create_session does not verify the container belongs to the project (tests/run does, through manager.get); (5) no console work was done, so every 9.x task stays unticked and each has a 'Backend delivered' note in tasks.md; frontend steps should read the response shapes in services/dashboard.py, task_detail.py, agent_control.py, quality_findings.py, test_runs.py. Test helper: loom-api/tests/m8_support.py (make_bed) builds an admin, a member of project m8-alpha only, and two projects."
+}

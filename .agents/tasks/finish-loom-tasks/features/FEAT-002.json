@@ -1,0 +1,23 @@
+{
+    "id": "FEAT-002",
+    "type": "test",
+    "description": "Optional tests M0-M7: 1.5, 4.5, 4.10, 4.13, 5.3, 5.5, 5.7, 5.9, 5.11, 5.16, 6.6, 6.9, 6.11, 6.14, 6.15, 6.17, 6.18, 7.2, 7.9, 8.5, 8.9, 8.15, 8.18, 8.25. Verify existing files cover the task text; write only missing ones (5.3, 5.16, 6.11, 8.5, 8.15, 4.13, gaps in 4.5 and 7.9).",
+    "status": "completed",
+    "steps": [
+        "For each task read the task text and the matching test file under tests/ or component tests; list gaps.",
+        "Add Hypothesis property tests (at least 100 examples, tag Feature: loom-platform, Property N: title) under tests/ for 5.3 and 8.5.",
+        "Add integration tests for 5.16, 6.11, 8.15 and RBAC edge cases 4.13 in loom-api/tests, loom-gateway/tests, loom-mcp/tests.",
+        "Tick the tasks in tasks.md."
+    ],
+    "acceptance_criteria": [
+        "Every listed optional task has a passing test matching its text"
+    ],
+    "verification": [
+        "python -m pytest tests -q -p no:cacheprovider",
+        "docker exec loom-api python -m pytest /app/tests -q -p no:cacheprovider",
+        "docker exec loom-gateway python -m pytest /app/tests -q -p no:cacheprovider",
+        "python -m pytest loom-mcp/tests -q (env and --basetemp from docs/environment.md)"
+    ],
+    "blocked_reason": null,
+    "findings": "All 24 listed tasks ticked in tasks.md with a Verified by line. New files: loom-api/tests/test_done_evidence_property.py (5.3), test_coordination_integration.py (5.16), loom-gateway/tests/test_gateway_integration.py (6.11), loom-mcp/tests/test_identity_property.py (8.5, 8.25), tests/test_pure_properties.py (4.10, 5.5, 5.7, 5.9, 6.9, 7.2, 8.9), tests/test_skill_and_workflow_properties.py (5.11, 6.14, 6.15, 6.17, 6.18, 8.18); extended loom-api/tests/test_spawn_guard.py (8.15) and tests/test_ssrf_suite.py (6.6, which only covered IP encodings before). Existing property tests were example based, so Hypothesis versions (150 examples, Feature: loom-platform, Property N tags) were added next to them. Results: hygiene 0 findings; loom-api 738 passed 1 skipped; loom-gateway 101 passed 1 skipped (image was stale, current sources copied in with docker cp); loom-mcp host 65 passed (needs hypothesis==6.131.15 pip-installed on the host); repo property and ssrf tests in loom-api container 98 passed. Later steps: run repo tests with scripts/verification/run_repo_tests.sh in the loom-api container (host collection of tests/ still fails); delete the root .hypothesis directory after host mcp runs, hygiene root-files flags it; the loom-gateway container also needs docker cp of src and tests before running."
+}

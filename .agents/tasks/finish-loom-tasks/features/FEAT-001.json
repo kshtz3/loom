@@ -1,0 +1,26 @@
+{
+    "id":  "FEAT-001",
+    "type":  "chore",
+    "description":  "Baseline triage and board reconciliation: fix pre-existing loom-api failures/errors and loom-mcp tmp permission errors, then reconcile tasks.md (tick tasks whose existing tests pass, split 8.30 into 8.30a-d, remap 9.x file names to the 4-surface console modules, renumber migrations 0021/0022 into one linear chain, correct dependency graph and Notes).",
+    "status":  "completed",
+    "steps":  [
+                  "Run each failing loom-api test file in the container and classify: code defect, fixture depending on live DB state (credential_pools truncate while agents references it), or environment.",
+                  "Fix code defects; make fixtures clean up in FK order or per test; never weaken assertions.",
+                  "Run loom-mcp tests with --basetemp under a writable dir and record the command in docs/environment.md.",
+                  "Map every open task in tasks.md to existing test files (see plan.md findings), run them, tick only those that pass and cover the task text.",
+                  "Audit 14.1: confirm whether migration 0021_code_graph exists (none in loom-api/migrations/versions at plan time); choose numbering for code_graph, plugins, runners and edit tasks.md and the graph JSON.",
+                  "Edit tasks.md: split 8.30 into 8.30a-d, rewrite stale 9.x file references (credentials-view, git-view, terminal-view, skills-view, ide-preview) to real modules in loom-console/src/views/platform-views.tsx etc., keep Prerequisites and Requirements consistent."
+              ],
+    "acceptance_criteria":  [
+                                "loom-api container suite has no unexplained failures",
+                                "hygiene: 0 finding(s)",
+                                "tasks.md ticks match passing tests"
+                            ],
+    "verification":  [
+                         "docker exec loom-api python -m pytest /app/tests -q -p no:cacheprovider",
+                         "python -m hygiene.run_all (with LOOM_ env vars from docs/environment.md)",
+                         "python -m pytest hygiene/tests -q -p no:cacheprovider"
+                     ],
+    "blocked_reason":  null,
+    "findings":  "Results: loom-api container 731 passed, 1 skipped; hygiene 0 findings; hygiene/tests 69 passed; loom-mcp host 62 passed with --basetemp; repo property tests 76 passed in the loom-api container; repo backup and Sonar tests 19 passed on host. (1) The running loom-api image is stale (built before HEAD). Tests only pass after copying sources in: docker cp loom-api/src/. loom-api:/app/src/, loom-common/src/. to /app/src/, loom-api/tests/. to /app/tests/, skills to /app/skills. dod.py runs tests from the image, so it fails until the image is rebuilt. (2) Rebuilding loom-api runs alembic upgrade head at start; the live loom DB is at 0019 and code head is 0020, so the rebuild applies 0020 to live data: run scripts/backup_db.py then scripts/require_verified_backup.py first, and count it as that session's one migration. loom_test is already at 0020. (3) Never run two suites against loom_test at once: they deadlock and leave hung pytest processes in the container. (4) Code fix: containers/spec.py now uses seccomp=builtin; seccomp=RuntimeDefault is rejected by Docker at container start. FEAT-003 (8.30b) should keep builtin. (5) The stream-cookie route POST /api/v1/events/auth was deliberately removed (test_stream_auth asserts its absence); middleware and policy still contain cookie handling (STREAM_COOKIE, STREAM_AUTH_PATH) as dead code. Not removed here. (6) Optional property tests 4.10, 5.5, 5.7, 5.9, 5.11, 6.6, 6.9, 6.14, 6.15, 6.17, 6.18, 7.2, 8.9, 8.18, 8.25 pass but none uses Hypothesis or the 'Feature: loom-platform, Property N' tag; FEAT-002 must rewrite them as Hypothesis properties (>=100 examples). Run them with scripts/verification/run_repo_tests.sh inside loom-api (forces loom_test). (7) Ticked: 1.5, 4.5, 4.13, 7.9, 10.5, 10.7, 14.1a. Unticked: 14.1 (no 0021_code_graph migration or table; split into 14.1a done and 14.1b open). Migration chain set in tasks.md Notes: 0021_code_graph (14.1b), 0022_plugins (15.1), 0023_runners (15.3, extend existing runners table). (8) 8.30 split into 8.30a-d, none ticked; 8.30d gap: CetusGuard frontend has no mTLS (plain tcp://:2375). (9) 10.6 routes PATCH /api/projects/{id}/autonomy-mode and GET /api/missions/{id}/loop do not exist; loop is only under /api/orchestrator/loop/*. 10.10 needs a test that route_skills skips a pending version before approval and selects it after. (10) Existing partial implementations to audit: skills/plugins.py (15.1 validation), audit/exporter.py (15.2 export), scheduler/federation.py (15.3 in-memory), git/merge_queue.py has stale index.lock cleanup and alembic single-head check (8.34). (11) tests/security and tests/acceptance still have no single place to run; dod.py 'Repository tests' step fails at host collection."
+}

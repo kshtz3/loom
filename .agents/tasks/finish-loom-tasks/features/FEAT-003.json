@@ -1,8 +1,8 @@
-{
+﻿{
     "id":  "FEAT-003",
     "type":  "feat",
     "description":  "Task 8.30a-d: gap audit then complete credential-scoped execution cells (--internal network, per-cell Valkey RPM/TPM/cost ledger, Project/Role ACLs, no silent cross-project fallback), worker container hardening flags, 7-step fail-closed Gatehouse, CetusGuard mTLS default-deny allowlist replacing the Tecnativa proxy. Zero plaintext provider keys in worker containers.",
-    "status":  "completed",
+    "status":  "partial",
     "steps":  [
                   "Read loom-gateway/src/gatehouse/{caller,proxy,screening}.py, loom-api/src/containers/*, the loom-docker-proxy block in docker-compose.yml and migration 0020; record the gap list in findings.",
                   "Implement only missing parts per sub-task. Any schema change needs a verified backup first and keeps alembic heads == 1.",
@@ -20,6 +20,6 @@
                          "python -m pytest tests/security -q -p no:cacheprovider",
                          "python -m hygiene.run_all"
                      ],
-    "blocked_reason":  null,
+    "blocked_reason":  "8.30a needs wiring of the ledger and ACL into sandbox_dispatch and the gateway plus a limits-storage migration; 8.30d needs certificates and a stack restart",
     "findings":  "Gap audit: network isolation, worker hardening flags, 7-step Gatehouse and CetusGuard default-deny rules existed. Added: containers/cell_quota.py (Valkey RPM/TPM/cost ledger + CellAcl), provider-key refusal in containers/spec.py, Gatehouse fails closed when no audit hook is set plus post-call accounting hook, docker mTLS client settings in loom-api, CetusGuard allowlist evaluation test. Ticked 8.30b and 8.30c. NOT ticked: 8.30a (ledger and ACL not yet wired into sandbox_dispatch and gateway; limits storage needs one migration after verified backup) and 8.30d (certs and CETUSGUARD_*_TLS compose wiring need a stack restart). tests/security runs on host with PYTHONPATH=loom-agent/src;loom-gateway/src;loom-common/src (agent first, 12 passed). GatehouseProxy now requires audit_hook; Broker path unchanged."
 }

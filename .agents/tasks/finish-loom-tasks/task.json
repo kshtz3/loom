@@ -1,0 +1,19 @@
+{
+    "task_id":  "task-finish-loom-tasks",
+    "task_description":  "Execute every remaining unchecked task in .kiro/specs/loom-platform/tasks.md including optional * tests, 8.30, 8.31, 8.34, 8.35 and everything after 8.36, updating tasks.md in the same change.",
+    "status":  "pending",
+    "feature_order":  [
+                          "FEAT-001",
+                          "FEAT-002",
+                          "FEAT-003",
+                          "FEAT-004",
+                          "FEAT-005",
+                          "FEAT-006",
+                          "FEAT-007",
+                          "FEAT-008",
+                          "FEAT-009",
+                          "FEAT-010",
+                          "FEAT-011"
+                      ],
+    "blocked_reason":  null
+}
