@@ -1149,11 +1149,32 @@ Ordering principles:
     - _Prerequisites: 11.9, 12.6, 13.1, 14.6, 15.4_
     - _Requirements: 40.5, 41.6_
 
+- [ ] 16. M15: Multi-Helper Cline-Nemotron Orchestration, Live E2E Suite & Continuous Self-Improvement
+  - [ ] 16.1 Integrate headless Cline-Nemotron CLI worker adapter into `loom-agent` and `orchestrator`
+    - Backend (`loom-agent/src/tools/cline_worker.py`, `loom-api/src/orchestrator/`): support dispatching bounded `2-5` disjoint shards to headless `cline -y` workers routed through `loom-gateway` (zero plaintext keys inside container) with mandatory Pass 2 independent cross-check
+    - _Prerequisites: 8.30, 8.37, 10.12_
+    - _Requirements: 14.1, 16.8, 17.7_
+
+  - [ ] 16.2 Build Playwright E2E regression suite for 4 Supervisor Surfaces and Browse Workspace
+    - Frontend (`loom-console/e2e/`): automated Playwright suite verifying `/command`, `/projects/:id` (Browse File/Server workspace picker, `BRD / SRS / SVS` Specs drawer, `/slash` & `@role` chips, `TrajectoryPanel`), `/approvals`, `/governance`, 13 themes, and live SSE updates against a running test server
+    - _Prerequisites: 9.23, 8.37_
+    - _Requirements: 37.1, 37.2, 37.3, 37.4_
+
+  - [ ] 16.3 Automate background console/API rebuild and Railway/local parity verification
+    - Automation (`scripts/automation/rebuild_console.ps1`, CI): background build/restart script + automated post-deploy health, OpenAPI schema sync (`npm run gen:api`), and Playwright smoke check
+    - _Prerequisites: 16.2_
+    - _Requirements: 37.4, 40.1_
+
+  - [ ] 16.4 Benchmark multi-helper throughput, cost per verified task, and cross-check catch rate
+    - Telemetry (`loom-api/src/services/`, `docs/ACCEPTANCE_REPORT.md`): record per-helper token spend, latency, and Pass 2 cross-check catch rate across Antigravity subagents and Cline-Nemotron workers
+    - _Prerequisites: 16.1, 16.3_
+    - _Requirements: 33.1, 42.1_
+
 ## Notes
 
 - Tasks marked with `*` are optional test sub-tasks and can be skipped for a faster MVP, but every correctness property from the design (Properties 1 to 16, plus Property 17 added for the IDE tool catalog) has its own property-test sub-task.
 - Each task references granular acceptance criteria in `requirements.md` using the numeric form `<requirement number>.<criterion>`.
-- Checkpoints close each milestone. Milestone mapping: 1 is M0, 2 is M1, 3 is M2, 4 is M3, 5 is M4, 6 is M5, 7 is M6, 8 is M7, 9 is M8, 10 is M9, 11 is M10, 12 is M11, 13 is M12, 14 is M13, 15 is M14.
+- Checkpoints close each milestone. Milestone mapping: 1 is M0, 2 is M1, 3 is M2, 4 is M3, 5 is M4, 6 is M5, 7 is M6, 8 is M7, 9 is M8, 10 is M9, 11 is M10, 12 is M11, 13 is M12, 14 is M13, 15 is M14, 16 is M15.
 - Property tests use Hypothesis with at least 100 iterations and the tag format `Feature: loom-platform, Property N: <title>`.
 - No task may remove the existing Postgres volume. Destructive or migrating scripts must call the verified-backup check from task 1.1.
 - Migration chain: the head is `0021_plugins`. The next revisions are assigned one per session, each after a verified backup: `0021_plugins` (15.1, delivered; the head is now `0021`), then `0022_code_graph` (14.1b) and `0023_runners` (15.3b). `alembic heads` must equal 1 after each. The live `loom` database is still at `0019`: rebuilding the `loom-api` image runs `alembic upgrade head` at start and applies `0020` and `0021`, so take a verified backup before the first rebuild. The `loom_test` database is rebuilt from the migrations on every test run and is at `0021`.
@@ -1278,7 +1299,10 @@ Ordering principles:
     { "id": 99, "tasks": ["15.1", "15.2"] },
     { "id": 99.5, "tasks": ["15.3"] },
     { "id": 100, "tasks": ["15.4"] },
-    { "id": 101, "tasks": ["15.5"] }
+    { "id": 101, "tasks": ["15.5"] },
+    { "id": 102, "tasks": ["16.1", "16.2"] },
+    { "id": 103, "tasks": ["16.3"] },
+    { "id": 104, "tasks": ["16.4"] }
   ]
 }
 ```
