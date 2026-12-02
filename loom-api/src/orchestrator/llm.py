@@ -10,6 +10,7 @@ import httpx
 from config import settings
 from killswitch import state as killswitch
 from lib.exceptions import OrchestratorUnavailable, ValidationFailed
+from orchestrator import llm_fallback
 
 logger = logging.getLogger(__name__)
 
@@ -38,9 +39,18 @@ def chat(model: str, messages: list[dict[str, str]], *, schema: dict[str, Any] |
         payload["format"] = schema
     started = time.monotonic()
     try:
-        response = httpx.post(f"{_base()}/api/chat", json=payload, timeout=timeout)
+        response = httpx.post(f"{_base()}/api/chat", json=payload, timeout=httpx.Timeout(timeout, connect=3.0))
         response.raise_for_status()
     except httpx.HTTPError as exc:
+        try:
+            fallback = llm_fallback.chat_via_credential(
+                messages, schema=schema, temperature=temperature, timeout=min(timeout, 120.0), project_id=project_id,
+            )
+        except httpx.HTTPError as fb_exc:
+            raise OrchestratorUnavailable(f"Ollama and API-key fallback failed: {fb_exc}") from fb_exc
+        if fallback is not None:
+            fb_content, fb_latency, fb_model = fallback
+            return LLMResult(content=fb_content, latency_ms=fb_latency, model=fb_model)
         raise OrchestratorUnavailable(f"Ollama request failed: {exc}") from exc
     content = response.json().get("message", {}).get("content", "")
     latency = int((time.monotonic() - started) * 1000)
@@ -77,5 +87,13 @@ def health(model: str) -> dict[str, Any]:
     try:
         names = [m["name"] for m in list_models()]
     except OrchestratorUnavailable as exc:
+        resolved = llm_fallback.resolve_fallback_credential(None)
+        if resolved is not None:
+            provider, _ = resolved
+            fb_model = llm_fallback.DEFAULT_MODELS.get(provider, model)
+            return {
+                "reachable": True, "model": fb_model, "model_available": True,
+                "models": [fb_model], "fallback_provider": provider,
+            }
         return {"reachable": False, "model": model, "model_available": False, "error": exc.message}
     return {"reachable": True, "model": model, "model_available": model in names, "models": names}

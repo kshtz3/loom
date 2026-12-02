@@ -23,6 +23,7 @@ import { api } from "../core/api-client.ts";
 import { fmtNum, fmtUsd, relTime, shortId } from "../core/format.ts";
 import { pushToast, useConsoleStore } from "../core/store.ts";
 import { SearchableSelect } from "../ui/searchable-select.tsx";
+import { McpClientBridgeCard } from "../ui/mcp-client-bridge-card.tsx";
 import { Badge, Card, EmptyState, ErrorState, LoadingState } from "../ui/shared.tsx";
 import { SettingsView } from "./settings-view.tsx";
 
@@ -303,9 +304,19 @@ const SDLC_ROLES_13: SdlcRoleProfile[] = [
   },
 ];
 
+function initialGovernanceTab(): GovernanceTab {
+  if (typeof window === "undefined") return "cells";
+  const qs = window.location.hash.split("?")[1] || "";
+  const requested = new URLSearchParams(qs).get("tab");
+  if (requested === "mcp-keys" || requested === "skills" || requested === "roles" || requested === "scheduler" || requested === "settings") {
+    return requested;
+  }
+  return "cells";
+}
+
 export function GovernanceView() {
   const { projectId, projects } = useConsoleStore();
-  const [tab, setTab] = useState<GovernanceTab>("cells");
+  const [tab, setTab] = useState<GovernanceTab>(initialGovernanceTab);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -990,52 +1001,7 @@ export function GovernanceView() {
             </Card>
           </div>
 
-          <Card
-            title="Connect External Clients &amp; IDEs via Streamable HTTP MCP"
-            sub="Paste this config into Antigravity, Cline, Claude Code, or Cursor (mcp_config.json) using a scoped Layer 1 key above"
-            actions={
-              <button
-                type="button"
-                className="btn small"
-                onClick={() => {
-                  const mcpUrl = typeof window !== "undefined"
-                    ? `${window.location.protocol}//${window.location.hostname}:7063/mcp/`
-                    : "http://localhost:7063/mcp/";
-                  const snippet = JSON.stringify({
-                    mcpServers: {
-                      "loom-mcp": {
-                        serverUrl: mcpUrl,
-                        headers: { Authorization: "Bearer ${LOOM_MCP_API_KEY}" },
-                        timeoutSeconds: 300,
-                        disabled: false,
-                      },
-                    },
-                  }, null, 2);
-                  void navigator.clipboard?.writeText(snippet).then(
-                    () => pushToast("Copied MCP client config", "good"),
-                    () => pushToast("Copy from snippet box below", "info"),
-                  );
-                }}
-              >
-                <Copy size={13} /> Copy Config
-              </button>
-            }
-          >
-            <pre className="log" aria-label="External MCP client config">
-{`{
-  "mcpServers": {
-    "loom-mcp": {
-      "serverUrl": "http://localhost:7063/mcp/",
-      "headers": {
-        "Authorization": "Bearer \${LOOM_MCP_API_KEY}"
-      },
-      "timeoutSeconds": 300,
-      "disabled": false
-    }
-  }
-}`}
-            </pre>
-          </Card>
+          <McpClientBridgeCard activeToken={createdMcpKey?.token} />
         </div>
       ) : null}
 

@@ -210,6 +210,9 @@ export function ProjectAutopilotView({ projectId }: { projectId: string }) {
           {project?.root_path ? <span className="path">{project.root_path}</span> : null}
         </div>
         <div className="row">
+          <button className="btn small" type="button" onClick={() => navigate("/governance?tab=mcp-keys")}>
+            <span>Connect IDE / MCP</span>
+          </button>
           <button className="btn small" type="button" onClick={() => void load()}>
             <RefreshCw size={13} />
             <span>Refresh</span>
