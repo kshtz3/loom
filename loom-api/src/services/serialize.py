@@ -41,6 +41,10 @@ def agent_json(row: Agent, active: int = 0) -> dict[str, Any]:
         "home_project_id": row.home_project_id, "max_concurrency": row.max_concurrency,
         "accepting_work": row.accepting_work, "state": row.state,
         "state_reason": row.state_reason, "active": active,
+        "project_id": row.project_id, "role_id": row.role_id,
+        "credential_pool_id": row.credential_pool_id, "model_preset": row.model_preset,
+        "skills": row.skills or [], "budget_cents": row.budget_cents,
+        "max_children": row.max_children, "retired_at": iso(row.retired_at),
         "last_heartbeat": iso(row.last_heartbeat), "last_activity": iso(row.last_activity),
     }
 

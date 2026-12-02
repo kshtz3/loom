@@ -241,6 +241,17 @@ def _persist_child_agent(
     return child
 
 
+def _check_child_budget(db: Session, parent_agent: Agent) -> None:
+    """Refuse a spawn once the parent has reached its own direct-child limit."""
+    limit = parent_agent.max_children
+    if limit is None:
+        return
+    children = len(db.scalars(select(Agent.id).where(Agent.parent_agent_id == parent_agent.id)).all())
+    if children >= limit:
+        raise SpawnLimitExceeded(f"agent {parent_agent.id} reached its limit of {limit} sub-agents",
+                                 field="max_children")
+
+
 def spawn_sub_agent(
     db: Session,
     *,
@@ -285,6 +296,7 @@ def spawn_sub_agent(
         max_concurrent_agents=max_concurrent_agents, max_depth=max_depth, max_spawn_rate=max_spawn_rate,
         estimated_cost_usd=estimated_cost_usd, now=moment, raise_on_exceed=True,
     )
+    _check_child_budget(db, parent_agent)
     parent_claims = session_tokens.verify_session_token(parent_token, now=moment, client=conn)
     sub_role = role_row.name if role_row is not None else (role_id or "backend_engineer")
     parent_perms = attenuation.resolve_parent_permissions(

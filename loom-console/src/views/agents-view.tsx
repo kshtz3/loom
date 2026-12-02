@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Pause, Play, RefreshCw, Square } from "lucide-react";
+import { Copy, Pause, Pencil, Play, Plus, RefreshCw, Square, Archive } from "lucide-react";
 import { api } from "../core/api-client.ts";
 import { pushToast, useConsoleStore } from "../core/store.ts";
 import { Badge, Card, EmptyState, ErrorState, LoadingState } from "../ui/shared.tsx";
+import { AgentEditor, type AgentProfile, type EditorMode } from "./agent-editor.tsx";
+import { KillSwitchPanel, MissionLauncher } from "./agent-controls.tsx";
 
 interface AgentRow {
   id: string;
@@ -15,6 +17,12 @@ interface AgentRow {
   role_id?: string | null;
   max_concurrency?: number;
   accepting_work?: boolean;
+  credential_pool_id?: string | null;
+  model_preset?: string;
+  skills?: string[];
+  budget_cents?: number | null;
+  max_children?: number | null;
+  retired_at?: string | null;
 }
 
 interface WorkspaceTopologyRow {
@@ -58,6 +66,8 @@ export function AgentsView() {
   const { projectId } = useConsoleStore();
   const [agents, setAgents] = useState<AgentRow[]>([]);
   const [topology, setTopology] = useState<WorkspaceTopologyRow[]>([]);
+  const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
+  const [editor, setEditor] = useState<{ mode: EditorMode; source: AgentProfile | null } | null>(null);
   const [throttlingId, setThrottlingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -66,10 +76,12 @@ export function AgentsView() {
     setError(null);
     try {
       const qs = projectId ? `?project_id=${encodeURIComponent(projectId)}` : "";
-      const [rows, topo] = await Promise.all([
+      const [rows, topo, projectRows] = await Promise.all([
         api.get<AgentRow[]>(`/api/agents${qs}`),
         api.get<unknown>("/api/swarms/topology").catch(() => ({ workspaces: [] })),
+        api.get<{ id: string; name: string }[]>("/api/projects").catch(() => []),
       ]);
+      setProjects(Array.isArray(projectRows) ? projectRows : []);
       setAgents(Array.isArray(rows) ? rows : []);
       setTopology(normalizeTopology(topo));
     } catch (err) {
@@ -93,6 +105,15 @@ export function AgentsView() {
     }
   };
 
+  const retire = async (agent: AgentRow) => {
+    try {
+      await api.post(`/api/agents/${encodeURIComponent(agent.id)}/retire`);
+      pushToast(`Agent ${agent.display_name} retired`, "good");
+      void load();
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Could not retire the agent", "bad");
+    }
+  };
   const toggleThrottle = async (ws: WorkspaceTopologyRow) => {
     const nextPaused = !ws.paused;
     setThrottlingId(ws.id);
@@ -120,12 +141,17 @@ export function AgentsView() {
       <div className="row">
         <h1>Agents &amp; Swarm Control</h1>
         <span className="spacer" />
+        <button className="btn primary" type="button" onClick={() => setEditor({ mode: "create", source: null })}>
+          <Plus size={14} />
+          <span>New agent</span>
+        </button>
         <button className="btn" type="button" onClick={load}>
           <RefreshCw size={14} />
           <span>Refresh</span>
         </button>
       </div>
 
+      <MissionLauncher projectId={projectId || ""} />
       <Card
         title="Swarm Topology & Workspace Throttle"
         sub="Pause or resume agent dispatch per workspace"
@@ -170,7 +196,7 @@ export function AgentsView() {
         <EmptyState title="No agents registered" how="Start a Mission or launch a sandbox/IDE agent." />
       ) : (
         <div className="card-grid">
-          {agents.map((ag) => (
+          {agents.filter((ag) => !ag.retired_at).map((ag) => (
             <Card
               key={ag.id}
               title={ag.display_name}
@@ -198,12 +224,34 @@ export function AgentsView() {
                   <button className="btn small danger" type="button" onClick={() => act(ag.id, "stop")}>
                     <Square size={12} /> Stop
                   </button>
+                  <button className="btn small" type="button" onClick={() => setEditor({ mode: "edit", source: ag as AgentProfile })}>
+                    <Pencil size={12} /> Edit
+                  </button>
+                  <button className="btn small" type="button" onClick={() => setEditor({ mode: "clone", source: ag as AgentProfile })}>
+                    <Copy size={12} /> Clone
+                  </button>
+                  <button className="btn small ghost" type="button" onClick={() => retire(ag)}>
+                    <Archive size={12} /> Retire
+                  </button>
                 </div>
               </div>
             </Card>
           ))}
         </div>
       )}
+      <KillSwitchPanel />
+      {editor ? (
+        <AgentEditor
+          mode={editor.mode}
+          source={editor.source}
+          projects={projects}
+          onClose={() => setEditor(null)}
+          onSaved={() => {
+            setEditor(null);
+            void load();
+          }}
+        />
+      ) : null}
     </div>
   );
 }

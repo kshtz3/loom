@@ -55,6 +55,11 @@ class Agent(Base):
     status: Mapped[str] = mapped_column(String(24), default="idle", server_default="idle")
     credential_pool_id: Mapped[str | None] = mapped_column(
         ForeignKey("credential_pools.id", ondelete="SET NULL"), nullable=True, index=True)
+    model_preset: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    skills: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
+    budget_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    max_children: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    retired_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     max_concurrency: Mapped[int] = mapped_column(Integer, default=1)
     accepting_work: Mapped[bool] = mapped_column(Boolean, default=True)
     state: Mapped[str] = mapped_column(String(20), default="offline")

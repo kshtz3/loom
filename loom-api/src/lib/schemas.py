@@ -67,6 +67,13 @@ class AgentIn(BaseModel):
     capabilities: list[str] = []
     home_project_id: str | None = None
     max_concurrency: int = Field(default=1, ge=1, le=16)
+    project_id: str | None = None
+    role_id: str | None = Field(default=None, max_length=64)
+    credential_pool_id: str | None = Field(default=None, max_length=64)
+    model_preset: str = Field(default="", max_length=120)
+    skills: list[str] = Field(default_factory=list, max_length=64)
+    budget_cents: int | None = Field(default=None, ge=0)
+    max_children: int | None = Field(default=None, ge=0, le=64)
 
 
 class AgentPatch(BaseModel):
@@ -74,6 +81,18 @@ class AgentPatch(BaseModel):
     accepting_work: bool | None = None
     max_concurrency: int | None = Field(default=None, ge=1, le=16)
     home_project_id: str | None = None
+    role_id: str | None = Field(default=None, max_length=64)
+    credential_pool_id: str | None = Field(default=None, max_length=64)
+    model: str | None = Field(default=None, max_length=120)
+    model_preset: str | None = Field(default=None, max_length=120)
+    skills: list[str] | None = Field(default=None, max_length=64)
+    budget_cents: int | None = Field(default=None, ge=0)
+    max_children: int | None = Field(default=None, ge=0, le=64)
+
+
+class AgentCloneIn(BaseModel):
+    id: str = Field(pattern=_ID)
+    display_name: str = Field(min_length=1, max_length=120)
 
 
 class TaskIn(BaseModel):

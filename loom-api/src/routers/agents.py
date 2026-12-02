@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from lib.db import get_db
-from lib.schemas import AgentIn, AgentPatch
+from lib.schemas import AgentCloneIn, AgentIn, AgentPatch
 from services import agent_control, agents, messages, tasks
 from swarm import spawn_guard
 
@@ -101,6 +101,13 @@ def remove_agent(agent_id: str, db: Session = Depends(get_db)) -> dict:
     return {"removed": agent_id}
 
 
+@router.post("/{agent_id}/clone", status_code=201, response_model=dict,
+             summary="Create a new agent with the profile of an existing one")
+def clone_agent(agent_id: str, body: AgentCloneIn, request: Request, db: Session = Depends(get_db)) -> dict:
+    return agents.clone(db, agent_id, body, _actor(request))
+@router.post("/{agent_id}/retire", response_model=dict, summary="Retire an agent that has no active work")
+def retire_agent(agent_id: str, request: Request, db: Session = Depends(get_db)) -> dict:
+    return agents.retire(db, agent_id, _actor(request))
 @router.post("/{agent_id}/heartbeat", summary="Record an agent heartbeat")
 def heartbeat(agent_id: str, db: Session = Depends(get_db)) -> dict:
     return agents.heartbeat(db, agent_id)

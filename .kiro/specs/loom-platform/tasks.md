@@ -846,6 +846,14 @@ Ordering principles:
     - _Prerequisites: 8.32, 8.33, 9.12, 9.20_
     - _Requirements: 37.1, 37.2, 37.3, 37.4, 37.5, 53.1, 53.2_
 
+  - [x] 9.24 Manage agents from the console: create, edit, clone and retire, mission launch and kill switch
+    - Migration `0022_agent_profile` adds `model_preset`, `skills`, `budget_cents`, `max_children` and `retired_at` to `agents`; `AgentIn` and `AgentPatch` accept role, credential pool, preset, skills, budget and spawn limit (role and pool are checked against the project); `POST /api/agents/{id}/clone`, `POST /api/agents/{id}/retire` (refused with 409 while work is active) and read-only `GET /api/agent-roles`; `spawn_guard` refuses a spawn once the parent reaches `max_children`
+    - Console: `agent-editor.tsx` (modal form with SearchableSelect fields), `agent-controls.tsx` (mission launcher from a goal, platform and project kill switch with pause, stop and release, hidden for non-admins), wired into `agents-view.tsx`; the project autonomy mode toggle already lives in `orchestrator-view.tsx`
+    - Verified: `loom-api/tests/test_agent_profile.py` (6 tests) and the full loom-api suite on `loom_test`; `loom-console/tests/agent-management.test.tsx` (7 tests). Migration 0022 ran only against the test database. The live `loom` database is still at 0019 and nothing was applied to it
+    - Not enforced yet: `budget_cents` is stored and shown but no spend check reads it
+    - _Prerequisites: 9.6_
+    - _Requirements: 37.3, 14.5, 30.2, 31.1_
+
 - [ ] 10. M9: Autonomous lifecycle loop and knowledge memory
   - [x] 10.1 Implement the Knowledge_Store
     - Migration `0018_knowledge`: knowledge_records with full-text index and pgvector embedding column partitioned by `project_id`; embeddings requested through the gateway; retrieval always filters by the caller's project and truncates results to the agent's token budget
@@ -959,7 +967,7 @@ Ordering principles:
     - `tests/perf/test_load.py` (API p95 under 500 ms for 10 agents over 5 projects, 50 SSE clients with p95 delay under 2 seconds, state readable after the engine is disposed and the app rebuilt), thresholds in `tests/perf/load.py` and `docs/performance.md`; the provider-outage check (retryable 503, then recovery) is in `loom-gateway/tests/test_fallback_timing.py`. Runs in the loom-api container against `loom_test` through `scripts/verification/run_repo_tests.sh`
     - _Requirements: 42.1, 42.2, 42.4_
 
-  - [ ] 11.4b Restart the real loom-api container mid-run and assert zero state loss
+  - [ ] 11.4b Restart the real loom-api container mid-run and assert zero state loss [blocked-on-live-rebuild]
     - Open: needs a rebuilt loom-api image and a verified backup first, because the image start runs `alembic upgrade head` against a database at `0019`. 11.4a covers the same property in process only
     - _Prerequisites: 11.4a_
     - _Requirements: 42.3_
@@ -979,7 +987,7 @@ Ordering principles:
     - `tests/acceptance/test_live_acceptance.py`: create project, add a credential (never echoed), set autonomy mode `supervised_autonomous`, submit a Task; a Task cannot transition to `done` without verification evidence; two projects see none of each other's tasks, context or credential material. Each scenario writes Evidence through `tests/acceptance/evidence.py`
     - Target: `LOOM_ACCEPTANCE_URL` and `LOOM_ACCEPTANCE_TOKEN` (read only in `tests/acceptance/acceptance_settings.py`) point it at an isolated stack; otherwise it drives the real app in process against `loom_test` (dod step `Repository tests (loom-api container)`). Verified: 3 passed, 1 skipped (the 11.6b scenario)
     - _Requirements: 41.2, 41.4, 41.6, 3.4_
-  - [ ] 11.6b Run the acceptance suite against an isolated `loom-acceptance` compose project, objective to merge
+  - [ ] 11.6b Run the acceptance suite against an isolated `loom-acceptance` compose project, objective to merge [blocked-on-live-rebuild]
     - Bring up `docker compose -p loom-acceptance` with its own volumes (never `loom_pg_data`), a provider credential and a connected repository; set `LOOM_ACCEPTANCE_URL`/`LOOM_ACCEPTANCE_TOKEN` and run `tests/acceptance/test_live_acceptance.py` so `test_objective_plans_executes_verifies_and_merges` runs: assert plan creation, sandbox Task execution, independent verification and task-branch merge with Evidence (extend the test to poll the Mission to a terminal state and read merge evidence)
     - Not run yet: `docker-compose.yml` fixes `container_name` and the `loom_` volume names, so a second project needs an override with project-scoped names and ports, plus a provider key for that stack
     - _Requirements: 41.1, 41.6_
@@ -995,7 +1003,7 @@ Ordering principles:
     - `tests/acceptance/test_chaos.py` (3 passed): dead runner lease expiry, double cancel of a run, credential revoked mid-run; each asserts zero orphaned claimed/running Tasks and no duplicate Attempts. The 429 failover is covered by `loom-gateway/tests/test_gateway_integration.py`
     - `tests/acceptance/test_chaos_live.py` (opt-in `LOOM_LIVE_CHAOS=1` on the Docker host): restart `loom-redis` and `loom-api`, API healthy again without manual action (2 passed)
     - _Requirements: 41.3, 41.5_
-  - [ ] 11.7b Kill a running agent container mid-run and assert zero duplicate commits
+  - [ ] 11.7b Kill a running agent container mid-run and assert zero duplicate commits [blocked-on-live-rebuild]
     - `test_killed_sandbox_container_is_left_removable` skips when no managed sandbox container is running. Start a real sandboxed Task (needs 11.6b's stack), kill its container mid-run, then assert the Task is requeued or failed, no orphaned claim remains and the task branch has no duplicate commits
     - _Requirements: 41.3, 41.6_
 
