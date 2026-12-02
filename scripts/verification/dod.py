@@ -37,7 +37,12 @@ HOST_REPO_TESTS = ("tests/security", "tests/acceptance/test_wave_contracts.py", 
                    "tests/acceptance/test_chaos_live.py", "tests/test_backup_tooling.py",
                    "tests/test_sonar_bootstrap.py", "tests/test_sonar_gate.py")
 HOST_REPO_PATHS = ("scripts", "scripts/verification", "tests/security", "tests/acceptance")
-HOST_REPO_BOOT = ("import sys, pytest; "
+# Hypothesis writes its example database to ./.hypothesis by default, which the root-files hygiene check
+# rejects on the next run. Keep it under the temp directory instead.
+HOST_HYPOTHESIS_DIR = str(Path(tempfile.gettempdir()) / "loom-dod-hypothesis")
+HOST_REPO_BOOT = ("import os, sys; "
+                  f"os.environ['HYPOTHESIS_STORAGE_DIRECTORY'] = {HOST_HYPOTHESIS_DIR!r}; "
+                  "import pytest; "
                   f"sys.path[:0] = [{', '.join(repr(str(REPO / p)) for p in HOST_REPO_PATHS)}]; "
                   f"sys.exit(pytest.main([*{list(HOST_REPO_TESTS)!r}, '-q', '-p', 'no:cacheprovider', "
                   f"'--basetemp', {str(Path(tempfile.gettempdir()) / 'loom-dod-repo-tests')!r}]))")
@@ -61,6 +66,7 @@ STEPS: tuple[tuple[str, list[str] | tuple[list[str], ...]], ...] = (
     ("loom-gateway tests", ["docker", "exec", "loom-gateway", "python", "-m", "pytest", "/app/tests", "-q",
                             "-p", "no:cacheprovider"]),
     ("loom-agent tests", [PY, SONAR_SCAN, "--image-tests", "loom-agent"]),
+    ("loom-mcp tests", [PY, SONAR_SCAN, "--image-tests", "loom-mcp"]),
     ("Sonar quality gate", [PY, SONAR_SCAN]),
 )
 

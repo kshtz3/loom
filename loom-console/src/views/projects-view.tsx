@@ -37,7 +37,7 @@ function ProjectsPortfolioView() {
   }, []);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -53,7 +53,7 @@ function ProjectsPortfolioView() {
       setId("");
       setName("");
       setRootPath("");
-      load();
+      void load();
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Create failed", "bad");
     }
@@ -68,7 +68,7 @@ function ProjectsPortfolioView() {
       });
       pushToast(`Imported ${res.created?.length ?? 0} of ${res.total ?? 0} workspace folder(s)`, "good");
       setWsPath("");
-      load();
+      void load();
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Workspace import failed", "bad");
     }
@@ -86,7 +86,7 @@ function ProjectsPortfolioView() {
       const msg = res?.message || `Synced ${count} workspace folder(s)`;
       setSyncStatus({ ok: true, message: msg });
       pushToast(msg, "good");
-      load();
+      void load();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Workspace sync failed";
       setSyncStatus({ ok: false, message: msg });

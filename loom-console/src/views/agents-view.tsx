@@ -80,14 +80,14 @@ export function AgentsView() {
   }, [projectId]);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   const act = async (agentId: string, action: "pause" | "resume" | "stop") => {
     try {
       await api.post(`/api/agents/${encodeURIComponent(agentId)}/${action}`);
       pushToast(`Agent ${agentId} ${action}d`, "good");
-      load();
+      void load();
     } catch (err) {
       pushToast(err instanceof Error ? err.message : `Failed to ${action}`, "bad");
     }

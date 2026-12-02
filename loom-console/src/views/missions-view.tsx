@@ -33,14 +33,14 @@ export function MissionsView() {
   }, [projectId]);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   const cancelMission = async (id: string) => {
     try {
       await api.post(`/api/missions/${encodeURIComponent(id)}/cancel`);
       pushToast("Mission cancelled", "info");
-      load();
+      void load();
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Cancel failed", "bad");
     }

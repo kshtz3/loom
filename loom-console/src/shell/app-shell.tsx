@@ -12,7 +12,7 @@ import {
   pushToast, setProjectId, setState, setToken, toggleSidebar, useConsoleStore,
 } from "../core/store.ts";
 import { SearchableSelect } from "../ui/searchable-select.tsx";
-import { Modal, ToastStack } from "../ui/shared.tsx";
+import { Modal, ToastStack, focusOnMount } from "../ui/shared.tsx";
 import { CommandPalette } from "./command-palette.tsx";
 
 const ICONS: Record<string, ReactNode> = {
@@ -292,7 +292,7 @@ export function AppShell({
                 value={loginInput}
                 onChange={(e) => setLoginInput(e.target.value)}
                 placeholder="Paste LOOM_API_TOKEN"
-                autoFocus
+                ref={focusOnMount}
               />
             </label>
             <div className="row end">

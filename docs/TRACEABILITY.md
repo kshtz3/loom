@@ -22,7 +22,7 @@ Do not edit by hand. Regenerate with `python scripts/gen_traceability.py`.
 | 15 | BR-MSG-001 | Agent communication and handoff | `agent_messages` table; typed message schemas; Event and Message Contracts section | 5.8, 8.6, 9.5 | 9.5 |
 | 16 | BR-CRED-001 | Credential pools and segregation | `credentials`/`credential_pools`/`credential_usage` tables; Credential Pool and Capacity Algorithms section; Property 8; masking and redaction rules | 4.9, 4.10, 6.8, 6.10, 6.11, 8.10, 8.30, 8.35, 11.2 | 4.9, 4.10, 6.11, 8.35, 11.2 |
 | 17 | BR-SUB-001 | Sub-agents | Agent/sub-agent state machine; Property 7 (shared guard); Property 9 (cost roll-up); Session_Token scoping | 6.9, 8.2, 8.8, 8.9, 8.15, 8.35, 8.37 | 6.9, 8.9, 8.15, 8.35 |
-| 18 | BR-MCP-001 | MCP server design | MCP Session-Token Design section; Property 10; tool catalog table; grouped tool exposure | 3.3, 8.2, 8.3, 8.4, 8.5, 8.15, 8.24, 8.25, 8.27, 8.31, 8.32, 8.35, 11.5 | 3.3, 8.5, 8.15, 8.24, 8.25, 8.27, 8.31, 8.35 |
+| 18 | BR-MCP-001 | MCP server design | MCP Session-Token Design section; Property 10; tool catalog table; grouped tool exposure | 3.3, 8.2, 8.3, 8.4, 8.5, 8.15, 8.24, 8.25, 8.27, 8.31, 8.32, 8.35, 11.5 | 3.3, 8.5, 8.15, 8.24, 8.25, 8.27, 8.31, 8.32, 8.35 |
 | 19 | BR-MODEL-001 | Model provider modularity and routing | `Provider` interface (Decision 6); Model Routing section; `model_registry` table; health-check exclusion logic | 6.1, 6.2, 6.3, 6.4, 6.7, 6.8, 6.11 | 6.2, 6.3, 6.4, 6.11 |
 | 20 | BR-LOOP-001 | Autonomous development loop | Mission/workflow lifecycle diagram; Autonomy_Mode gating in `orchestrator`; stopping-condition handling | 10.5, 10.6, 10.7, 14.3 | 10.5, 10.7 |
 | 21 | BR-VER-001 | Independent verification and evidence | Evidence-gated `done` transition; Property 2; Quality_Gate repair-task error handling; `evidence` table | 5.2, 5.3, 5.15, 8.13, 8.33, 9.5, 10.6, 14.3 | 5.2, 5.3, 8.13, 9.5 |
@@ -57,7 +57,7 @@ Do not edit by hand. Regenerate with `python scripts/gen_traceability.py`.
 | 50 | BR-SKILLUI-001 | Skill and preset dashboard views | `loom-console` skills/presets views; Skill_Activation list view | 9.13, 9.14, 15.1 | 9.14, 15.1 |
 | 51 | BR-STRUCT-001 | Flat component folder layout | Repository Layout section; `hygiene/check_layout.py` | 4.1, 4.15, 4.16 | 4.1, 4.15, 4.16 |
 | 52 | BR-SONAR-001 | Static analysis quality gate | Static Analysis and Quality Gate section; `docker-compose.sonar.yml`; `scripts/verification/sonar_scan.py` | 4.18, 4.19, 4.20, 9.17 | 4.18, 4.19 |
-| 53 | BR-IDE-001 | Console as an in-browser IDE and project manager | IDE Workspace section; specialist role registry; MCP tool catalog table | 8.23, 8.24, 8.25, 8.26, 8.27, 8.32, 9.16, 9.17, 9.18, 9.19, 9.20, 9.21, 9.23, 13.1 | 8.23, 8.24, 8.25, 8.27, 9.18, 9.21 |
+| 53 | BR-IDE-001 | Console as an in-browser IDE and project manager | IDE Workspace section; specialist role registry; MCP tool catalog table | 8.23, 8.24, 8.25, 8.26, 8.27, 8.32, 9.16, 9.17, 9.18, 9.19, 9.20, 9.21, 9.23, 13.1 | 8.23, 8.24, 8.25, 8.27, 8.32, 9.18, 9.21 |
 
 ## Task index
 

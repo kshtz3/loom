@@ -41,7 +41,7 @@ Every direct dependency of every Loom service and the console has one row here. 
 | hypothesis | 6.131.15 | MPL-2.0 | Property-based testing library | adopt |
 | pytest-cov | 6.1.1 | MIT | Coverage plugin for pytest, feeds the Sonar quality gate (BR-SONAR-001) | adopt |
 | sonarsource-sonar-scanner-cli | latest | LGPL-3.0-only | Sonar scanner CLI run from its Docker image sonarsource/sonar-scanner-cli by scripts/verification/sonar_scan.py, never imported (BR-SONAR-001) | adopt |
-| node | 22-alpine | MIT | Node.js runtime image node:22-alpine that runs the loom-console tests with built-in coverage in a throwaway container from scripts/verification/sonar_scan.py, never shipped (BR-SONAR-001) | adopt |
+| node | 22-alpine | MIT | Node.js runtime image node:22-alpine that runs the loom-console Vitest suite with V8 coverage in a throwaway container from scripts/verification/sonar_scan.py, never shipped (BR-SONAR-001) | adopt |
 | sonarqube-community-build | 26.11.0 | LGPL-3.0-only | Static analysis quality gate in its own Compose profile with its own Postgres, run as a separate tool and never imported (BR-SONAR-001) | adopt |
 | ollama | 0.40.16 | MIT | Local fallback model server, official ollama/ollama:0.40.16 image run as the ollama compose service with the external ollama_models volume, never imported | adopt |
 | litellm | n/a | MIT | Avoided AI gateway proxy because of release pipeline supply-chain compromises (ADR-007) | avoid |
@@ -57,6 +57,7 @@ Every direct dependency of every Loom service and the console has one row here. 
 | typescript | 5.7.2 | Apache-2.0 | Static type checking for loom-console | adopt |
 | vitest | 2.1.8 | MIT | Unit and component test runner for loom-console | adopt |
 | jsdom | 25.0.1 | MIT | DOM test environment for Vitest | adopt |
+| @vitest/coverage-v8 | 2.1.9 | MIT | V8 coverage for the loom-console Vitest suite, writes the lcov report the Sonar gate reads (BR-SONAR-001) | adopt |
 | @testing-library/react | 16.1.0 | MIT | React component testing utilities | adopt |
 | @types/react | 18.3.17 | MIT | TypeScript definitions for React | adopt |
 | @types/react-dom | 18.3.5 | MIT | TypeScript definitions for React DOM | adopt |

@@ -10,33 +10,35 @@ This report summarizes the implementation state, verification artifacts, and rem
 **Recommendation: No-Go for production. Conditional Go for controlled staging.**
 
 - **Rationale:** Core architectural consolidation (`ADR-010`, `ADR-011`, `ADR-012`), credential-scoped execution cell hardening, `loom-mcp` Streamable HTTP security, CaMeL quarantined explorer and Gatehouse response screening, durable schema/compiler/merge-queue foundations, skill outcome tracking, backup restore verification, and React + TypeScript console updates are implemented in the repository. All test suites pass (section 1.1), and D-01 to D-13 are real regression tests.
-- **Blocking production Go:** the SonarQube quality gate is red for every component (section 1.2), the objective-to-merge scenario has not run against an isolated `loom-acceptance` compose project (`11.6b`), and the kill-agent-container chaos scenario has not run (`11.7b`).
+- **Blocking production Go:** the objective-to-merge scenario has not run against an isolated `loom-acceptance` compose project (`11.6b`), and the kill-agent-container chaos scenario has not run (`11.7b`).
 
-### 1.1 Gate results (FEAT-011 run)
+### 1.1 Gate results (convergence run after FEAT-011)
 
 | Check | Result |
 |---|---|
 | `hygiene.run_all` | `hygiene: 0 finding(s)` |
-| Hygiene unit tests | 70 passed |
+| Hygiene unit tests | 70 passed (after regenerating `docs/TRACEABILITY.md`) |
 | Repository tests, host (`tests/security`, wave contracts, evidence, live chaos, scripts) | 82 passed, 3 skipped |
 | Repository tests, loom-api container (`loom_test`: property tests, D-01 to D-13, chaos, HTTP acceptance) | 119 passed, 1 skipped |
-| loom-api suite | 806 passed, 1 skipped |
+| loom-api suite | 815 passed, 1 skipped |
 | loom-gateway suite | 123 passed, 1 skipped |
 | loom-agent image tests | 131 passed |
-| loom-console build and vitest | build ok, 56 passed |
+| loom-mcp image tests (new `dod.py` step) | 77 passed |
+| loom-console build and vitest | build ok, 92 passed |
 | Live chaos (`LOOM_LIVE_CHAOS=1`): restart `loom-redis`, restart `loom-api` | 2 passed; sandbox-kill scenario skipped (no managed container running) |
-| SonarQube quality gate | red for all 6 components (section 1.2) |
+| SonarQube quality gate | OK for all 6 components (section 1.2) |
 
 Evidence from the acceptance scenarios is written by `tests/acceptance/evidence.py` to the folder named by `LOOM_ACCEPTANCE_EVIDENCE_DIR` (`/tmp/acceptance-evidence` in the dod run).
 
-### 1.2 Sonar findings to clear before production Go
+### 1.2 Sonar quality gate
 
-- Coverage reaches Sonar as 0.0 for loom-mcp (the scan has no container with a test runner for it), loom-gateway, loom-agent, loom-common and loom-console, so `new_coverage` fails there. The coverage import path needs fixing in `scripts/verification/sonar_scan.py`, not only more tests.
-- loom-api: python:S1244 at `knowledge/store.py:93` (2) and S8786 at `services/test_runs.py:20`.
-- loom-mcp: S5332 at `config.py:44`, S8495 at `lib/auth.py:107`, S8392 at `server.py:79` (blocker).
-- loom-gateway: S1313 at `gatehouse/caller.py:17-19` (private ranges listed on purpose; review as hotspots), S8495 at `routing/policy.py:130`.
-- loom-console: typescript:S9383 unhandled promises (11, in `app.tsx` and the views), S9379 `autoFocus` (2), S6848 non-native interactive elements (2).
+The gate passes for loom-api, loom-mcp, loom-gateway, loom-agent, loom-common and loom-console with zero bugs, zero vulnerabilities and zero hotspots to review. The FEAT-011 findings were cleared as follows:
 
+- Coverage import: loom-mcp now runs its suite in a throwaway container built from the `test` stage of `loom-mcp/docker/Dockerfile`, with `loom-mcp`, `loom-common` and `hygiene` mounted read-only. loom-console runs Vitest with `@vitest/coverage-v8` in `node:22-alpine` instead of the old `node --test` command, which found no tests after the TypeScript move. loom-common gained `tests/test_metrics.py` and `tests/test_tracing.py`.
+- loom-api: `knowledge/store.py` compares norms with `<=`, `orchestrator/specs_pipeline.py` uses a heading pattern without overlapping quantifiers, and `services/test_runs.py` reads pytest counts from the summary words instead of a backtracking pattern.
+- loom-mcp: the image starts with the uvicorn CLI (`server:create_app --factory`) like the other services, `_extract_audiences` returns a list, and the default allowed Origins carry a registered `NOSONAR S5332`.
+- loom-gateway: every routing sort key has the same length. The three S1313 code smells at `gatehouse/caller.py:17-19` remain; they are the private ranges the caller check compares against and do not fail the gate.
+- loom-console: fire-and-forget loads use `void`, `autoFocus` became a focus-on-mount ref, and the two wrapper elements that only catch bubbled events carry `role="presentation"`. New Vitest suites cover the platform views, missions, command palette, Project Autopilot, agents and the app shell.
 ## 2. Implemented and Verified Across Components
 
 ### 2.1 `loom-console` (React + TypeScript + Vite)
@@ -74,7 +76,6 @@ Evidence from the acceptance scenarios is written by `tests/acceptance/evidence.
 ## 3. Open Risks and Remaining Roadmap Items
 
 ### 3.1 Immediate M10 Gate Closure
-- Clear the Sonar findings in section 1.2 and rerun `python scripts/verification/sonar_scan.py` with nothing else using `loom_test`.
 - Run the objective-to-merge scenario against an isolated `loom-acceptance` compose project (`11.6b`) and the kill-agent-container scenario (`11.7b`).
 - Finish the real-container restart scenario of the performance suite (`11.4b`).
 

@@ -104,22 +104,22 @@ def _normalize_resource_uri(uri: str) -> str:
     return uri.strip().rstrip("/")
 
 
-def _extract_audiences(raw: Mapping[str, Any]) -> tuple[str, ...]:
+def _extract_audiences(raw: Mapping[str, Any]) -> list[str]:
     aud = raw.get("aud")
     if aud is None:
-        return ()
+        return []
     if isinstance(aud, str):
         cleaned = aud.strip()
         if not cleaned:
             raise AuthenticationError("invalid session token aud", field="aud")
-        return (_normalize_resource_uri(cleaned),)
+        return [_normalize_resource_uri(cleaned)]
     if isinstance(aud, list):
         values: list[str] = []
         for item in aud:
             if not isinstance(item, str) or not item.strip():
                 raise AuthenticationError("invalid session token aud", field="aud")
             values.append(_normalize_resource_uri(item))
-        return tuple(values)
+        return values
     raise AuthenticationError("invalid session token aud", field="aud")
 
 

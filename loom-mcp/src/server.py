@@ -4,7 +4,6 @@ from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 import redis
-import uvicorn
 
 import config
 from lib.http_security import ASGIApp, StreamableHTTPSecurityMiddleware
@@ -73,7 +72,3 @@ def create_app() -> ASGIApp:
         resource_metadata_url=config.MCP_RESOURCE_METADATA_URL,
         tool_group_lookup=tool_group_lookup,
     )
-
-
-if __name__ == "__main__":
-    uvicorn.run(create_app(), host="0.0.0.0", port=8001)

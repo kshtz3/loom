@@ -116,7 +116,7 @@ export function App() {
         // handled by api-client
       }
     };
-    poll();
+    void poll();
     const id = setInterval(poll, 10000);
     return () => {
       active = false;

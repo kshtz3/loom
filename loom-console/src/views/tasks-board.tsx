@@ -70,7 +70,7 @@ export function TasksBoardView() {
   }, [projectId]);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   const openTask = async (task: TaskItem) => {
@@ -115,7 +115,7 @@ export function TasksBoardView() {
       setTitle("");
       setDesc("");
       setCreateOpen(false);
-      load();
+      void load();
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Create failed", "bad");
     }

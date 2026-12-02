@@ -78,7 +78,7 @@ export function CredentialsView() {
   }, []);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   if (loading) return <LoadingState label="Loading Credentials & Cost..." />;

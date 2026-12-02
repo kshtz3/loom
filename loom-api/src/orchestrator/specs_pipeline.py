@@ -20,7 +20,7 @@ NO_PREMATURE_CODE_RULE = (
 )
 
 _CODE_FENCE_RE = re.compile(r"```[\s\S]*?```", re.MULTILINE)
-_HEADING_RE = re.compile(r"^#\s+(.+)$", re.MULTILINE)
+_HEADING_RE = re.compile(r"^#[ \t]+(\S.*)$", re.MULTILINE)
 
 _STR_ARR: dict[str, Any] = {"type": "array", "items": {"type": "string"}}
 

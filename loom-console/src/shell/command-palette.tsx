@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Command } from "lucide-react";
 import { ROUTES, navigate } from "../routes.ts";
 import { THEME_OPTIONS, setProjectId, setState, setTheme, useConsoleStore } from "../core/store.ts";
-import { Modal } from "../ui/shared.tsx";
+import { Modal, focusOnMount } from "../ui/shared.tsx";
 
 interface PaletteEntry {
   id: string;
@@ -84,7 +84,7 @@ export function CommandPalette() {
       <div className="cmd-palette">
         <div className="field">
           <input
-            autoFocus
+            ref={focusOnMount}
             type="search"
             placeholder="Jump to view, workspace, or action..."
             value={query}

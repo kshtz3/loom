@@ -140,7 +140,7 @@ export function IdeWorkbenchView() {
   };
 
   useEffect(() => {
-    loadWorkspace();
+    void loadWorkspace();
   }, [loadWorkspace]);
 
   const sendOrchestrator = async (e: React.FormEvent) => {

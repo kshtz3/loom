@@ -181,13 +181,14 @@ Agents must write code that passes the gate on the first scan. Thresholds are se
 
 Working rules:
 - Each component has its own `sonar-project.properties` with `sonar.sources=src` and `sonar.tests=tests`. Do not point it elsewhere.
-- Coverage reports are produced inside a container, never on the host: `pytest --cov` in the component's own container, and for `loom-console` (static files on nginx, no Node runtime) `node --test` with coverage in a throwaway `node:22-alpine` container with the component folder mounted read-only. Console tests use the browser stand-ins in `loom-console/tests/support/fake-dom.mjs` and need no npm packages.
+- Coverage reports are produced inside a container, never on the host: `pytest --cov` in the component's own container, and for `loom-console` (static files on nginx, no Node runtime) Vitest with `@vitest/coverage-v8` in a throwaway `node:22-alpine` container that mounts the component folder read-only, copies it without `node_modules` and runs `npm ci` (ADR-010). Components with no long-lived service (`loom-agent`, `loom-mcp`) run their suite in a throwaway container built from the `test` stage of their own Dockerfile.
 - Loom service accounts get only the permissions they use. The Sonar `loom-ci` user holds Execute Analysis, Create Projects and Administer Quality Gates globally plus Browse, See Source Code and Execute Analysis per project, never Administer System; the scan creates projects directly and treats "already exists" as success.
 - Reduce branching with early returns and small helper functions rather than suppressing a finding. A `# NOSONAR` needs a rule key and a written reason in the code (`# NOSONAR S1234: reason`) and one entry below naming the file and the rule key. The hygiene check `nosonar` fails on any suppression without both.
 - NOSONAR register (file, rule, reason):
   - NOSONAR `loom-common/src/loom_common/ssrf.py` S1313: the cloud metadata addresses are a deny-list the guard compares against; they are never connected to.
   - NOSONAR `loom-agent/src/runtime/http.py` S5144: `check_url` admits only http and https peers before `urlopen`, and the peer URLs come from operator settings, not from model or user text.
   - NOSONAR `loom-agent/src/config.py` S5443: `/tmp` is the private tmpfs of one sandbox container, shared with no other process.
+  - NOSONAR `loom-mcp/src/config.py` S5332: the default `LOOM_MCP_ALLOWED_ORIGINS` list holds Origin header values that the Origin check compares against; loom-mcp never opens a connection to them.
   - NOSONAR `loom-api/src/containers/spec.py` S5443: the line declares that private per-container tmpfs (noexec, nosuid) which the read-only root filesystem requires.
 - The Sonar service uses its own `sonar-db`, `sonar_db_data` and `sonar_data` volumes. It never touches `loom_pg_data`, `loom_valkey_data` or any legacy-system volume.
 - The scan runs on every pull request next to the other Hygiene_CI checks (the `sonar` job in `.github/workflows/hygiene.yml`). A failed gate blocks merge.

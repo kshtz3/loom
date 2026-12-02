@@ -647,6 +647,7 @@ Ordering principles:
     - Wire `McpApiKey` (`0020`) CRUD endpoints in `loom-api`, enforce Layer 1 scoped Bearer API keys (and OAuth 2.1 CIMD + PKCE `S256`) in `loom-mcp/src/lib/auth.py`, and enforce `pinning.py` SHA-256 tool hashes at `loom-mcp` startup
     - _Prerequisites: 8.29, 8.31_
     - _Requirements: 18.1, 18.2, 18.8, 53.1_
+    - As built: `ide-workbench.tsx` and `loom-mcp/src/ide/` were pruned rather than deleted. `ide/tools.py` keeps only read-only inspection tools (`PRUNED_IDE_TOOLS` lists the removed editor and browser tools) and `ide/exec_tools.py` keeps the approval-gated terminal, tests and build_run tools; both are covered by `loom-mcp/tests/test_ide_tools.py`
 
   - [x] 8.33 Implement 13-Role SDLC Fleet Matrix, 5-Tier Rulebook Compiler Persistence, and 4-Gate Anti-Mocking Verification
     - Standardize the Blueprint's 13-role, 7-department SDLC runtime matrix (`Global Orchestrator (Sentinel)` through `Git Integrator & Tech Writer`) and wire `orchestrator/compiler.py` into `planner.py` and `sandbox_dispatch.py`
@@ -1007,8 +1008,8 @@ Ordering principles:
     - Run full unit, property, integration, hygiene, and live acceptance suites; confirm zero findings and green Sonar quality gate
     - _Prerequisites: 11.8_
     - Status (FEAT-011 run): `python scripts/verification/dod.py --skip-sonar` passes 7 of 8 steps; the eighth (hygiene) failed only on a `loom-console/coverage` folder left by a concurrent Sonar run and passes on rerun (`hygiene: 0 finding(s)`). Results: hygiene unit 70 passed, repository host 82 passed 3 skipped, repository container 119 passed 1 skipped, runner unit tests pass, loom-api 806 passed 1 skipped, loom-gateway 123 passed 1 skipped, loom-agent 131 passed; console build ok, vitest 56 passed
-    - Blocked on the Sonar quality gate, which is red for every component. Coverage reaches Sonar as 0.0 for loom-mcp ("no container with a test runner"), loom-gateway, loom-agent, loom-common and loom-console. Reliability or security issues: loom-api python:S1244 `knowledge/store.py:93` (twice) and S8786 `services/test_runs.py:20`; loom-mcp S5332 `config.py:44`, S8495 `lib/auth.py:107`, S8392 `server.py:79` (blocker); loom-gateway S1313 `gatehouse/caller.py:17-19`, S8495 `routing/policy.py:130`; loom-console 11 x typescript:S9383 (unhandled promises in app.tsx and views), S9379 autoFocus x2, S6848 x2. The scan's loom-api coverage run also hit a deadlock with a concurrent `loom_test` run, so rerun it alone
-    - Also waits on 11.6b and 11.7b
+    - Sonar gate cleared in the convergence run: `python scripts/verification/dod.py` (with Sonar) reports the gate OK for all 6 components. Fixes: loom-mcp suite runs in its Dockerfile `test` stage (new `loom-mcp tests` step in `dod.py`), loom-console coverage comes from Vitest with `@vitest/coverage-v8` in `node:22-alpine`, new loom-common tests for `metrics.py` and `tracing.py`, the FEAT-011 code findings fixed in place (list in `docs/ACCEPTANCE_REPORT.md` section 1.2) (one registered `NOSONAR S5332` for the loom-mcp default Origins), and new console suites (`agents-view`, `app-shell`, `command-palette`, `missions-view`, `platform-views`, `project-autopilot-view`). The host repository tests keep the Hypothesis database under the temp folder, so a second `dod.py` run no longer fails the root-files check. Results: hygiene unit 70 passed, repository host 82 passed 3 skipped, repository container 119 passed 1 skipped, loom-api 815 passed 1 skipped, loom-gateway 123 passed 1 skipped, loom-agent 131 passed, loom-mcp 77 passed, console build ok and vitest 92 passed. Remaining non-blocking Sonar code smells: S1313 at `loom-gateway/src/gatehouse/caller.py:17-19` (private ranges compared against on purpose)
+    - Still waits on 11.6b and 11.7b, so it stays unticked
 
 - [ ] 12. M11: Multi-Workspace Parallel Orchestration, Worktree Isolation & Conflict Resolution
   - [x] 12.1 Implement automated per-agent Git worktree lifecycle and merge queue
@@ -1136,7 +1137,7 @@ Ordering principles:
 
   - [ ] 15.5 Finalize M14 production readiness report and full regression gate
     - Re-run full live acceptance, chaos, security, traceability, and `hygiene.run_all` checks across M0-M14 and update `docs/ACCEPTANCE_REPORT.md`
-    - Waits on 11.9 (Sonar gate red, 11.6b and 11.7b open) and on the open M11, M13 and M14 tasks; `docs/ACCEPTANCE_REPORT.md` was refreshed with the FEAT-011 results
+    - Waits on 11.9 (Sonar gate now OK; 11.6b and 11.7b open) and on the open M11, M13 and M14 tasks; `docs/ACCEPTANCE_REPORT.md` was refreshed with the FEAT-011 results
     - _Prerequisites: 11.9, 12.6, 13.1, 14.6, 15.4_
     - _Requirements: 40.5, 41.6_
 

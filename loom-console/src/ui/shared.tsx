@@ -1,6 +1,10 @@
 import type { ReactNode } from "react";
 import { AlertTriangle, X } from "lucide-react";
 import type { ToastItem } from "../core/store.ts";
+/** Ref callback that focuses an element once when it mounts. Stable identity, so React calls it only on mount. */
+export function focusOnMount(el: HTMLElement | null): void {
+  el?.focus();
+}
 
 export function Badge({
   children,
@@ -164,7 +168,7 @@ export function Drawer({
 }) {
   return (
     <>
-      <div className="drawer-backdrop" onClick={onClose} />
+      <div className="drawer-backdrop" role="presentation" onClick={onClose} />
       <aside className="card drawer" role="dialog" aria-modal="true" aria-label={title}>
         <div className="drawer-head">
           <h2>{title}</h2>

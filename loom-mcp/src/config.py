@@ -41,7 +41,7 @@ ALLOWED_ORIGINS: tuple[str, ...] = tuple(
     origin.strip().rstrip("/")
     for origin in os.environ.get(
         "LOOM_MCP_ALLOWED_ORIGINS",
-        "http://localhost,http://127.0.0.1,http://loom-console,http://loom-api,http://loom-agent",
+        "http://localhost,http://127.0.0.1,http://loom-console,http://loom-api,http://loom-agent",  # NOSONAR S5332: these are Origin header values the browser and in-cluster callers send; nothing connects to them.
     ).split(",")
     if origin.strip()
 )

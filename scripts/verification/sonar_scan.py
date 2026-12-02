@@ -54,7 +54,11 @@ HOSTED_TEST_DIR = "/tmp/{component}-tests"
 NODE_TEST_IMAGES = {"loom-console": "node:22-alpine"}
 # Components that run no long-lived service: tests run in a throwaway container built from the
 # `test` stage of the component's own Dockerfile (same base and source as the shipped image).
-IMAGE_TEST_COMPONENTS = {"loom-agent": "loom-agent-tests:local"}
+IMAGE_TEST_COMPONENTS = {"loom-agent": "loom-agent-tests:local", "loom-mcp": "loom-mcp-tests:local"}
+# Suites that also import repository-level code (the loom-mcp tests run hygiene.check_mcp_docs against
+# the checkout). Only the listed folders are mounted, read-only, at /repo; .env and the rest stay out.
+REPO_MOUNTED_TESTS = {"loom-mcp": ("loom-mcp", "loom-common", "hygiene")}
+REPO_MOUNT = "/repo"
 CONTAINER_ROOT = "/app"
 
 
@@ -201,6 +205,24 @@ def python_coverage(component: str) -> tuple[bool, str]:
     return test.returncode == 0, tail
 
 
+def _image_test_args(component: str, image: str) -> list[str]:
+    """`docker run` arguments after the common hardening flags: mounts, image and the pytest command.
+
+    A suite in REPO_MOUNTED_TESTS runs from the read-only /repo mounts, measuring /repo/<component>/src,
+    with Hypothesis and pytest temp files under /tmp. Any other suite runs the tests baked into the image.
+    """
+    cov = ["--cov-report=xml:/tmp/coverage.xml", "-p", "no:cacheprovider"]
+    folders = REPO_MOUNTED_TESTS.get(component)
+    if not folders:
+        return [image, "python", "-m", "pytest", "tests", "-q", f"--cov={CONTAINER_ROOT}/src", *cov]
+    mounts = [arg for folder in folders for arg in ("-v", f"{REPO / folder}:{REPO_MOUNT}/{folder}:ro")]
+    sources = [f"{REPO_MOUNT}/{folder}/src" for folder in folders if folder.startswith("loom-")]
+    python_path = ":".join([*sources, REPO_MOUNT])
+    return [*mounts, "-w", REPO_MOUNT, "-e", f"PYTHONPATH={python_path}",
+            "-e", "HYPOTHESIS_STORAGE_DIRECTORY=/tmp/hypothesis", image, "python", "-m", "pytest",
+            f"{component}/tests", "-q", f"--cov={REPO_MOUNT}/{component}/src", "--basetemp", "/tmp/pytest", *cov]
+
+
 def run_image_tests(component: str, report_target: Path | None = None) -> tuple[bool, str]:
     """Build the component's `test` image stage and run pytest with coverage in a locked-down container.
 
@@ -216,8 +238,7 @@ def run_image_tests(component: str, report_target: Path | None = None) -> tuple[
     try:
         test = run(["docker", "run", "--name", name, "--network", "none", "--cap-drop", "ALL",
                     "--security-opt", "no-new-privileges", "--memory", "512m", "--pids-limit", "256",
-                    "-e", "COVERAGE_FILE=/tmp/.coverage", image, "python", "-m", "pytest", "tests", "-q",
-                    "--cov=/app/src", "--cov-report=xml:/tmp/coverage.xml", "-p", "no:cacheprovider"])
+                    "-e", "COVERAGE_FILE=/tmp/.coverage", *_image_test_args(component, image)])
         tail = "\n".join((test.stdout or test.stderr or "").strip().splitlines()[-15:])
         if report_target is not None:
             _copy_out(name, "/tmp/coverage.xml", report_target)
@@ -239,20 +260,30 @@ def image_coverage(component: str) -> tuple[bool, str]:
     return ok, tail
 
 
+# The host node_modules holds Windows binaries (esbuild, rollup), so the container copies the sources
+# without it, installs from package-lock.json and runs Vitest with V8 coverage. The copy lives at
+# /usr/src, the scanner's base directory, so the absolute paths in lcov.info resolve for the scanner.
+NODE_COVERAGE_SCRIPT = (
+    "set -e; mkdir -p /usr/src; "
+    "tar -C /mnt/src --exclude=node_modules --exclude=dist --exclude=coverage -cf - . | tar -C /usr/src -xf -; "
+    "cd /usr/src; npm ci --no-audit --no-fund --loglevel=error; "
+    "npx vitest run --coverage.enabled --coverage.provider=v8 --coverage.include=src/** "
+    "--coverage.reporter=lcovonly --coverage.reportsDirectory=/tmp/coverage; "
+    # Vitest empties its reports directory first, which fails on a bind mount, so copy the report out.
+    "cp /tmp/coverage/lcov.info /out/lcov.info"
+)
+
+
 def node_coverage(component: str) -> tuple[bool, str]:
-    """Run node's built-in test runner with lcov coverage in a throwaway Node container.
+    """Run the Vitest suite with lcov coverage in a throwaway Node container.
 
     loom-console ships as static files on nginx, which has no Node runtime, so its tests run in
-    NODE_TEST_IMAGES[component] with the component folder mounted read-only at the scanner's base
-    directory (/usr/src). The report goes to a host temp folder outside the repository and is then
-    copied to coverage/lcov.info, where the scanner reads it.
+    NODE_TEST_IMAGES[component] with the component folder mounted read-only. The report goes to a host
+    temp folder outside the repository and is then copied to coverage/lcov.info, where the scanner reads it.
     """
     with shared_tmpdir() as tmp:
-        test = run(["docker", "run", "--rm", "-v", f"{REPO / component}:/usr/src:ro", "-v", f"{tmp}:/out",
-                    "-w", "/usr/src", NODE_TEST_IMAGES[component], "node", "--test", "--test-force-exit",
-                    "--experimental-test-coverage", "--test-coverage-exclude=tests/**",
-                    "--test-reporter=lcov", "--test-reporter-destination=/out/lcov.info",
-                    "--test-reporter=spec", "--test-reporter-destination=stdout", "tests/**/*.test.mjs"])
+        test = run(["docker", "run", "--rm", "-v", f"{REPO / component}:/mnt/src:ro", "-v", f"{tmp}:/out",
+                    NODE_TEST_IMAGES[component], "sh", "-c", NODE_COVERAGE_SCRIPT])
         raw = Path(tmp) / "lcov.info"
         if not raw.is_file():
             return False, f"no coverage report produced. {(test.stdout or test.stderr or '').strip()[-300:]}"

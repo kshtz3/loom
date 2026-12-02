@@ -101,7 +101,7 @@ export function SearchableSelect({
   };
 
   return (
-    <div ref={wrapRef} className="select-wrap" onKeyDown={onKeyDown}>
+    <div ref={wrapRef} role="presentation" className="select-wrap" onKeyDown={onKeyDown}>
       <button
         type="button"
         className="select-trigger"

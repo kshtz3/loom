@@ -17,7 +17,8 @@ OUTPUT_LIMIT = 20_000
 LOOKBACK = 100
 FRAMEWORKS = ("pytest", "vitest")
 Runner = Callable[[Session, str, str, str, str], tuple[int, str]]
-_PYTEST_COUNT = re.compile(r"(\d+) (passed|failed|skipped|error|errors|xfailed|xpassed)")
+_PYTEST_LABELS = {"passed": "passed", "failed": "failed", "skipped": "skipped", "error": "errors",
+                  "errors": "errors"}
 _VITEST_COUNT = re.compile(r"Tests\s+(?:(\d+) failed\s*\|\s*)?(?:(\d+) passed)?(?:\s*\|\s*(\d+) skipped)?")
 _COVERAGE = re.compile(r"^TOTAL\s+\d+\s+\d+\s+(\d+)%", re.MULTILINE)
 
@@ -36,9 +37,10 @@ def parse_summary(framework: str, output: str) -> dict[str, Any]:
     """Counts and coverage read from the runner's own summary output."""
     counts = {"passed": 0, "failed": 0, "skipped": 0, "errors": 0}
     if framework == "pytest":
-        for number, label in _PYTEST_COUNT.findall(output):
-            key = "errors" if label.startswith("error") else label
-            if key in counts:
+        words = output.split()
+        for number, label in zip(words, words[1:]):
+            key = _PYTEST_LABELS.get(label.rstrip(",;"))
+            if key and number.isdigit():
                 counts[key] += int(number)
     else:
         match = _VITEST_COUNT.search(output)

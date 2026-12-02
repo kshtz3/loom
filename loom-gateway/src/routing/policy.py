@@ -5,7 +5,7 @@ import threading
 import time
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Literal
+from typing import Any, Literal
 
 from providers.contracts import ModelCapabilities
 from registry import ModelRegistry, Route
@@ -127,11 +127,11 @@ class PolicyEngine:
         if policy == "default" or len(routes) <= 1:
             return list(routes)
 
-        def key_fn(route: Route) -> tuple:
+        def key_fn(route: Route) -> tuple[int, bool, Any, str, str]:
             caps = registry.get(route.provider, route.model)
             pref_rank = 0 if preference is not None and route == preference else 1
             if policy == "lowest_cost":
-                return (pref_rank, _cost_score(caps), route.provider, route.model)
+                return (pref_rank, False, _cost_score(caps), route.provider, route.model)
             if policy == "lowest_latency":
                 lat = self.latency_of(route)
                 return (pref_rank, lat is None, lat if lat is not None else NEUTRAL_LATENCY_MS, route.provider, route.model)
@@ -139,7 +139,7 @@ class PolicyEngine:
             lat = self.latency_of(route)
             lat_val = lat if lat is not None else NEUTRAL_LATENCY_MS
             cost_val = float(_cost_score(caps)) if _cost_score(caps) < UNKNOWN_COST else 100.0
-            return (pref_rank, cost_val * 10.0 + lat_val, route.provider, route.model)
+            return (pref_rank, False, cost_val * 10.0 + lat_val, route.provider, route.model)
 
         return sorted(routes, key=key_fn)
 
