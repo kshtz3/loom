@@ -33,6 +33,9 @@ const STEERING_CHIPS = [
   "Re-plan remaining tasks to minimize parallel conflicts",
 ];
 
+const SLASH_COMMAND_CHIPS = ["/brd", "/srs", "/svs", "/swarm", "/verify"] as const;
+const ROLE_MENTION_CHIPS = ["@architect", "@backend", "@frontend", "@challenger", "@auditor"] as const;
+
 export function OrchestratorView({
   fixedProjectId,
   embedded = false,
@@ -169,6 +172,14 @@ export function OrchestratorView({
     void sendChatText(chatInput);
   };
 
+  const insertQuickToken = (token: string) => {
+    setChatInput((prev) => {
+      if (!prev.trim()) return `${token} `;
+      const sep = prev.endsWith(" ") || prev.endsWith("\n") ? "" : " ";
+      return `${prev}${sep}${token} `;
+    });
+  };
+
   return (
     <div className="stack section-gap">
       {!embedded ? (
@@ -254,6 +265,30 @@ export function OrchestratorView({
                   >
                     <Compass size={12} aria-hidden="true" />
                     <span>{chip}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="steering-tokens" aria-label="Slash commands and role mentions">
+                {SLASH_COMMAND_CHIPS.map((cmd) => (
+                  <button
+                    key={cmd}
+                    type="button"
+                    className="chip-btn slash-chip"
+                    disabled={busy || !activePid}
+                    onClick={() => insertQuickToken(cmd)}
+                  >
+                    {cmd}
+                  </button>
+                ))}
+                {ROLE_MENTION_CHIPS.map((role) => (
+                  <button
+                    key={role}
+                    type="button"
+                    className="chip-btn role-chip"
+                    disabled={busy || !activePid}
+                    onClick={() => insertQuickToken(role)}
+                  >
+                    {role}
                   </button>
                 ))}
               </div>

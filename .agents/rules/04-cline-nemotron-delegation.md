@@ -23,7 +23,8 @@ description: Global delegation and cross-check protocol for triggering Cline-Nem
    - **Stop & Verification Condition:** Exact test/lint/hygiene command that must pass before reporting completion (max 20 steps, 1 targeted retry on semantic failure).
 
 5. **Execution & Fallback:**
-   - Prefer invoking `cline` with Nemotron when `cline` CLI and a configured Nemotron endpoint are available in the execution environment; if unavailable or offline, dispatch `invoke_subagent` with `TypeName: "cline-nemotron-worker"` (or `"self"` with `Model: "flash"`) in parallel shards using the same 4-part contract.
+   - **Direct Cline (Nemotron) Session:** When the user wants work driven in their open Cline IDE/CLI session (`nvidia/nemotron-...`), prepare a ready-to-run sharded 4-part brief (or invoke `cline` CLI if available on `PATH`).
+   - **Autonomous Antigravity Fallback:** When executing autonomously without direct access to the Cline IDE webview, dispatch `invoke_subagent` with `TypeName: "cline-nemotron-worker"` (or `"self"` with `Model: "flash"`) in parallel shards using the exact same 4-part contract.
 
 6. **Mandatory Double Cross-Check Gate:**
    - **Pass 1 (Worker Self-Check):** Run shard unit tests, type checks (`tsc --noEmit`), and `python -m hygiene.run_all`.

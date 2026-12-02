@@ -475,3 +475,180 @@ describe("TrajectoryPanel & OrchestratorView Supervisor Chat", () => {
     expect(container.innerHTML).not.toContain("style=");
   });
 });
+
+describe("Browse Workspace, Specs Drawer & Antigravity Quick Chips", () => {
+  it("ProjectsView supports Browse File... and Browse Server... workspace discovery", async () => {
+    const posts: { url: string; body: unknown }[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/projects/import-workspace" && init?.method === "POST") {
+        const body = init.body ? JSON.parse(String(init.body)) : {};
+        posts.push({ url, body });
+        return jsonOk({ created: [{ id: "demo" }], total: 1 });
+      }
+      if (url === "/api/projects/browse-workspaces") {
+        return jsonOk({
+          workspaces: [
+            { name: "dev", path: "/projects/dev.code-workspace", kind: "code-workspace", folders_count: 2 },
+            { name: "sample-app", path: "/projects/sample-app", kind: "directory", folders_count: 1 },
+          ],
+        });
+      }
+      if (url === "/api/projects") {
+        return jsonOk([{ id: "proj-1", name: "Loom", root_path: "/projects/loom" }]);
+      }
+      return jsonOk([]);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = render(<ProjectsView />);
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /Browse File\.\.\./i })).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Browse Server\.\.\./i })).toBeTruthy();
+    });
+
+    // Browse File... reads .code-workspace JSON and posts { workspace_json }
+    const fileInput = container.querySelector('input[type="file"].sr-only') as HTMLInputElement;
+    expect(fileInput).toBeTruthy();
+    const wsObj = { folders: [{ path: "/projects/demo", name: "Demo" }] };
+    const wsPayload = JSON.stringify(wsObj);
+    const file = new File([wsPayload], "demo.code-workspace", { type: "application/json" });
+    Object.defineProperty(file, "text", { value: async () => wsPayload });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(posts[0]).toEqual({
+        url: "/api/projects/import-workspace",
+        body: { workspace_json: wsObj },
+      });
+    });
+
+    // Browse Server... lists discovered workspaces and directories
+    fireEvent.click(screen.getByRole("button", { name: /Browse Server\.\.\./i }));
+    await waitFor(() => {
+      expect(screen.getByText("/projects/dev.code-workspace")).toBeTruthy();
+      expect(screen.getByText("sample-app")).toBeTruthy();
+    });
+
+    // 1-click fills wsPath
+    fireEvent.click(screen.getByRole("button", { name: /sample-app/i }));
+    const wsInput = screen.getByPlaceholderText(/Path to \*\.code-workspace/i) as HTMLInputElement;
+    expect(wsInput.value).toBe("/projects/sample-app");
+
+    // Direct Import button on workspace row
+    fireEvent.click(screen.getAllByRole("button", { name: /^Import$/i })[0]);
+    await waitFor(() => {
+      expect(posts[1]).toEqual({
+        url: "/api/projects/import-workspace",
+        body: { workspace_path: "/projects/dev.code-workspace" },
+      });
+    });
+    expect(container.innerHTML).not.toContain("style=");
+  });
+
+  it("ProjectAutopilotView shows Live Focus Pill, Filter files..., and Specs (BRD / SRS / SVS) tab", async () => {
+    setState({ projects: [{ id: "proj-alpha", name: "Alpha Service", root_path: "/projects/alpha" }], projectId: "proj-alpha" });
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/projects/proj-alpha") {
+        return jsonOk({ id: "proj-alpha", name: "Alpha Service", root_path: "/projects/alpha", status: "active" });
+      }
+      if (url.startsWith("/api/missions?")) {
+        return jsonOk([
+          {
+            id: "m-spec",
+            objective: "Build billing microservice",
+            status: "running",
+            plan: {
+              brd: {
+                problem_statement: "Deliver automated invoicing pipeline",
+                functional_requirements: ["FR-1: Generate PDF invoices"],
+              },
+              srs: {
+                recommended_tech_stack: { language: "Python 3.12", framework: "FastAPI", database: "PostgreSQL 16" },
+                system_requirements: ["SR-1: Idempotent billing ledger"],
+              },
+              svs: {
+                architecture_boundaries: ["Zero-credential worker isolation"],
+                verification_matrix: [
+                  { requirement: "FR-1", verification_method: "pytest", expected_evidence: "exit 0" },
+                ],
+                four_gate_criteria: { critic: "Approve modular router split" },
+              },
+            },
+          },
+        ]);
+      }
+      if (url.includes("/loop/status")) {
+        return jsonOk({ status: "running", phase: "verify", iteration: 1 });
+      }
+      if (url.includes("/files?")) {
+        return jsonOk({
+          entries: [
+            { name: "billing.py", path: "src/billing.py", is_dir: false },
+            { name: "README.md", path: "README.md", is_dir: false },
+          ],
+        });
+      }
+      if (url.includes("/git/diff")) return jsonOk({ diff: "+ billing" });
+      if (url.includes("/git/conflicts")) return jsonOk({ conflicts: [] });
+      return jsonOk([]);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = render(<ProjectsView projectId="proj-alpha" />);
+    await waitFor(() => {
+      const focusPill = screen.getByLabelText("Live focus");
+      expect(focusPill.textContent).toContain("Focus: verify");
+      expect(focusPill.textContent).toContain("Build billing microservice");
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Artifact & Diff Inspector/i }));
+
+    // Filter files... in Files tab
+    fireEvent.click(screen.getByRole("button", { name: /^Files$/i }));
+    const filterInput = screen.getByPlaceholderText("Filter files...");
+    fireEvent.change(filterInput, { target: { value: "billing" } });
+    expect(screen.getByRole("button", { name: "billing.py" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "README.md" })).toBeNull();
+
+    // Specs (BRD / SRS / SVS) tab
+    fireEvent.click(screen.getByRole("button", { name: /Specs \(BRD \/ SRS \/ SVS\)/i }));
+    expect(screen.getByText("Deliver automated invoicing pipeline")).toBeTruthy();
+    expect(screen.getByText("Python 3.12")).toBeTruthy();
+    expect(screen.getByText("FastAPI")).toBeTruthy();
+    expect(screen.getByText("Zero-credential worker isolation")).toBeTruthy();
+    expect(screen.getByText("Approve modular router split")).toBeTruthy();
+    expect(container.innerHTML).not.toContain("style=");
+  });
+
+  it("OrchestratorView inserts Antigravity slash commands and @role chips into steering prompt", async () => {
+    setState({ projects: [{ id: "proj-1", name: "Loom", root_path: "/projects/loom" }], projectId: "proj-1" });
+    const posts: unknown[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/orchestrator/chat" && init?.method === "POST") {
+        posts.push(init.body ? JSON.parse(String(init.body)) : null);
+        return jsonOk({ reply: "BRD drafted.", model: "qwen2.5:7b" });
+      }
+      return jsonOk([]);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<OrchestratorView />);
+
+    for (const token of ["/brd", "/srs", "/svs", "/swarm", "/verify", "@architect", "@backend", "@frontend", "@challenger", "@auditor"]) {
+      expect(screen.getByRole("button", { name: token })).toBeTruthy();
+    }
+
+    fireEvent.click(screen.getByRole("button", { name: "/brd" }));
+    fireEvent.click(screen.getByRole("button", { name: "@architect" }));
+    const steerInput = screen.getByLabelText(/Natural-language supervisor steering/i) as HTMLTextAreaElement;
+    expect(steerInput.value).toBe("/brd @architect ");
+
+    fireEvent.click(screen.getByRole("button", { name: /^Steer$/i }));
+    await waitFor(() => {
+      expect(posts[0]).toEqual({ project_id: "proj-1", message: "/brd @architect" });
+    });
+  });
+});

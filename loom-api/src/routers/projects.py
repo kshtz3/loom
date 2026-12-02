@@ -1,6 +1,7 @@
 """Projects and workspaces. Access is enforced centrally by the rbac middleware."""
-from pathlib import Path
-from typing import Any
+import json
+from pathlib import Path, PurePosixPath
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel
@@ -32,6 +33,7 @@ class WorkspaceFolderIn(BaseModel):
 
 class WorkspaceImportIn(BaseModel):
     workspace_path: str | None = None
+    workspace_json: dict[str, Any] | None = None
     folders: list[WorkspaceFolderIn] | None = None
 
 
@@ -54,6 +56,17 @@ class WorkspaceSyncOut(BaseModel):
     compose_override: str
 
 
+class WorkspaceCandidateOut(BaseModel):
+    name: str
+    path: str
+    kind: Literal["code-workspace", "directory"]
+    folders_count: int
+
+
+class BrowseWorkspacesOut(BaseModel):
+    workspaces: list[WorkspaceCandidateOut]
+
+
 def _actor(request: Request) -> str:
     return getattr(request.state, "user_id", None) or "operator"
 
@@ -69,11 +82,123 @@ def create_project(body: ProjectIn, request: Request, db: Session = Depends(get_
     return projects.create(db, body, _actor(request))
 
 
+_IGNORED_SCAN_DIRS = frozenset({
+    "__pycache__",
+    "node_modules",
+    "venv",
+    "dist",
+    "build",
+    "target",
+})
+_PROJECT_MARKERS = (
+    ".git",
+    "pyproject.toml",
+    "package.json",
+    "Cargo.toml",
+    "go.mod",
+    "pom.xml",
+    "build.gradle",
+    "Makefile",
+    "README.md",
+)
+
+
+def _safe_workspace_roots() -> list[tuple[Path, bool]]:
+    """Return existing deduplicated workspace scan roots with a dedicated-root flag."""
+    roots: list[tuple[Path, bool]] = []
+    seen: set[Path] = set()
+    candidates = [
+        (Path("/projects"), True),
+        (Path("/workspaces"), True),
+        (Path.cwd(), False),
+    ]
+    for candidate, dedicated in candidates:
+        try:
+            resolved = candidate.resolve()
+        except OSError:
+            continue
+        if resolved.is_dir() and resolved not in seen:
+            seen.add(resolved)
+            roots.append((resolved, dedicated))
+    return roots
+
+
+def _count_workspace_folders(ws_file: Path) -> int:
+    """Count folder entries inside a .code-workspace file, returning 0 if malformed."""
+    try:
+        parsed = vscode_workspace.parse_workspace_json(ws_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError, ValidationFailed):
+        return 0
+    return len(parsed["folders"])
+
+
+def _is_scannable_subdir(path: Path) -> bool:
+    return path.is_dir() and not path.name.startswith(".") and path.name not in _IGNORED_SCAN_DIRS
+
+
+def _is_project_subdir(path: Path, dedicated_root: bool) -> bool:
+    if not _is_scannable_subdir(path):
+        return False
+    if dedicated_root:
+        return True
+    return any((path / marker).exists() for marker in _PROJECT_MARKERS)
+
+
+def _collect_code_workspaces(
+    root: Path,
+    children: list[Path],
+    seen_paths: set[Path],
+) -> list[dict[str, Any]]:
+    """Collect *.code-workspace files up to depth 2 under a root directory."""
+    ws_candidates = list(root.glob("*.code-workspace"))
+    for child in children:
+        if _is_scannable_subdir(child):
+            ws_candidates.extend(child.glob("*.code-workspace"))
+    items: list[dict[str, Any]] = []
+    for ws_file in sorted(ws_candidates, key=lambda p: str(p)):
+        resolved_ws = ws_file.resolve()
+        if resolved_ws in seen_paths or not resolved_ws.is_file():
+            continue
+        seen_paths.add(resolved_ws)
+        items.append({
+            "name": ws_file.stem,
+            "path": str(resolved_ws),
+            "kind": "code-workspace",
+            "folders_count": _count_workspace_folders(resolved_ws),
+        })
+    return items
+
+
+def _collect_project_dirs(
+    children: list[Path],
+    dedicated_root: bool,
+    seen_paths: set[Path],
+) -> list[dict[str, Any]]:
+    """Collect top-level git/project subdirectories under a root directory."""
+    items: list[dict[str, Any]] = []
+    for child in children:
+        if not _is_project_subdir(child, dedicated_root):
+            continue
+        resolved_dir = child.resolve()
+        if resolved_dir in seen_paths:
+            continue
+        seen_paths.add(resolved_dir)
+        items.append({
+            "name": child.name,
+            "path": str(resolved_dir),
+            "kind": "directory",
+            "folders_count": 1,
+        })
+    return items
+
+
 @router.post("/import-workspace", summary="Import projects from a VS Code / Antigravity .code-workspace file")
-def import_workspace(body: WorkspaceImportIn, request: Request, db: Session = Depends(get_db)) -> dict:
-    from pathlib import Path, PurePosixPath
+def import_workspace(body: WorkspaceImportIn, request: Request, db: Session = Depends(get_db)) -> dict[str, Any]:
     if body.workspace_path:
         folders = vscode_workspace.resolve_workspace_folders(Path(body.workspace_path))
+    elif body.workspace_json is not None:
+        parsed = vscode_workspace.parse_workspace_json(json.dumps(body.workspace_json))
+        folders = vscode_workspace.resolve_folder_entries(parsed["folders"])
     else:
         folders = [
             {
@@ -110,6 +235,26 @@ def sync_workspace(body: WorkspaceSyncIn, request: Request, db: Session = Depend
         archive_removed=body.archive_removed,
         actor=_actor(request),
     )
+
+
+@router.get(
+    "/browse-workspaces",
+    summary="Discover local .code-workspace files and project directories",
+    response_model=BrowseWorkspacesOut,
+)
+def browse_workspaces() -> dict[str, list[dict[str, Any]]]:
+    """Scan safe workspace roots for .code-workspace files (depth <= 2) and project subdirectories."""
+    workspaces: list[dict[str, Any]] = []
+    seen_paths: set[Path] = set()
+    for root, dedicated in _safe_workspace_roots():
+        try:
+            children = sorted(root.iterdir(), key=lambda p: p.name.lower())
+        except OSError:
+            children = []
+        workspaces.extend(_collect_code_workspaces(root, children, seen_paths))
+        workspaces.extend(_collect_project_dirs(children, dedicated, seen_paths))
+    workspaces.sort(key=lambda item: (0 if item["kind"] == "code-workspace" else 1, item["name"].lower(), item["path"]))
+    return {"workspaces": workspaces}
 
 
 @router.get("/{project_id}", summary="Read one project")

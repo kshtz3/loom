@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
+  ClipboardList,
   Eye,
   FileCode2,
   FolderOpen,
@@ -13,6 +14,7 @@ import { relTime } from "../core/format.ts";
 import { pushToast, useConsoleStore } from "../core/store.ts";
 import { navigate } from "../routes.ts";
 import { Badge, Card, Drawer, EmptyState, LoadingState } from "../ui/shared.tsx";
+import { SpecsInspectorPanel, type MissionPlan } from "../ui/specs-inspector-panel.tsx";
 import { OrchestratorView } from "./orchestrator-view.tsx";
 
 interface ProjectDetail {
@@ -32,6 +34,13 @@ interface MissionRow {
   goal?: string;
   status: string;
   created_at?: string;
+  plan?: MissionPlan;
+}
+
+interface LoopStatusInfo {
+  status?: string;
+  phase?: string;
+  iteration?: number;
 }
 
 interface TaskRow {
@@ -82,12 +91,14 @@ export function ProjectAutopilotView({ projectId }: { projectId: string }) {
   const [missions, setMissions] = useState<MissionRow[]>([]);
   const [tasks, setTasks] = useState<TaskRow[]>([]);
   const [inspectorOpen, setInspectorOpen] = useState(false);
-  const [inspectorTab, setInspectorTab] = useState<"files" | "diff" | "conflicts">("diff");
+  const [inspectorTab, setInspectorTab] = useState<"files" | "diff" | "specs" | "conflicts">("diff");
   const [files, setFiles] = useState<FileEntry[]>([]);
+  const [fileFilter, setFileFilter] = useState("");
   const [selectedFile, setSelectedFile] = useState("");
   const [filePreview, setFilePreview] = useState("Select a file to inspect (read-only).");
   const [diffText, setDiffText] = useState("");
   const [conflicts, setConflicts] = useState<ConflictEntry[]>([]);
+  const [loopStatus, setLoopStatus] = useState<LoopStatusInfo | null>(null);
   const [resolvingPath, setResolvingPath] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -95,13 +106,14 @@ export function ProjectAutopilotView({ projectId }: { projectId: string }) {
     const pid = encodeURIComponent(projectId);
     const qs = `?project_id=${pid}`;
     try {
-      const [projRes, misRes, tkRes, flRes, dfRes, cfRes] = await Promise.all([
+      const [projRes, misRes, tkRes, flRes, dfRes, cfRes, loopRes] = await Promise.all([
         api.get<ProjectDetail>(`/api/projects/${pid}`).catch(() => fallbackProject),
         api.get<MissionRow[]>(`/api/missions${qs}`).catch(() => []),
         api.get<TaskRow[]>(`/api/tasks${qs}`).catch(() => []),
         api.get<{ entries?: FileEntry[] }>(`/api/projects/${pid}/files?path=.`).catch(() => ({ entries: [] })),
         api.get<{ diff?: string }>(`/api/projects/${pid}/git/diff`).catch(() => ({ diff: "" })),
         api.get<unknown>(`/api/projects/${pid}/git/conflicts`).catch(() => ({ conflicts: [] })),
+        api.get<LoopStatusInfo | unknown[]>(`/api/orchestrator/loop/status?project_id=${pid}`).catch(() => null),
       ]);
       if (projRes) setProject(projRes);
       setMissions(Array.isArray(misRes) ? misRes : []);
@@ -109,6 +121,7 @@ export function ProjectAutopilotView({ projectId }: { projectId: string }) {
       setFiles(Array.isArray(flRes?.entries) ? flRes.entries : []);
       setDiffText(dfRes?.diff || "");
       setConflicts(normalizeConflicts(cfRes));
+      setLoopStatus(loopRes && !Array.isArray(loopRes) && typeof loopRes === "object" ? (loopRes as LoopStatusInfo) : null);
     } finally {
       setLoading(false);
     }
@@ -161,6 +174,15 @@ export function ProjectAutopilotView({ projectId }: { projectId: string }) {
   }
 
   const diffLines = diffText ? diffText.split("\n") : ["No uncommitted diff in active worktree."];
+  const activeMission = missions.find((m) => m.status === "running" || m.status === "planning") ?? missions[0];
+  const specMission = missions.find((m) => m.plan && (m.plan.brd || m.plan.srs || m.plan.svs)) ?? missions[0];
+  const phaseLabel = loopStatus?.phase || activeMission?.status || "idle";
+  const focusLabel = activeMission?.objective || activeMission?.goal || "Awaiting mission";
+  const focusActive = loopStatus?.status === "running" || activeMission?.status === "running";
+  const fileQuery = fileFilter.trim().toLowerCase();
+  const filteredFiles = fileQuery
+    ? files.filter((f) => f.name.toLowerCase().includes(fileQuery) || f.path.toLowerCase().includes(fileQuery))
+    : files;
 
   return (
     <div className="stack section-gap">
@@ -179,6 +201,11 @@ export function ProjectAutopilotView({ projectId }: { projectId: string }) {
             <Badge tone={project?.status === "active" ? "good" : "muted"}>
               {project?.status || "active"}
             </Badge>
+            <span className="pill live-focus-pill" aria-label="Live focus">
+              <span className={focusActive ? "focus-dot active" : "focus-dot"} aria-hidden="true" />
+              <strong>Focus: {phaseLabel}</strong>
+              <span className="focus-target">| {focusLabel}</span>
+            </span>
           </div>
           {project?.root_path ? <span className="path">{project.root_path}</span> : null}
         </div>
@@ -275,6 +302,13 @@ export function ProjectAutopilotView({ projectId }: { projectId: string }) {
                 </button>
                 <button
                   type="button"
+                  className={inspectorTab === "specs" ? "active" : ""}
+                  onClick={() => setInspectorTab("specs")}
+                >
+                  <ClipboardList size={13} /> Specs (BRD / SRS / SVS)
+                </button>
+                <button
+                  type="button"
                   className={inspectorTab === "conflicts" ? "active" : ""}
                   onClick={() => setInspectorTab("conflicts")}
                 >
@@ -301,11 +335,21 @@ export function ProjectAutopilotView({ projectId }: { projectId: string }) {
 
             {inspectorTab === "files" ? (
               <div className="stack">
+                <input
+                  type="search"
+                  className="file-filter-input"
+                  value={fileFilter}
+                  onChange={(e) => setFileFilter(e.target.value)}
+                  placeholder="Filter files..."
+                  aria-label="Filter files"
+                />
                 <div className="ide-tree">
                   {files.length === 0 ? (
                     <EmptyState title="No files mounted" />
+                  ) : filteredFiles.length === 0 ? (
+                    <EmptyState title="No matching files" how="Clear or adjust the file filter." />
                   ) : (
-                    files.map((f) => (
+                    filteredFiles.map((f) => (
                       <button
                         key={f.path}
                         type="button"
@@ -323,6 +367,8 @@ export function ProjectAutopilotView({ projectId }: { projectId: string }) {
                 </pre>
               </div>
             ) : null}
+
+            {inspectorTab === "specs" ? <SpecsInspectorPanel plan={specMission?.plan} /> : null}
 
             {inspectorTab === "conflicts" ? (
               <div className="stack">
