@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -12,8 +13,12 @@ import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 
-from lib.auth import ALGORITHM, TOKEN_PURPOSE
-from lib.http_security import StreamableHTTPSecurityMiddleware
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "security"))
+from component_paths import use  # noqa: E402
+
+use("loom-mcp", "loom-common")
+from lib.auth import ALGORITHM, TOKEN_PURPOSE  # noqa: E402
+from lib.http_security import StreamableHTTPSecurityMiddleware  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SIGNING_KEY = "fake-test-signing-key-not-a-real-secret-32b"
@@ -179,17 +184,17 @@ def test_mcp_returns_www_authenticate_on_401_and_strips_auth_on_success() -> Non
     assert all(k.lower() != b"authorization" for k, _ in ok_forwarded)
 
 
-def test_alembic_migration_chain_has_single_linear_head_0020() -> None:
+def test_alembic_migration_chain_has_single_linear_head() -> None:
     cfg = Config()
     cfg.set_main_option("script_location", str(REPO_ROOT / "loom-api" / "migrations"))
     script_dir = ScriptDirectory.from_config(cfg)
 
     heads = script_dir.get_heads()
-    assert heads == ["0020"]
+    assert len(heads) == 1
 
-    revisions = list(script_dir.walk_revisions(base="base", head="0020"))
-    assert len(revisions) == 20
+    revisions = list(script_dir.walk_revisions(base="base", head=heads[0]))
+    assert len(revisions) == int(heads[0])
     for rev in revisions:
         assert not isinstance(rev.down_revision, tuple)
-    assert revisions[0].revision == "0020"
+    assert "0020" in {rev.revision for rev in revisions}
     assert revisions[-1].revision == "0001"

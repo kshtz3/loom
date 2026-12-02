@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -29,10 +30,31 @@ HYGIENE_ENV = {
 HYGIENE_BOOT = (f"import os, runpy; os.environ.update({HYGIENE_ENV!r}); "
                 "runpy.run_module('hygiene.run_all', run_name='__main__')")
 
-STEPS: tuple[tuple[str, list[str]], ...] = (
+# Repository tests split by where they can import their code. The host group imports scripts and uses
+# tests/security/component_paths.py to load one component at a time; the container group imports
+# loom-api modules and runs inside loom-api against loom_test only (run_repo_tests.sh refuses otherwise).
+HOST_REPO_TESTS = ("tests/security", "tests/acceptance/test_wave_contracts.py", "tests/acceptance/test_evidence.py",
+                   "tests/acceptance/test_chaos_live.py", "tests/test_backup_tooling.py",
+                   "tests/test_sonar_bootstrap.py", "tests/test_sonar_gate.py")
+HOST_REPO_PATHS = ("scripts", "scripts/verification", "tests/security", "tests/acceptance")
+HOST_REPO_BOOT = ("import sys, pytest; "
+                  f"sys.path[:0] = [{', '.join(repr(str(REPO / p)) for p in HOST_REPO_PATHS)}]; "
+                  f"sys.exit(pytest.main([*{list(HOST_REPO_TESTS)!r}, '-q', '-p', 'no:cacheprovider', "
+                  f"'--basetemp', {str(Path(tempfile.gettempdir()) / 'loom-dod-repo-tests')!r}]))")
+CONTAINER_REPO_DIR = "/tmp/repo-tests"
+CONTAINER_REPO_STEP: tuple[list[str], ...] = (
+    ["docker", "exec", "loom-api", "sh", "-c", f"rm -rf {CONTAINER_REPO_DIR} && mkdir -p {CONTAINER_REPO_DIR}"],
+    ["docker", "cp", "tests/.", f"loom-api:{CONTAINER_REPO_DIR}/"],
+    ["docker", "cp", "scripts/verification/run_repo_tests.sh", "loom-api:/tmp/run_repo_tests.sh"],
+    ["docker", "exec", "-e", "LOOM_ACCEPTANCE_EVIDENCE_DIR=/tmp/acceptance-evidence", "loom-api", "sh",
+     "/tmp/run_repo_tests.sh", ".", *(f"--ignore={t[len('tests/'):]}" for t in HOST_REPO_TESTS)],
+)
+
+STEPS: tuple[tuple[str, list[str] | tuple[list[str], ...]], ...] = (
     ("Hygiene checks", [PY, "-c", HYGIENE_BOOT]),
     ("Hygiene unit tests", [PY, "-m", "pytest", "hygiene/tests", "-q", "-p", "no:cacheprovider"]),
-    ("Repository tests", [PY, "-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"]),
+    ("Repository tests (host)", [PY, "-c", HOST_REPO_BOOT]),
+    ("Repository tests (loom-api container)", CONTAINER_REPO_STEP),
     ("Runner unit tests", [PY, "-m", "unittest", "discover", "-s", "scripts/automation/tests"]),
     ("loom-api tests", ["docker", "exec", "loom-api", "python", "-m", "pytest", "/app/tests", "-q",
                         "-p", "no:cacheprovider"]),
@@ -43,14 +65,20 @@ STEPS: tuple[tuple[str, list[str]], ...] = (
 )
 
 
-def run_step(name: str, cmd: list[str]) -> bool:
-    """Run one step from the repository root, streaming its output. True when it exits 0."""
+def run_step(name: str, cmd: list[str] | tuple[list[str], ...]) -> bool:
+    """Run one step from the repository root, streaming its output. True when it exits 0.
+
+    A tuple holds several commands that run in order; the step stops at the first that fails.
+    """
     print(f"\n=== {name} ===", flush=True)
-    try:
-        return subprocess.run(cmd, cwd=REPO, check=False).returncode == 0
-    except OSError as err:
-        print(f"cannot run {cmd[0]}: {err}", file=sys.stderr)
-        return False
+    for command in (cmd if isinstance(cmd, tuple) else (cmd,)):
+        try:
+            if subprocess.run(command, cwd=REPO, check=False).returncode != 0:
+                return False
+        except OSError as err:
+            print(f"cannot run {command[0]}: {err}", file=sys.stderr)
+            return False
+    return True
 
 
 def main(argv: list[str] | None = None) -> int:

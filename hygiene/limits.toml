@@ -94,6 +94,8 @@ config_modules = [
     "loom-api/tests/conftest.py",
     # Load-suite bootstrap that pins the perf run to loom_test and Valkey database 15.
     "tests/perf/conftest.py",
+    # Acceptance and chaos suite settings (live stack URL, token, evidence folder).
+    "tests/acceptance/acceptance_settings.py",
 ]
 forbidden_calls = ["os.getenv", "os.environ", "os.putenv"]
 

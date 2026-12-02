@@ -20,8 +20,10 @@ from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -29,6 +31,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -54,6 +57,20 @@ NODE_TEST_IMAGES = {"loom-console": "node:22-alpine"}
 IMAGE_TEST_COMPONENTS = {"loom-agent": "loom-agent-tests:local"}
 CONTAINER_ROOT = "/app"
 
+
+@contextlib.contextmanager
+def shared_tmpdir():
+    """A temp directory Docker Desktop can bind-mount.
+
+    `tempfile.TemporaryDirectory` creates an owner-only directory on Windows (Python 3.13), which the
+    Docker daemon cannot read ("Access is denied"). A plain `mkdir` inherits the normal ACL.
+    """
+    path = Path(tempfile.gettempdir()) / f"loom-sonar-{uuid.uuid4().hex}"
+    path.mkdir()
+    try:
+        yield str(path)
+    finally:
+        shutil.rmtree(path, ignore_errors=True)
 
 def _env_file_value(key: str) -> str:
     env_file = REPO / ".env"
@@ -175,7 +192,7 @@ def python_coverage(component: str) -> tuple[bool, str]:
                 *(["--rootdir", tests_dir] if hosted else [])])
     tail = "\n".join((test.stdout or "").strip().splitlines()[-3:])
     folder = REPO / component
-    with tempfile.TemporaryDirectory() as tmp:
+    with shared_tmpdir() as tmp:
         raw = Path(tmp) / "coverage.xml"
         if not _copy_out(container, report, raw):
             return False, f"no coverage report produced. {tail}"
@@ -212,7 +229,7 @@ def run_image_tests(component: str, report_target: Path | None = None) -> tuple[
 def image_coverage(component: str) -> tuple[bool, str]:
     """Coverage for an image-only component, rewritten to host-relative paths like python_coverage."""
     folder = REPO / component
-    with tempfile.TemporaryDirectory() as tmp:
+    with shared_tmpdir() as tmp:
         raw = Path(tmp) / "coverage.xml"
         ok, tail = run_image_tests(component, raw)
         if not raw.is_file():
@@ -230,7 +247,7 @@ def node_coverage(component: str) -> tuple[bool, str]:
     directory (/usr/src). The report goes to a host temp folder outside the repository and is then
     copied to coverage/lcov.info, where the scanner reads it.
     """
-    with tempfile.TemporaryDirectory() as tmp:
+    with shared_tmpdir() as tmp:
         test = run(["docker", "run", "--rm", "-v", f"{REPO / component}:/usr/src:ro", "-v", f"{tmp}:/out",
                     "-w", "/usr/src", NODE_TEST_IMAGES[component], "node", "--test", "--test-force-exit",
                     "--experimental-test-coverage", "--test-coverage-exclude=tests/**",
@@ -259,7 +276,7 @@ def run_scanner(component: str, token: str, has_tests: bool, has_coverage: bool)
     folder = REPO / component
     properties = build_properties((folder / "sonar-project.properties").read_text(encoding="utf-8"),
                                   has_tests, has_coverage)
-    with tempfile.TemporaryDirectory() as tmp:
+    with shared_tmpdir() as tmp:
         settings = Path(tmp) / "sonar-project.properties"
         settings.write_text(properties, encoding="utf-8")
         cmd = ["docker", "run", "--rm", "--network", SONAR_NETWORK,

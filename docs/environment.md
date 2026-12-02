@@ -102,11 +102,17 @@ $env:PYTHONPATH = "$PWD\scripts;$PWD\scripts\verification"
 python -m pytest tests/test_backup_tooling.py tests/test_sonar_bootstrap.py tests/test_sonar_gate.py -q -p no:cacheprovider --basetemp "$env:LOCALAPPDATA\Temp\loom-repo-pytest"
 ```
 
-`run_repo_tests.sh` rewrites the database name to `loom_test` and refuses to run otherwise, because the repository tests have no conftest guarding the live database. `tests/security` and `tests/acceptance` import modules from several components and still do not run in one place.
+`run_repo_tests.sh` rewrites the database name to `loom_test` and refuses to run otherwise, because the repository tests have no conftest guarding the live database.
+
+`dod.py` now runs the repository tests in two steps. `Repository tests (host)` runs `tests/security`, `tests/acceptance/test_wave_contracts.py`, `test_evidence.py`, `test_chaos_live.py` and the script tests; each security module loads one component at a time through `tests/security/component_paths.py`. `Repository tests (loom-api container)` copies `tests/` into `loom-api` and runs everything else against `loom_test` with `run_repo_tests.sh`.
+
+Opt-in live chaos on the Docker host (restarts `loom-redis` and `loom-api`, never touches volumes): `$env:LOOM_LIVE_CHAOS = "1"; python -m pytest tests/acceptance/test_chaos_live.py -q -p no:cacheprovider`.
+
+Sonar: `sonar_scan.py` used `tempfile.TemporaryDirectory`, which on Python 3.13 for Windows creates an owner-only folder that Docker Desktop cannot bind-mount ("Access is denied"). It now uses a plain folder under the temp directory. The full scan runs the loom-api suite against `loom_test`, so do not run another suite while it runs (they deadlock).
+
 ## Not run, and why
 
-- `python scripts/verification/dod.py`: not run. It would run the loom-api suite again (about 3 minutes), the loom-agent image tests and the Sonar scan, and its `pytest tests` step still fails at collection on the host (next item). Run it with `--skip-sonar` for local iteration only.
-- `tests/` (repository tests) as one host run: fails at collection (`No module named 'lib'`, `cannot import name 'settings' from 'config'`), so `dod.py`'s `Repository tests` step fails. The property tests and the script tests run with the commands above; `tests/security` and `tests/acceptance` are still unresolved.
+- `tests/` (repository tests) as one host run: still fails at collection, by design. Use the two `dod.py` steps above.
 - Project virtualenv with each component's dev dependencies: not created. Host Python is 3.13 and there is no 3.12 interpreter on the host. Options: install Python 3.12 and create `.venv`, or keep running backend tests in containers.
 - Compose start for integration tests: the stack was already up, so no start or stop was attempted.
-- Sonar scan: not run. Only the server status was checked.
+- Sonar scan: ran in FEAT-011; the gate is red for every component. The findings are listed in `docs/ACCEPTANCE_REPORT.md` section 1.2.

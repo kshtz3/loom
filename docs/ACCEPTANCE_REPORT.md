@@ -7,10 +7,35 @@ Back to the [index](INDEX.md).
 
 This report summarizes the implementation state, verification artifacts, and remaining roadmap items for the Loom platform across `loom-console`, `loom-api`, `loom-gateway`, `loom-mcp`, `loom-agent`, `scripts/verification/`, `tests/security/`, and `tests/acceptance/`.
 
-**Recommendation: Conditional Go (Ready for controlled staging and live Compose acceptance verification)**
+**Recommendation: No-Go for production. Conditional Go for controlled staging.**
 
-- **Rationale:** Core architectural consolidation (`ADR-010`, `ADR-011`, `ADR-012`), credential-scoped execution cell hardening, `loom-mcp` Streamable HTTP security, CaMeL quarantined explorer and Gatehouse response screening, durable schema/compiler/merge-queue foundations, skill outcome tracking, backup restore verification, and React + TypeScript console updates are implemented in the repository.
-- **Condition before production Go:** Execute the full `hygiene.run_all` suite in a Python 3.12+ environment (host verification observed Python 3.10 without `tomllib`), run the live isolated `loom-acceptance` Docker Compose suite (`11.6`, `11.7`), and confirm a green Sonar quality gate (`11.9`).
+- **Rationale:** Core architectural consolidation (`ADR-010`, `ADR-011`, `ADR-012`), credential-scoped execution cell hardening, `loom-mcp` Streamable HTTP security, CaMeL quarantined explorer and Gatehouse response screening, durable schema/compiler/merge-queue foundations, skill outcome tracking, backup restore verification, and React + TypeScript console updates are implemented in the repository. All test suites pass (section 1.1), and D-01 to D-13 are real regression tests.
+- **Blocking production Go:** the SonarQube quality gate is red for every component (section 1.2), the objective-to-merge scenario has not run against an isolated `loom-acceptance` compose project (`11.6b`), and the kill-agent-container chaos scenario has not run (`11.7b`).
+
+### 1.1 Gate results (FEAT-011 run)
+
+| Check | Result |
+|---|---|
+| `hygiene.run_all` | `hygiene: 0 finding(s)` |
+| Hygiene unit tests | 70 passed |
+| Repository tests, host (`tests/security`, wave contracts, evidence, live chaos, scripts) | 82 passed, 3 skipped |
+| Repository tests, loom-api container (`loom_test`: property tests, D-01 to D-13, chaos, HTTP acceptance) | 119 passed, 1 skipped |
+| loom-api suite | 806 passed, 1 skipped |
+| loom-gateway suite | 123 passed, 1 skipped |
+| loom-agent image tests | 131 passed |
+| loom-console build and vitest | build ok, 56 passed |
+| Live chaos (`LOOM_LIVE_CHAOS=1`): restart `loom-redis`, restart `loom-api` | 2 passed; sandbox-kill scenario skipped (no managed container running) |
+| SonarQube quality gate | red for all 6 components (section 1.2) |
+
+Evidence from the acceptance scenarios is written by `tests/acceptance/evidence.py` to the folder named by `LOOM_ACCEPTANCE_EVIDENCE_DIR` (`/tmp/acceptance-evidence` in the dod run).
+
+### 1.2 Sonar findings to clear before production Go
+
+- Coverage reaches Sonar as 0.0 for loom-mcp (the scan has no container with a test runner for it), loom-gateway, loom-agent, loom-common and loom-console, so `new_coverage` fails there. The coverage import path needs fixing in `scripts/verification/sonar_scan.py`, not only more tests.
+- loom-api: python:S1244 at `knowledge/store.py:93` (2) and S8786 at `services/test_runs.py:20`.
+- loom-mcp: S5332 at `config.py:44`, S8495 at `lib/auth.py:107`, S8392 at `server.py:79` (blocker).
+- loom-gateway: S1313 at `gatehouse/caller.py:17-19` (private ranges listed on purpose; review as hotspots), S8495 at `routing/policy.py:130`.
+- loom-console: typescript:S9383 unhandled promises (11, in `app.tsx` and the views), S9379 `autoFocus` (2), S6848 non-native interactive elements (2).
 
 ## 2. Implemented and Verified Across Components
 
@@ -43,14 +68,15 @@ This report summarizes the implementation state, verification artifacts, and rem
 ### 2.6 `scripts/verification/`, `tests/security/`, and `tests/acceptance/`
 - **Verification Scripts (`scripts/verification/`):** Includes `restore_verify.py` (Task 11.3, enforcing RPO 24 hours, RTO 60 minutes, read-only `backups/` handling, and live `loom` DB protection), `check_dashes.py`, `check_standards.py`, `dod.py`, `smoke_test.py`, `sonar_bootstrap.py`, `sonar_gate.py`, `sonar_scan.py`, and `verify.ps1`.
 - **Security Suite (`tests/security/`):** Added `tests/security/test_camel_and_gatehouse.py` verifying `QuarantinedExplorerGuard` read-only tool enforcement, action blocking on write/shell/git, and Gatehouse response secret-echo screening.
-- **Acceptance Suite (`tests/acceptance/`):** Includes `tests/acceptance/test_wave_contracts.py` (verifying `StreamableHTTPSecurityMiddleware` and `loom-api` Alembic migration contracts), `tests/acceptance/test_defects.py`, `tests/acceptance/test_evidence.py`, and `tests/acceptance/evidence.py`.
+- **Acceptance Suite (`tests/acceptance/`):** Includes `tests/acceptance/test_wave_contracts.py` (verifying `StreamableHTTPSecurityMiddleware` and `loom-api` Alembic migration contracts), `tests/acceptance/test_defects.py` (D-01 to D-13, all real scenarios), `tests/acceptance/test_chaos.py` and `test_chaos_live.py` (chaos scenarios), `tests/acceptance/test_live_acceptance.py` (public HTTP API acceptance with two-project isolation), `tests/acceptance/test_evidence.py`, and `tests/acceptance/evidence.py`.
 - **Documentation & Traceability (Tasks 8.29, 11.5):** Published `docs/IMPLEMENTATION_AUDIT.md`, `docs/ARCHITECTURE_GAPS.md`, `docs/CONSOLIDATION_PLAN.md`, updated `docs/adr.md`, `docs/roadmap.md`, `docs/INDEX.md`, `docs/TRACEABILITY.md`, and this report `docs/ACCEPTANCE_REPORT.md`.
 
 ## 3. Open Risks and Remaining Roadmap Items
 
 ### 3.1 Immediate M10 Gate Closure
-- Run `python -m hygiene.run_all` under Python 3.12+ (host default Python 3.10 failed with `ModuleNotFoundError: No module named 'tomllib'`).
-- Execute live Docker Compose acceptance (`11.6`), full chaos/D-01..D-13 suite (`11.7`), performance load tests (`11.4`), and final Sonar gate (`11.9`).
+- Clear the Sonar findings in section 1.2 and rerun `python scripts/verification/sonar_scan.py` with nothing else using `loom_test`.
+- Run the objective-to-merge scenario against an isolated `loom-acceptance` compose project (`11.6b`) and the kill-agent-container scenario (`11.7b`).
+- Finish the real-container restart scenario of the performance suite (`11.4b`).
 
 ### 3.2 Remaining M11, M13, and M14 Roadmap Items (Future Waves)
 - **M11 (Multi-Workspace Parallel Orchestration, Worktree Isolation & Conflict Resolution):**

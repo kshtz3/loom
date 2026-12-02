@@ -973,12 +973,30 @@ Ordering principles:
     - Run two projects concurrently asserting zero cross-project data/file/credential/token leakage; record timestamped evidence; never touch pre-existing Postgres volumes
     - _Prerequisites: 10.6, 11.2, 11.3_
     - _Requirements: 41.1, 41.2, 41.4, 41.6, 3.4_
+    - Split into 11.6a and 11.6b below. 11.6 is done when both are ticked.
+  - [x] 11.6a Public-HTTP acceptance suite with two-project isolation and timestamped Evidence
+    - `tests/acceptance/test_live_acceptance.py`: create project, add a credential (never echoed), set autonomy mode `supervised_autonomous`, submit a Task; a Task cannot transition to `done` without verification evidence; two projects see none of each other's tasks, context or credential material. Each scenario writes Evidence through `tests/acceptance/evidence.py`
+    - Target: `LOOM_ACCEPTANCE_URL` and `LOOM_ACCEPTANCE_TOKEN` (read only in `tests/acceptance/acceptance_settings.py`) point it at an isolated stack; otherwise it drives the real app in process against `loom_test` (dod step `Repository tests (loom-api container)`). Verified: 3 passed, 1 skipped (the 11.6b scenario)
+    - _Requirements: 41.2, 41.4, 41.6, 3.4_
+  - [ ] 11.6b Run the acceptance suite against an isolated `loom-acceptance` compose project, objective to merge
+    - Bring up `docker compose -p loom-acceptance` with its own volumes (never `loom_pg_data`), a provider credential and a connected repository; set `LOOM_ACCEPTANCE_URL`/`LOOM_ACCEPTANCE_TOKEN` and run `tests/acceptance/test_live_acceptance.py` so `test_objective_plans_executes_verifies_and_merges` runs: assert plan creation, sandbox Task execution, independent verification and task-branch merge with Evidence (extend the test to poll the Mission to a terminal state and read merge evidence)
+    - Not run yet: `docker-compose.yml` fixes `container_name` and the `loom_` volume names, so a second project needs an override with project-scoped names and ports, plus a provider key for that stack
+    - _Requirements: 41.1, 41.6_
 
   - [ ] 11.7 Implement chaos failure scenarios and D-01 to D-13 regression tests
     - Chaos suite: kill agent container, restart Valkey, restart `loom-api`, revoke credential mid-run, inject 429 rate-limit from primary provider, and cancel run; assert safe recovery with zero orphaned running/claimed Tasks and zero duplicate commits
     - Populate `tests/acceptance/test_defects.py` covering D-01 through D-13 so every regression test fails on Conductor patterns and passes on Loom
     - _Prerequisites: 11.6_
     - _Requirements: 41.3, 41.5, 41.6_
+    - Split into 11.7a and 11.7b below. 11.7 is done when both are ticked.
+  - [x] 11.7a D-01 to D-13 regression tests and service-level and restart chaos scenarios
+    - `tests/acceptance/test_defects.py`: all 13 defects are real scenarios, no expected-fail skeletons left (13 passed in the loom-api container against `loom_test`); D-13 behavior is proven by `loom-console/tests/api-client-outcomes.test.ts` (4 passed)
+    - `tests/acceptance/test_chaos.py` (3 passed): dead runner lease expiry, double cancel of a run, credential revoked mid-run; each asserts zero orphaned claimed/running Tasks and no duplicate Attempts. The 429 failover is covered by `loom-gateway/tests/test_gateway_integration.py`
+    - `tests/acceptance/test_chaos_live.py` (opt-in `LOOM_LIVE_CHAOS=1` on the Docker host): restart `loom-redis` and `loom-api`, API healthy again without manual action (2 passed)
+    - _Requirements: 41.3, 41.5_
+  - [ ] 11.7b Kill a running agent container mid-run and assert zero duplicate commits
+    - `test_killed_sandbox_container_is_left_removable` skips when no managed sandbox container is running. Start a real sandboxed Task (needs 11.6b's stack), kill its container mid-run, then assert the Task is requeued or failed, no orphaned claim remains and the task branch has no duplicate commits
+    - _Requirements: 41.3, 41.6_
 
   - [x] 11.8 Generate the final acceptance report and go/no-go recommendation
     - Script aggregating acceptance evidence, traceability coverage, `hygiene.run_all` results, and performance metrics into `docs/ACCEPTANCE_REPORT.md`, marking features complete only with passing live acceptance evidence and stating a go/no-go recommendation with open risks
@@ -988,6 +1006,9 @@ Ordering principles:
   - [ ] 11.9 Final checkpoint - Ensure all tests, security, and acceptance gates pass
     - Run full unit, property, integration, hygiene, and live acceptance suites; confirm zero findings and green Sonar quality gate
     - _Prerequisites: 11.8_
+    - Status (FEAT-011 run): `python scripts/verification/dod.py --skip-sonar` passes 7 of 8 steps; the eighth (hygiene) failed only on a `loom-console/coverage` folder left by a concurrent Sonar run and passes on rerun (`hygiene: 0 finding(s)`). Results: hygiene unit 70 passed, repository host 82 passed 3 skipped, repository container 119 passed 1 skipped, runner unit tests pass, loom-api 806 passed 1 skipped, loom-gateway 123 passed 1 skipped, loom-agent 131 passed; console build ok, vitest 56 passed
+    - Blocked on the Sonar quality gate, which is red for every component. Coverage reaches Sonar as 0.0 for loom-mcp ("no container with a test runner"), loom-gateway, loom-agent, loom-common and loom-console. Reliability or security issues: loom-api python:S1244 `knowledge/store.py:93` (twice) and S8786 `services/test_runs.py:20`; loom-mcp S5332 `config.py:44`, S8495 `lib/auth.py:107`, S8392 `server.py:79` (blocker); loom-gateway S1313 `gatehouse/caller.py:17-19`, S8495 `routing/policy.py:130`; loom-console 11 x typescript:S9383 (unhandled promises in app.tsx and views), S9379 autoFocus x2, S6848 x2. The scan's loom-api coverage run also hit a deadlock with a concurrent `loom_test` run, so rerun it alone
+    - Also waits on 11.6b and 11.7b
 
 - [ ] 12. M11: Multi-Workspace Parallel Orchestration, Worktree Isolation & Conflict Resolution
   - [x] 12.1 Implement automated per-agent Git worktree lifecycle and merge queue
@@ -1115,6 +1136,7 @@ Ordering principles:
 
   - [ ] 15.5 Finalize M14 production readiness report and full regression gate
     - Re-run full live acceptance, chaos, security, traceability, and `hygiene.run_all` checks across M0-M14 and update `docs/ACCEPTANCE_REPORT.md`
+    - Waits on 11.9 (Sonar gate red, 11.6b and 11.7b open) and on the open M11, M13 and M14 tasks; `docs/ACCEPTANCE_REPORT.md` was refreshed with the FEAT-011 results
     - _Prerequisites: 11.9, 12.6, 13.1, 14.6, 15.4_
     - _Requirements: 40.5, 41.6_
 
