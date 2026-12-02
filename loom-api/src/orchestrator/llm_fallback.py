@@ -12,7 +12,7 @@ from sqlalchemy import select
 from config import settings
 from credentials import crypto
 from lib.db import SessionLocal
-from models.credential import Credential, CredentialPool
+from models.credential import Credential, CredentialPool, CredentialPoolMember
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +23,7 @@ OPENAI_COMPAT_URLS = {
     "openai": "https://api.openai.com/v1/chat/completions",
 }
 DEFAULT_MODELS = {
-    "nvidia": "nvidia/nemotron-3-super-120b-a12b",
+    "nvidia": getattr(settings, "nvidia_model", None) or "nvidia/nemotron-3.5-super-vl-120b-a12b",
     "openrouter": "nvidia/nemotron-3-super-120b-a12b:free",
     "openai": "gpt-4o-mini",
     "anthropic": "claude-3-5-sonnet-latest",
@@ -36,11 +36,15 @@ def resolve_fallback_credential(project_id: str | None) -> tuple[str, str] | Non
     with SessionLocal() as db:
         candidates: list[Credential] = []
         if project_id:
-            pools = list(db.scalars(select(CredentialPool).where(CredentialPool.project_id == project_id)))
-            cred_ids = [cid for p in pools for cid in (p.credential_ids or [])]
-            if cred_ids:
-                rows = list(db.scalars(select(Credential).where(Credential.id.in_(cred_ids))))
-                candidates.extend(rows)
+            pool_ids = list(db.scalars(select(CredentialPool.id).where(CredentialPool.project_id == project_id)))
+            if pool_ids:
+                cred_ids = list(
+                    db.scalars(
+                        select(CredentialPoolMember.credential_id).where(CredentialPoolMember.pool_id.in_(pool_ids))
+                    )
+                )
+                if cred_ids:
+                    candidates.extend(db.scalars(select(Credential).where(Credential.id.in_(cred_ids))))
         if not candidates:
             candidates = list(db.scalars(select(Credential).order_by(Credential.created_at.desc())))
         by_rank = sorted(
