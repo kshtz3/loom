@@ -15,6 +15,8 @@ Every section below is owned by a milestone. A page is complete only when its li
 | Traceability Matrix | [TRACEABILITY.md](TRACEABILITY.md) | M10 |
 | Requirements | [requirements.md](requirements.md) | M1 |
 | Architecture | [architecture.md](architecture.md) | M2 |
+| System Requirements (SRS) | [srs.md](../.kiro/specs/loom-platform/srs.md) | M11 |
+| Security Verification (SVS) | [svs.md](../.kiro/specs/loom-platform/svs.md) | M11 |
 | Data models | [data-models.md](data-models.md) | M3 |
 | API contracts | [api-contracts.md](api-contracts.md) | M3 |
 | Agent orchestration | [agent-orchestration.md](agent-orchestration.md) | M7 |

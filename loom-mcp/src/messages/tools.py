@@ -55,14 +55,34 @@ def _ack_message(message_id: int) -> Any:
     return call("POST", f"/api/messages/{message_id}/ack")
 
 
-def _send_message(agent_id: str, recipient: str, body: str, task_id: str = "") -> Any:
-    """Send a message to another agent or operator."""
+def _send_message(
+    agent_id: str,
+    project_id: str,
+    recipient: str | None,
+    message_type: str,
+    payload: dict[str, Any],
+    task_id: str = "",
+    mission_id: str = "",
+) -> Any:
+    """Send a typed agent message through the project-scoped agent_messages API.
+
+    project_id and agent_id are bound from the verified Session_Token, never from
+    caller arguments, guaranteeing project workspace segregation.
+    """
     from lib.client import call
 
     return call(
         "POST",
-        "/api/messages",
-        {"sender": agent_id, "recipient": recipient, "body": body, "task_id": task_id or None},
+        "/api/v1/agent-messages",
+        {
+            "project_id": project_id,
+            "sender_agent_id": agent_id,
+            "recipient_agent_id": recipient,
+            "message_type": message_type,
+            "payload": payload,
+            "task_id": task_id or None,
+            "mission_id": mission_id or None,
+        },
     )
 
 
@@ -156,16 +176,18 @@ GROUP_TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="send_message",
         group="messages",
-        description="Send a message to another agent identifier or to the operator.",
+        description="Send a typed agent message to another agent, scoped to the caller's project workspace.",
         input_schema={
             "type": "object",
             "properties": {
-                "agent_id": {"type": "string", "description": "Sender agent identifier."},
-                "recipient": {"type": "string", "description": "Recipient agent id or 'operator'."},
-                "body": {"type": "string", "description": "Message body."},
-                "task_id": {"type": "string", "default": "", "description": "Optional related task id."},
+                "agent_id": {"type": "string", "description": "Sender agent identifier (overridden by the verified session token)."},
+                "recipient": {"type": "string", "description": "Recipient agent id, or null for broadcast to the project."},
+                "message_type": {"type": "string", "description": "Message type: assignment, progress, finding, question, blocker, dependency, handoff, review_request, approval_request, completion, or failure."},
+                "payload": {"type": "object", "description": "Typed payload validated against the message_type schema on the API."},
+                "task_id": {"type": "string", "default": "", "description": "Optional related task id within the caller's project."},
+                "mission_id": {"type": "string", "default": "", "description": "Optional related mission id within the caller's project."},
             },
-            "required": ["agent_id", "recipient", "body"],
+            "required": ["message_type", "payload"],
             "additionalProperties": False,
         },
         risk_class="low",

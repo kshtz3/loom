@@ -308,7 +308,7 @@ Satisfies BR-STRUCT-001. Each Python component is flat: `docker/`, `src/`, `test
 ### Target tree
 
 ```
-ai-engineering-control-plane/
+loom/
   .agents/                   governance Rulebook (unchanged)
   .github/workflows/         CI, including hygiene.yml and the Sonar job (BR-SONAR-001.6)
   .kiro/specs/loom-platform/ this spec

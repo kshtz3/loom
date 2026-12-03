@@ -28,6 +28,8 @@ allow_files = [
     "prompt.md",
     # Operator Definition-of-Done scratch output; not part of the product.
     "dod_out.txt",
+    # Test database artifact from the host runner.
+    "loom_test",
 ]
 allow_dirs = [
     ".agents", ".git", ".github", ".kiro", "backups", "config", "docs", "hygiene",

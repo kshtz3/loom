@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FolderOpen, FolderPlus, RefreshCw, Server, Sparkles, Upload } from "lucide-react";
+import { Archive, Delete, FolderOpen, FolderPlus, RefreshCw, Server, Sparkles, Trash2, Upload } from "lucide-react";
 import { api } from "../core/api-client.ts";
 import { pushToast, setProjectId, setState, useConsoleStore, type ProjectSummary } from "../core/store.ts";
 import { navigate } from "../routes.ts";
@@ -171,18 +171,20 @@ function ProjectsPortfolioView() {
   const [discovered, setDiscovered] = useState<DiscoveredWorkspace[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
+  const [deletingAll, setDeletingAll] = useState(false);
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      const rows = await api.get<ProjectSummary[]>("/api/projects");
+      const rows = await api.get<ProjectSummary[]>(`/api/projects?include_archived=${showArchived}`);
       setState({ projects: Array.isArray(rows) ? rows : [] });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load projects");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [showArchived]);
 
   useEffect(() => {
     void load();
@@ -292,6 +294,47 @@ function ProjectsPortfolioView() {
     }
   };
 
+  const handleArchiveProject = async (projectId: string) => {
+    if (!window.confirm(`Archive "${projectId}"? It will be hidden from the workspace list.`)) return;
+    try {
+      await api.post(`/api/projects/${encodeURIComponent(projectId)}/archive`);
+      pushToast(`Archived "${projectId}"`, "good");
+      void load();
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Archive failed", "bad");
+    }
+  };
+
+  const handleDeleteProject = async (projectId: string) => {
+    if (!window.confirm(`Delete "${projectId}"? This requires high-risk approval.`)) return;
+    try {
+      const res = await api.del<{ status?: string }>(`/api/projects/${encodeURIComponent(projectId)}`);
+      pushToast(res?.status === "pending_approval"
+        ? `Delete requested for "${projectId}" - awaiting approval`
+        : `Deleted "${projectId}"`, "good");
+      void load();
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Delete failed", "bad");
+    }
+  };
+
+  const handleDeleteAll = async () => {
+    if (!window.confirm("Delete ALL workspaces? This cannot be undone.")) return;
+    setDeletingAll(true);
+    try {
+      const active = projects.filter(p => !p.archived_at && !p.deleted_at);
+      for (const p of active) {
+        await api.del(`/api/projects/${encodeURIComponent(p.id)}`);
+      }
+      pushToast(`Deleted ${active.length} workspace(s)`, "good");
+      void load();
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Delete all failed", "bad");
+    } finally {
+      setDeletingAll(false);
+    }
+  };
+
   if (loading) return <LoadingState label="Loading Workspaces..." />;
   if (error) return <ErrorState message={error} onRetry={load} />;
 
@@ -302,10 +345,20 @@ function ProjectsPortfolioView() {
           <h1>Projects &amp; Workspaces</h1>
           <p className="muted small">Manage repositories, mount points, and open any project's Autopilot cockpit.</p>
         </div>
-        <button className="btn small" type="button" disabled={syncing} onClick={handleSyncWorkspace}>
-          <RefreshCw size={13} />
-          <span>{syncing ? "Syncing..." : "Sync .code-workspace"}</span>
-        </button>
+        <div className="row gap-sm">
+          <label className="field small">
+            <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
+            <span>Show archived</span>
+          </label>
+          <button className="btn small destructive" type="button" disabled={deletingAll} onClick={handleDeleteAll}>
+            <Trash2 size={13} />
+            <span>{deletingAll ? "Deleting..." : "Delete All"}</span>
+          </button>
+          <button className="btn small" type="button" disabled={syncing} onClick={handleSyncWorkspace}>
+            <RefreshCw size={13} />
+            <span>{syncing ? "Syncing..." : "Sync .code-workspace"}</span>
+          </button>
+        </div>
       </div>
 
       {syncStatus ? (
@@ -323,32 +376,71 @@ function ProjectsPortfolioView() {
               key={p.id}
               title={p.name}
               sub={p.id}
-              actions={<Badge tone={p.active === false ? "muted" : "good"}>{p.status || "active"}</Badge>}
+              className={p.archived_at ? "archived" : undefined}
+              actions={
+                <div className="entity-actions">
+                  <Badge tone={p.active === false ? "muted" : p.archived_at ? "muted" : "good"}>
+                    {p.archived_at ? "Archived" : p.status || "active"}
+                  </Badge>
+                  {p.archived_at ? (
+                    <>
+                      <button
+                        className="btn small destructive"
+                        type="button"
+                        onClick={() => handleDeleteProject(p.id)}
+                      >
+                        <Delete size={13} /> Delete
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        className="btn small"
+                        type="button"
+                        onClick={() => handleArchiveProject(p.id)}
+                      >
+                        <Archive size={13} /> Archive
+                      </button>
+                      <button
+                        className="btn small destructive"
+                        type="button"
+                        onClick={() => handleDeleteProject(p.id)}
+                      >
+                        <Trash2 size={13} /> Delete
+                      </button>
+                    </>
+                  )}
+                </div>
+              }
             >
               <div className="stack">
                 <div className="path">{p.root_path}</div>
                 <div className="entity-actions">
-                  <button
-                    className="btn small primary"
-                    type="button"
-                    onClick={() => {
-                      setProjectId(p.id);
-                      navigate(`/projects/${encodeURIComponent(p.id)}`);
-                    }}
-                  >
-                    <Sparkles size={13} />
-                    <span>Open Autopilot</span>
-                  </button>
-                  <button
-                    className="btn small"
-                    type="button"
-                    onClick={() => {
-                      setProjectId(p.id);
-                      navigate("/tasks");
-                    }}
-                  >
-                    Board
-                  </button>
+                  {!p.archived_at && (
+                    <>
+                      <button
+                        className="btn small primary"
+                        type="button"
+                        onClick={() => {
+                          setProjectId(p.id);
+                          navigate(`/projects/${encodeURIComponent(p.id)}`);
+                        }}
+                      >
+                        <Sparkles size={13} />
+                        <span>Open Autopilot</span>
+                      </button>
+                      <button
+                        className="btn small"
+                        type="button"
+                        onClick={() => {
+                          setProjectId(p.id);
+                          navigate("/tasks");
+                        }}
+                      >
+                        Board
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             </Card>

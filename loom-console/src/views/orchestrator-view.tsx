@@ -48,7 +48,6 @@ export function OrchestratorView({
   const [objective, setObjective] = useState("");
   const [chatInput, setChatInput] = useState("");
   const [messages, setMessages] = useState<ChatEntry[]>([]);
-  const [autonomyMode, setAutonomyMode] = useState("supervised_autonomous");
   const [busy, setBusy] = useState(false);
 
   const activePid = fixedProjectId || targetProject || projectId || projects[0]?.id || "";
@@ -103,20 +102,6 @@ export function OrchestratorView({
       pushToast(err instanceof Error ? err.message : "Failed to start mission", "bad");
     } finally {
       setBusy(false);
-    }
-  };
-
-  const updateAutonomyMode = async (nextMode: string) => {
-    setAutonomyMode(nextMode);
-    if (!activePid) return;
-    try {
-      await api.put("/api/orchestrator/loop/mode", {
-        project_id: activePid,
-        autonomy_mode: nextMode,
-      });
-      pushToast(`Autonomy mode set to ${nextMode.replace(/_/g, " ")}`, "good");
-    } catch (err) {
-      pushToast(err instanceof Error ? err.message : "Failed to update autonomy mode", "bad");
     }
   };
 
@@ -189,19 +174,6 @@ export function OrchestratorView({
             <p className="muted small">
               Antigravity-style supervisor steering, reasoning trace, swarm roster, and mission decomposition.
             </p>
-          </div>
-          <div className="row">
-            <SearchableSelect
-              ariaLabel="Autonomy mode"
-              value={autonomyMode}
-              onChange={(val) => void updateAutonomyMode(val)}
-              options={[
-                { value: "manual", label: "Manual", subtitle: "Pause before every phase" },
-                { value: "assisted", label: "Assisted", subtitle: "Pause on medium & high risk" },
-                { value: "supervised_autonomous", label: "Supervised Autonomous", subtitle: "Default guardrail balance" },
-                { value: "autonomous_within_policy", label: "Autonomous Within Policy", subtitle: "Pause on high risk only" },
-              ]}
-            />
           </div>
         </div>
       ) : null}

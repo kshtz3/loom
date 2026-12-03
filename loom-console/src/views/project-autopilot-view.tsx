@@ -14,6 +14,7 @@ import { relTime } from "../core/format.ts";
 import { pushToast, useConsoleStore } from "../core/store.ts";
 import { navigate } from "../routes.ts";
 import { Badge, Card, Drawer, EmptyState, LoadingState } from "../ui/shared.tsx";
+import { SearchableSelect } from "../ui/searchable-select.tsx";
 import { SpecsInspectorPanel, type MissionPlan } from "../ui/specs-inspector-panel.tsx";
 import { OrchestratorView } from "./orchestrator-view.tsx";
 
@@ -197,6 +198,30 @@ export function ProjectAutopilotView({ projectId }: { projectId: string }) {
             <h1>{project?.name || projectId}</h1>
             {project?.autonomy_mode ? (
               <Badge tone="violet">{project.autonomy_mode.replace(/_/g, " ")}</Badge>
+            ) : null}
+            {project?.autonomy_mode ? (
+              <SearchableSelect
+                ariaLabel="Autonomy mode"
+                value={project.autonomy_mode}
+                onChange={async (val) => {
+                  try {
+                    await api.patch(`/api/projects/${encodeURIComponent(projectId)}/autonomy-mode`, {
+                      autonomy_mode: val,
+                    });
+                    pushToast(`Autonomy mode set to ${val.replace(/_/g, " ")}`, "good");
+                    await load();
+                  } catch (err) {
+                    pushToast(err instanceof Error ? err.message : "Failed to set autonomy mode", "bad");
+                  }
+                }}
+                placeholder="Select mode"
+                options={[
+                  { value: "manual", label: "Manual" },
+                  { value: "assisted", label: "Assisted" },
+                  { value: "supervised_autonomous", label: "Supervised Autonomous" },
+                  { value: "autonomous_within_policy", label: "Autonomous Within Policy" },
+                ]}
+              />
             ) : null}
             <Badge tone={project?.status === "active" ? "good" : "muted"}>
               {project?.status || "active"}

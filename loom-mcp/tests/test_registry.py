@@ -30,6 +30,7 @@ EXPECTED_GROUPS = {
     "quality",
     "build_run",
     "browser",
+    "monitoring",
 }
 ERROR_KEYS = {"code", "message", "field", "retryable"}
 

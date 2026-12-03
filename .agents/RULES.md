@@ -132,7 +132,7 @@ Read before modifying any file. Hygiene_CI rejects violations of the rules marke
 ### 12.7 Target tree
 
 ```
-ai-engineering-control-plane/
+loom/
   .agents/  .github/workflows/  config/  docs/  hygiene/  backups/
   scripts/
     backup_db.py  require_verified_backup.py  gen_traceability.py

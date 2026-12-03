@@ -22,6 +22,8 @@ x-api-env: &api-env
   # Sandbox dispatch (task 7.8): the harness image, and the MCP endpoint handed to each sandbox.
   LOOM_AGENT_IMAGE: loom-agent:local
   LOOM_MCP_URL: ${LOOM_MCP_URL:-http://loom-mcp:8001/mcp/}
+  # Legacy host runner (Cline --auto-approve on host repos): opt-in only.
+  LOOM_LEGACY_HOST_RUNNER_ENABLED: ${LOOM_LEGACY_HOST_RUNNER_ENABLED:-false}
   PYTHONUNBUFFERED: "1"
 
 services:

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import {
   Activity, Bot, CheckSquare, Code2, Cpu, FolderGit2, FolderKanban,
@@ -36,9 +36,71 @@ const ICONS: Record<string, ReactNode> = {
   "/settings": <Settings size={16} />,
 };
 
+function AutonomyModeToggle({ projectId }: { projectId?: string }) {
+  const [mode, setMode] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!projectId) {
+      setMode(null);
+      return;
+    }
+    (async () => {
+      try {
+        const res = await api.get<{ autonomy_mode?: string }>(`/api/projects/${encodeURIComponent(projectId)}`);
+        if (res?.autonomy_mode) setMode(res.autonomy_mode);
+      } catch {
+        // ignore, mode will show as unknown
+      }
+    })();
+  }, [projectId]);
+
+  const MODES: { value: string; label: string; desc: string }[] = [
+    { value: "manual", label: "Manual", desc: "No phase starts without explicit operator action" },
+    { value: "assisted", label: "Assisted", desc: "Pauses on Medium and High risk" },
+    { value: "supervised_autonomous", label: "Supervised Autonomous", desc: "Pauses for approval on Medium/High risk" },
+    { value: "autonomous_within_policy", label: "Autonomous Within Policy", desc: "Pauses only on High risk or out-of-policy" },
+  ];
+
+  const setModeAction = async (next: string) => {
+    setBusy(true);
+    try {
+      await api.patch(`/api/projects/${encodeURIComponent(projectId!)}/autonomy-mode`, {
+        autonomy_mode: next,
+      });
+      setMode(next);
+      pushToast(`Autonomy mode set to ${next.replace(/_/g, " ")}`, "good");
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Failed to set autonomy mode", "bad");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!projectId) return null;
+
+  return (
+    <div className="autonomy-toggle">
+      <span className="autonomy-label">Autonomy:</span>
+      <select
+        className="autonomy-select"
+        value={mode || ""}
+        disabled={busy}
+        onChange={(e) => void setModeAction(e.target.value)}
+      >
+        {MODES.map((m) => (
+          <option key={m.value} value={m.value}>
+            {m.label}
+          </option>
+        ))}
+      </select>
+      <span className={`autonomy-dot ${mode === "autonomous_within_policy" ? "good" : mode === "supervised_autonomous" ? "warn" : "muted"}`} />
+    </div>
+  );
+}
+
 function SystemStatusPill({ health }: { health: Record<string, unknown> | null }) {
   const [open, setOpen] = useState(false);
-
   if (!health) {
     return (
       <div className="pills" aria-live="polite">
@@ -253,6 +315,7 @@ export function AppShell({
             <span>Search or jump...</span>
             <span className="kbd">Ctrl+K</span>
           </button>
+          <AutonomyModeToggle projectId={store.projectId || undefined} />
           <SystemStatusPill health={store.health} />
           <span
             className={`pill ${store.sseConnected ? "good" : ""}`}

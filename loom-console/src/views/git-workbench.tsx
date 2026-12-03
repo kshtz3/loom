@@ -53,8 +53,19 @@ export function GitWorkbenchView() {
     }
     setError(null);
     try {
-      const [st, br, cm, df, cf] = await Promise.all([
-        api.get<GitStatus>(`/api/projects/${pid}/git/status`),
+      const st = await api.get<GitStatus>(`/api/projects/${pid}/git/status`).catch(() => null);
+      if (!st) {
+        setStatus(EMPTY_STATUS);
+        setBranches({ current: "", branches: [] });
+        setCommits([]);
+        setDiff("");
+        setConflicts([]);
+        setPicked([]);
+        setError("No worktree found for this project. Import or clone a repository to use Git features.");
+        setLoading(false);
+        return;
+      }
+      const [br, cm, df, cf] = await Promise.all([
         api.get<BranchList>(`/api/projects/${pid}/git/branches`),
         api.get<CommitRow[]>(`/api/projects/${pid}/git/commits?limit=15`),
         api.get<{ diff?: string }>(`/api/projects/${pid}/git/diff`),

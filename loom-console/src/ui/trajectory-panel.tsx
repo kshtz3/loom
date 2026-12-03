@@ -101,6 +101,7 @@ interface AgentRow {
   home_project_id?: string | null;
   project_id?: string | null;
   max_concurrency?: number;
+  ide?: string;
 }
 
 interface RunRow {
@@ -439,6 +440,22 @@ export function TrajectoryPanel({ projectId, compact = false, onSteerPrompt }: T
     }
   };
 
+  const spawnSubAgent = async () => {
+    if (!projectId) return;
+    setBusyLoop(true);
+    try {
+      await api.post(`/api/projects/${encodeURIComponent(projectId)}/spawn-sub-agent`, {
+        project_id: projectId,
+      });
+      pushToast("Sub-agent spawned", "good");
+      await load();
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Sub-agent spawn failed", "bad");
+    } finally {
+      setBusyLoop(false);
+    }
+  };
+
   const ackMessage = async (msg: AgentMessageRow) => {
     try {
       if (msg.sender_agent_id) {
@@ -661,6 +678,20 @@ export function TrajectoryPanel({ projectId, compact = false, onSteerPrompt }: T
       {tab === "swarm" ? (
         <div className="stack">
           <div className="group-title">Live Swarm Roster ({agents.length})</div>
+          <div className="row gap-sm">
+            <button
+              type="button"
+              className="btn small"
+              disabled={busyLoop || !projectId}
+              onClick={() => void spawnSubAgent()}
+            >
+              <Bot size={12} />
+              <span>Spawn Sub-Agent</span>
+            </button>
+            <span className="muted small">
+              External agents connect via MCP: http://localhost:7061/mcp/
+            </span>
+          </div>
           {agents.length === 0 ? (
             <EmptyState
               title="No agents active in roster"
@@ -683,6 +714,7 @@ export function TrajectoryPanel({ projectId, compact = false, onSteerPrompt }: T
                     </div>
                     <div className="muted small">
                       {ag.role_id || "general"} | {ag.runtime} {ag.model ? `| ${ag.model}` : ""}
+                      {ag.ide ? <span className="muted small">• {ag.ide} external</span> : null}
                     </div>
                     <div className="row">
                       <button type="button" className="btn ghost small" onClick={() => void actAgent(ag.id, "pause")}>
@@ -780,7 +812,7 @@ export function TrajectoryPanel({ projectId, compact = false, onSteerPrompt }: T
                 </button>
                 <button
                   type="button"
-                  className={`btn small ${scrubIndex === null ? "primary" : ""}`}
+                  className={`btn small ${scrubIndex === null ? "primary" : "ghost"}`}
                   onClick={() => setScrubIndex(null)}
                 >
                   Live ({effectiveIdx + 1} / {chronologicalTimeline.length})

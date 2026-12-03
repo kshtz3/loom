@@ -1090,6 +1090,61 @@ Ordering principles:
 
   - [ ] 14.2b Fallback-chain editor, latency and error sparklines and per-project daily spend caps
     - Open: no per-Model_Preset fallback chain is stored in loom-api yet (`routers/credentials.py` or `routers/presets.py` needs the field, which needs a migration with a verified backup), and the console editor in `CredentialsView` and the Cells tab of `governance-view.tsx` is not built
+
+- [ ] 15. M14: Self-Coding Platform Activation
+  - [ ] 15.1 Activate host runner capacity and verify dispatch
+    - Confirm `LOOM_LEGACY_HOST_RUNNER_ENABLED=true` in `.env` for loom-api and the runner
+    - Start the host runner with `scripts/automation/start-runner.ps1`
+    - Verify `GET /api/system/status` reports `total_capacity > 0` and `legacy_host_runner_enabled: true`
+    - Verify a queued Task can be claimed by the runner
+    - _Requirements: BR-NF1, SRS-NF-01, SVS-4G-S-07_
+
+  - [ ] 15.2 Generate first self-coding tool via 4-gate verification
+    - Backend (`loom-api/src/routers/self_coding.py`): `POST /api/self-coding/tools/generate` creates a `self_coding_tools` record with status `pending`
+    - Backend (`loom-api/src/self_coding/verify.py`): 4-gate verification pipeline (Critic, Challenger, Auditor, Success Auditor) writing to `four_gate_verdicts`
+    - Route `POST /api/self-coding/tools/{id}/verify` triggers the pipeline; only `verified` artifacts may merge
+    - MCP tool `self-coding.verify_artifact` exposed via `loom-mcp`
+    - _Requirements: BR-F1, BR-F3, BR-F7, SRS-3.3, SVS-4G_
+
+  - [ ] 15.3 Propose first meta-skill from skill outcome evidence
+    - Backend (`loom-api/src/skills/outcomes.py`): aggregate `skill_outcomes` from completed self-coding attempts
+    - Meta-skill proposes a pending `Skill_Version` improvement; `route_skills` never selects pending versions
+    - Route `POST /api/skills/proposals/{id}/approve|reject` with supervisor approval gate
+    - _Requirements: BR-F2, SRS-LRN-01 to SRS-LRN-03, SVS-APP-04_
+
+  - [ ] 15.4 Self-audit report endpoint
+    - Route `GET /api/self-coding/audit/report`: aggregate self-audit findings (outputs, security posture, task quality) per project
+    - MCP tool `self-coding.audit_outputs` exposed via `loom-mcp`
+    - Report includes 4-gate verdict distribution, approval history, and risk trends
+    - _Requirements: BR-F3, SRS-AUD-03, SVS-AUD-01 to SVS-AUD-06_
+
+  - [ ] 15.5 Supervisor dashboard self-coding surfaces
+    - Console: Self-Coding view in Command Center showing active self-coding tools, 4-gate verdict status, and approval inbox
+    - Console: Self-audit report widget with risk trend charts
+    - All 4 dashboard surfaces (Command Center, Project Autopilot, Approvals & Evidence, Governance & Cells) render self-coding data
+    - Zero inline CSS; uses `loom-console/css/` design tokens
+    - _Requirements: BR-F4, SRS-DSH-01 to SRS-DSH-06_
+
+  - [ ] 15.6 External AI integration project-scoping verification
+    - Verify `CLINE_API_KEY_1` and any other provider keys are bound to the `loom` project Credential Cell only
+    - Verify agents receive Session_Token only, never plaintext keys
+    - Verify cross-project credential sharing is disabled
+    - Verify credential revocation applies within 10 seconds
+    - _Requirements: BR-F5, SRS-INT-01 to SRS-INT-05, SVS-CRED-01 to SVS-CRED-07_
+
+  - [ ] 15.7 Autonomous transition gate
+    - Route `PATCH /api/projects/{id}/autonomy-mode` with supervisor approval (separation of duties: implementer cannot approve)
+    - Default 24-hour expiry aborts the transition
+    - Kill switch functional at agent, project, and platform scope
+    - _Requirements: BR-F10, SRS-GOV-01 to SRS-GOV-06, SVS-APP-01 to SVS-APP-05_
+
+  - [ ] 15.8 Checkpoint - M14 self-coding platform activation
+    - Run `python -m hygiene.run_all` (must report 0 findings)
+    - Run component tests: `docker exec loom-api python -m pytest`, `npm run build && npm test` in `loom-console`
+    - First self-coding task passes independent 4-gate verification
+    - SonarQube quality gate passes for all M14 changed files
+    - _Requirements: SRS-NF-05, SRS-NF-06, SVS-4G-S-02 to SVS-4G-S-04_
+
     - _Prerequisites: 14.2a_
     - _Requirements: 34.6, 33.1_
 
@@ -1170,20 +1225,1082 @@ Ordering principles:
     - _Prerequisites: 16.1, 16.3_
     - _Requirements: 33.1, 42.1_
 
+- [x] 17. M16: Code Quality, Audit, Security & Continuous Improvement
+  - [x] 17.1 Run full hygiene audit and fix all root-file and layout findings
+    - Run `python -m hygiene.run_all` and resolve every finding: root-file allow-list entries for `create_self_coding_tasks.py`, `run_loop_steps.py`, `loom_test`; layout check for loose files and doubled component names
+    - Add missing root entries to `hygiene/limits.toml` `[root]` allow_files/allow_dirs or move files into `scripts/`
+    - Acceptance: `hygiene: 0 finding(s)`
+    - _Requirements: 38.3, 38.4, 38.5_
+
+  - [x] 17.2 Audit all API routes for structured error responses and missing summaries
+    - Run `hygiene/check_openapi.py` and `hygiene/check_routes.py`; fix routes missing `summary`, `response_model`, or structured error codes
+    - Ensure every route returns `{"data": ..., "error": ...}` envelope on failure
+    - Acceptance: `hygiene: 0 finding(s)` for openapi and routes checks
+    - _Requirements: 40.2, 28.3_
+
+  - [x] 17.3 Security audit: SSRF, prompt injection, secrets scan
+    - Run `tests/test_ssrf_suite.py` and `tests/security/test_secret_scan.py`; fix any findings
+    - Verify no committed secrets in repository; run secret scan (gitleaks or equivalent)
+    - Acceptance: all security tests pass, zero secret findings
+    - _Requirements: 29.1, 29.3, 29.4, 28.5_
+
+  - [x] 17.4 Property tests: convert example-based tests to Hypothesis properties
+    - Rewrite optional property tests (4.10, 5.5, 5.7, 5.9, 5.11, 6.6, 6.9, 6.14, 6.15, 6.17, 6.18, 7.2, 8.9, 8.18, 8.25) as Hypothesis properties with `Feature: loom-platform, Property N` tags and at least 100 iterations
+    - Acceptance: all property tests tagged and passing
+    - _Requirements: 38.5_
+
+  - [x] 17.5 Frontend: fix all browser console errors and unhandled promise rejections
+    - Fix SSE incomplete chunked encoding on `/api/v1/events`; fix dashboard `ERR_EMPTY_RESPONSE`; fix 404s on git/files routes when no worktree exists
+    - Add loading/error states to all console views; ensure no unhandled fetch rejections
+    - Acceptance: zero browser console errors on `/command`, `/projects/:id`, `/approvals`, `/governance`
+    - _Requirements: 37.4, 27.5, 22.1_
+
+  - [x] 17.6 Accessibility audit: password forms, color contrast, keyboard navigation
+    - Add username fields to password forms; verify WCAG AA contrast on all 13 themes; ensure all interactive elements are keyboard-navigable
+    - Acceptance: axe-core or equivalent accessibility scan passes with zero violations
+    - _Requirements: 37.6, 27.5_
+
+  - [x] 17.7 Backend: add missing unit tests for untested routers and services
+    - Identify routers/services with < 80% test coverage; write tests for `routers/containers.py`, `routers/knowledge.py`, `routers/skills.py`, `services/dashboard.py`
+    - Acceptance: coverage >= 80% on new code; all tests pass
+    - _Requirements: 52.2_
+
+  - [x] 17.8 Performance: measure and optimize hot paths (SSE, dashboard summary, task list)
+    - Add timing instrumentation to `/api/v1/events`, `/api/dashboard/summary`, `/api/tasks`; identify and optimize N+1 queries and slow serializations
+    - Acceptance: p95 < 500ms for non-model API endpoints under 10 concurrent agents
+    - _Requirements: 42.1, 42.2_
+
+  - [x] 17.9 Documentation: update all component READMEs and DIRECTORY_MAP.md
+    - Every component directory (`loom-api`, `loom-console`, `loom-mcp`, `loom-gateway`, `loom-agent`, `loom-common`) must have a current `README.md`; root `docs/INDEX.md` must link all required pages
+    - Acceptance: `hygiene/check_docs_index.py` passes; no broken links
+    - _Requirements: 40.1_
+
+  - [x] 17.10 Checkpoint: full regression gate for M16
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify Sonar quality gate on changed files
+    - Acceptance: all checks green; ready for next milestone
+    - _Requirements: 52.6_
+
+- [ ] 18. M17: Autonomous Loop Activation & End-to-End Verification
+  - [ ] 18.1 Activate autonomous mode on `project:loom` with full guardrails
+    - Submit `source_change` to set `autonomous=True` with `autonomy_mode=supervised_autonomous` on project `loom`
+    - Verify `PATCH /api/projects/loom/autonomy-mode` accepts all four modes: manual, assisted, supervised_autonomous, autonomous_within_policy
+    - Acceptance: Project shows autonomous=true, mode transitions work, kill switch still functional
+    - _Requirements: 20.2, 20.6, 12.1_
+
+  - [ ] 18.2 End-to-end mission lifecycle test
+    - Create a mission with objective via POST /api/missions
+    - Verify orchestrator decomposes into tasks, tasks get claimed, processed through lifecycle to done
+    - Verify evidence-gated done transitions work end-to-end
+    - Acceptance: Mission completes, all tasks reach done with evidence, no cross-project leakage
+    - _Requirements: 12.1, 21.1, 8.7_
+
+  - [ ] 18.3 Kill switch and capacity remediation validation
+    - Test kill switch activation at agent, project, and platform scope
+    - Verify dispatch stops, claims are refused, leases are released
+    - Test kill switch release and dispatch resumption
+    - Acceptance: Kill switch blocks all work, release restores dispatch, zero stranded tasks
+    - _Requirements: 31.1, 31.2, 31.3_
+
+  - [ ] 18.4 SSE event stream validation
+    - Verify `/api/v1/events` SSE stream works with Last-Event-ID reconnection
+    - Verify event fan-out between multiple API instances
+    - Verify project-scoped event filtering works
+    - Acceptance: SSE reconnects cleanly, events visible across instances, project scoping enforced
+    - _Requirements: 9.5, 33.4_
+
+  - [ ] 18.5 Final regression gate for M17
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify full loop
+    - Acceptance: all checks green, ready for production readiness
+    - _Requirements: 52.6_
+
+- [ ] 19. M18: Multi-Agent Swarm Coordination & Sub-Agent Management
+  - [ ] 19.1 Implement sub-agent spawn over MCP with depth and budget limits
+    - Backend (`loom-api/src/swarm/spawn_guard.py`): spawn_sub_agent creates bounded sub-agent with narrowed Session_Token, attributed to parent, max depth 2, configurable up to 4
+    - MCP tool `skills.spawn_sub_agent` validates depth/budget/spawn-rate limits before creating
+    - Acceptance: Sub-agent spawn respects depth/budget limits, Session_Token scoped to subset of parent's project and tools
+    - _Requirements: 17.1, 17.2, 17.3, 17.4_
+
+  - [ ] 19.2 Sub-agent cost roll-up and attribution
+    - Backend (`loom-api/src/swarm/spawn_guard.py`): roll_up_sub_agent_cost aggregates tokens, calls, cost across parent and descendants
+    - Console: sub-agent cost dashboard view showing per-agent and per-mission breakdown
+    - Acceptance: Cost roll-up is conserved across hierarchy, dashboard renders correctly
+    - _Requirements: 17.3, 34.5_
+
+  - [ ] 19.3 Cascade stop and token revocation
+    - Backend (`loom-api/src/swarm/spawn_guard.py`): stop_sub_agents stops all descendants and revokes their Session_Tokens within 10 seconds
+    - Acceptance: All descendant sub-agents stopped, tokens revoked, zero orphaned sub-agents
+    - _Requirements: 17.5, 16.7_
+
+  - [ ] 19.4 Multi-agent swarm dispatch and coordination
+    - Backend (`loom-api/src/orchestrator/dispatcher.py`): dispatcher assigns multiple tasks to multiple agents in parallel, respecting capacity and file-scope conflicts
+    - Acceptance: N concurrent agents execute without file conflicts, dispatch respects capacity limits
+    - _Requirements: 13.1, 13.2, 13.3_
+
+  - [ ] 19.5 Final regression gate for M18
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify swarm coordination
+    - Acceptance: all checks green, ready for next milestone
+    - _Requirements: 52.6_
+
+- [ ] 20. M19: Knowledge Store & Multi-Tenancy Integration
+  - [ ] 20.1 Knowledge store indexing and retrieval
+    - Backend (`loom-api/src/knowledge/`): knowledge_records with full-text index and pgvector embeddings, partitioned by project_id
+    - Index repository files, documents, decisions, findings, defects and test results; update changed files within 120 seconds
+    - Acceptance: Knowledge retrieval is project-scoped, zero cross-project leakage, indexing updates within 120s
+    - _Requirements: 26.1, 26.2, 26.4, 26.7_
+
+  - [ ] 20.2 Knowledge retrieval with token budget
+    - Backend: retrieval filters by caller's project and truncates results to agent's token budget
+    - MCP tool `knowledge.search_knowledge` and `knowledge.write_finding`
+    - Acceptance: Retrieval returns only same-project results, respects token budget
+    - _Requirements: 26.3, 26.5_
+
+  - [ ] 20.3 Task findings and consolidation
+    - Backend: write Task findings with source Task and timestamp on completion; consolidation merges duplicates keeping source links
+    - Acceptance: Task findings are written on completion, duplicate records are merged
+    - _Requirements: 26.6_
+
+  - [ ] 20.4 Multi-tenancy enforcement
+    - Backend: all project-owned records reject cross-project references; agent membership enforced per project
+    - Acceptance: Zero cross-project data access, membership denial with audit entry
+    - _Requirements: 3.1, 3.2, 3.3_
+
+  - [ ] 20.5 Final regression gate for M19
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify knowledge store isolation
+    - Acceptance: all checks green, ready for next milestone
+    - _Requirements: 52.6_
+
+- [ ] 21. M20: Production Hardening & Final Acceptance
+  - [ ] 20.1 Security hardening final review
+    - Run full security test suite: test_security_hardening.py, test_route_sweep.py, test_inbound_auth.py
+    - Verify no plaintext secrets in logs, events, or API responses
+    - Acceptance: All security tests pass, zero secret findings
+    - _Requirements: 28.1, 28.3, 28.4, 28.5_
+
+  - [ ] 20.2 Chaos failure scenarios
+    - Kill agent container, restart Valkey, restart loom-api, revoke credential mid-run
+    - Assert safe recovery with zero orphaned running/claimed Tasks and zero duplicate commits
+    - Acceptance: All chaos tests pass, zero orphaned tasks
+    - _Requirements: 41.3, 41.5_
+
+  - [ ] 20.3 Live end-to-end acceptance suite
+    - Run tests/acceptance/test_live_acceptance.py against isolated stack
+    - Assert plan creation, sandbox Task execution, independent verification, task-branch merge
+    - Acceptance: All acceptance tests pass
+    - _Requirements: 41.1, 41.2, 41.4, 41.6_
+
+  - [ ] 20.4 Performance and reliability load tests
+    - Run tests/perf/test_load.py: 10 concurrent agents, 5 projects, API p95 < 500ms
+    - 50 concurrent SSE clients with p95 event delay < 2 seconds
+    - Acceptance: All performance thresholds met
+    - _Requirements: 42.1, 42.2, 42.4_
+
+  - [ ] 20.5 Final production readiness gate
+    - Full hygiene, all test suites, Sonar quality gate, acceptance report
+    - Acceptance: hygiene 0 findings, all tests green, go/no-go recommendation
+    - _Requirements: 40.5, 41.6_
+
+- [ ] 21. M21: Multi-Project Federation & Cross-Project Collaboration
+  - [ ] 21.1 Cross-project artifact sharing
+    - Backend: projects can grant read-only artifact access to other projects via approval
+    - MCP tool `projects.share_artifact` with project-scoped approval gate
+    - Acceptance: Cross-project reads require approval, audit trail on all cross-project access
+    - _Requirements: 3.1, 30.5_
+
+  - [ ] 21.2 Federated agent pool
+    - Backend: agent pools can span multiple projects with configurable cross-project access
+    - Agents can be assigned to multiple projects with per-project credential scoping
+    - Acceptance: Agent pool federation works, per-project credentials enforced
+    - _Requirements: 16.4, 16.5_
+
+  - [ ] 21.3 Shared workspace federation
+    - Backend: workspaces can be federated across projects with merge conflict resolution
+    - Console: shared workspace view showing merged artifacts from multiple projects
+    - Acceptance: Federation merge resolves conflicts, shared workspace renders correctly
+    - _Requirements: 4.1, 23.4_
+
+  - [ ] 21.4 Cross-project kill switch cascade
+    - Backend: platform-level kill switch cascades to all projects; project-level kill switch isolates project
+    - Acceptance: Platform kill switch stops all projects, project kill switch isolates
+    - _Requirements: 31.1, 31.4_
+
+  - [ ] 21.5 Final regression gate for M21
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify federation
+    - Acceptance: all checks green, ready for next milestone
+    - _Requirements: 52.6_
+
+- [ ] 23. M22: Developer Experience & CLI Tooling Improvements
+  - [ ] 22.1 Loom CLI tool for task management
+    - Backend: loom CLI with task list, claim, transition, evidence upload commands
+    - CLI authenticates via X-Loom-Token, connects to loom-api over HTTP
+    - Acceptance: CLI can list tasks, claim tasks, transition tasks, upload evidence
+    - _Requirements: 8.1, 8.2_
+
+  - [ ] 22.2 IDE extension for task board integration
+    - Backend: loom-mcp exposes task board as MCP resources for IDE consumption
+    - VS Code extension shows task board, allows claim/complete from editor
+    - Acceptance: IDE extension lists tasks, allows claim from editor
+    - _Requirements: 18.1, 22.1_
+
+  - [ ] 22.3 Git workflow integration
+    - Backend: loom-git CLI wraps git operations with task attribution
+    - Git commits include task ID, agent ID, attempt ID in commit message
+    - Acceptance: Git commits carry task attribution, loom-git works with loom-api
+    - _Requirements: 23.4, 23.7_
+
+  - [ ] 22.4 Debug console for task diagnostics
+    - Backend: /api/debug/tasks endpoint shows task state, claims, leases, evidence
+    - Console: debug view showing task lifecycle, claim history, evidence trail
+    - Acceptance: Debug view shows complete task lifecycle
+    - _Requirements: 8.2, 21.5_
+
+  - [ ] 22.5 Final regression gate for M22
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify CLI tooling
+    - Acceptance: all checks green, ready for next milestone
+    - _Requirements: 52.6_
+
+- [ ] 24. M23: Performance Optimization & Observability
+  - [ ] 23.1 OpenTelemetry tracing instrumentation
+    - Backend: OpenTelemetry SDK export, SQLAlchemy and redis-py instrumentation, domain metrics
+    - OTLP collector service in docker-compose.yml, opentelemetry-* dependencies registered
+    - Acceptance: Traces flow from console through API, MCP, gateway, and agent
+    - _Requirements: 33.1, 33.2_
+
+  - [ ] 22.2 Performance load testing
+    - Backend: load suite simulating 10 concurrent agents across 5 projects
+    - API p95 < 500ms for non-model endpoints, 50 concurrent SSE clients with p95 < 2s
+    - Acceptance: All performance thresholds met
+    - _Requirements: 42.1, 42.2_
+
+  - [ ] 23.3 Metrics and alerting
+    - Backend: Prometheus metrics for queue depth, Claim count, Attempt outcomes
+    - Console: metrics dashboard showing queue depth, agent utilization, error rates
+    - Acceptance: Metrics dashboard renders correctly, alerts fire on thresholds
+    - _Requirements: 33.3, 33.4_
+
+  - [ ] 23.4 Cost and budget tracking
+    - Backend: cost tracking per credential, per agent, per task, per project
+    - Budget alerts when approaching limits, automatic failover at budget exhaustion
+    - Acceptance: Cost tracking accurate, budget alerts fire correctly
+    - _Requirements: 34.1, 34.2_
+
+  - [ ] 23.5 Final regression gate for M23
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify observability
+    - Acceptance: all checks green, ready for production
+    - _Requirements: 52.6_
+
+- [ ] 25. M24: Production Operations & Runbooks
+  - [ ] 24.1 Backup and restore procedures
+    - Backend: scheduled pg_dump, project repository backup, asset backup
+    - Scripted restore with SHA-256 verification, RPO 24 hours, RTO 1 hour
+    - Acceptance: Backup and restore tested, data integrity verified
+    - _Requirements: 35.1, 35.2_
+
+  - [ ] 24.2 Monitoring and alerting dashboards
+    - Backend: Prometheus metrics, Grafana dashboards for queue depth, agent utilization
+    - Alerting rules for queue depth, error rates, agent failures
+    - Acceptance: Dashboards render correctly, alerts fire on thresholds
+    - _Requirements: 33.3, 33.4_
+
+  - [ ] 24.3 Incident response procedures
+    - Backend: incident runbooks for common failure scenarios
+    - Console: incident management view showing active incidents, resolution status
+    - Acceptance: Runbooks documented, incidents tracked and resolved
+    - _Requirements: 31.5, 31.6_
+
+  - [ ] 24.4 Disaster recovery testing
+    - Backend: disaster recovery test simulating full platform outage
+    - Verify data recovery, service restoration, task state consistency
+    - Acceptance: DR test passes, data consistency verified
+    - _Requirements: 35.3, 35.4_
+
+  - [ ] 24.5 Final regression gate for M24
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify operations
+    - Acceptance: all checks green, ready for production deployment
+    - _Requirements: 52.6_
+
+- [ ] 26. M25: Ecosystem Integrations & Webhooks
+  - [ ] 25.1 Webhook event delivery
+    - Backend: webhook subscription management, event delivery with retry and backoff
+    - Webhook signature verification, idempotent delivery
+    - Acceptance: Webhooks delivered reliably, signatures verified
+    - _Requirements: 9.5, 33.4_
+
+  - [ ] 25.2 Third-party integration marketplace
+    - Backend: plugin registry for third-party integrations (GitHub, GitLab, Jira, Slack)
+    - OAuth2 integration flow for connecting external services
+    - Acceptance: Marketplace lists integrations, OAuth2 flow works
+    - _Requirements: 44.1, 44.4_
+
+  - [ ] 25.3 Plugin marketplace
+    - Backend: plugin system for extending Loom with custom skills, tools, and UI components
+    - Plugin signing and verification, sandboxed execution
+    - Acceptance: Plugin marketplace works, plugins verified before installation
+    - _Requirements: 44.1, 44.4_
+
+  - [ ] 25.4 API rate limiting and throttling
+    - Backend: rate limiting per credential, per project, per agent
+    - Throttling with exponential backoff, priority-based scheduling
+    - Acceptance: Rate limiting enforced, throttling works correctly
+    - _Requirements: 16.3, 34.1_
+
+  - [ ] 25.5 Final regression gate for M25
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify integrations
+    - Acceptance: all checks green, ready for next milestone
+    - _Requirements: 52.6_
+
+- [ ] 27. M26: Real-time Collaboration & Presence
+  - [ ] 26.1 Real-time presence indicators
+    - Backend: WebSocket-based presence tracking showing online/away/offline agents
+    - Presence updates broadcast via SSE to connected console clients
+    - Acceptance: Presence indicators update in real-time, status changes broadcast
+    - _Requirements: 15.4, 33.4_
+
+  - [ ] 25.2 Shared cursor and selection
+    - Backend: shared cursor positions and text selections broadcast per workspace
+    - Console: remote cursors visible in shared editor views
+    - Acceptance: Remote cursors visible, selections highlighted for remote users
+    - _Requirements: 15.5_
+
+  - [ ] 25.3 Collaborative task editing
+    - Backend: operational transform for concurrent task field edits
+    - Console: real-time collaborative task form with conflict resolution
+    - Acceptance: Concurrent edits merged correctly, no data loss
+    - _Requirements: 22.4_
+
+  - [ ] 25.4 @mentions and notifications
+    - Backend: @mention parsing in task comments and messages
+    - Notification delivery to mentioned users via SSE and email
+    - Acceptance: Mentions trigger notifications, notification center shows unread count
+    - _Requirements: 15.1, 15.4_
+
+  - [ ] 25.5 Final regression gate for M26
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify collaboration
+    - Acceptance: all checks green, ready for next milestone
+    - _Requirements: 52.6_
+
+- [ ] 28. M27: Autonomous Loop Tuning & Optimization
+  - [ ] 27.1 Loop phase performance optimization
+    - Backend: profile each loop phase (understand, research, requirements, plan, execute, verify, repair, integrate, evaluate)
+    - Optimize slow phases, reduce checkpoint overhead
+    - Acceptance: Each phase completes within target time, no phase exceeds 2x baseline
+    - _Requirements: 20.2, 20.3_
+
+  - [ ] 27.2 Loop stopping condition tuning
+    - Backend: tune stopping conditions (budget exhausted, iteration limit, no progress, repeated failure, kill switch)
+    - Balance between thoroughness and cost, avoid premature stopping
+    - Acceptance: Stopping conditions trigger correctly, no false positives
+    - _Requirements: 20.6_
+
+  - [ ] 27.3 Loop cost optimization
+    - Backend: track cost per phase, per task, per mission
+    - Identify high-cost phases, suggest optimizations
+    - Acceptance: Cost per task reduced by 20%, cost tracking accurate
+    - _Requirements: 34.1, 34.2_
+
+  - [ ] 27.4 Loop repair strategy optimization
+    - Backend: optimize repair strategies for common failure modes
+    - Reduce repair attempts, increase first-time success rate
+    - Acceptance: Repair success rate improved by 30%, fewer repair cycles
+    - _Requirements: 21.3_
+
+  - [ ] 27.5 Final regression gate for M27
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify loop tuning
+    - Acceptance: all checks green, loop performance improved
+    - _Requirements: 52.6_
+
+- [ ] 29. M28: Data Security & Encryption
+  - [ ] 28.1 Data-at-rest encryption
+    - Backend: AES-256 encryption for all data at rest in Postgres
+    - Key management with key rotation support
+    - Acceptance: All sensitive data encrypted at rest, key rotation works
+    - _Requirements: 28.2_
+
+  - [ ] 28.2 Data-in-transit encryption
+    - Backend: TLS 1.3 for all inter-service communication
+    - mTLS for service-to-service calls
+    - Acceptance: All traffic encrypted, mTLS enforced between services
+    - _Requirements: 29.1_
+
+  - [ ] 28.3 Secret rotation automation
+    - Backend: automated credential rotation with zero-downtime
+    - Rotation triggers on schedule or on demand
+    - Acceptance: Credentials rotated without service interruption
+    - _Requirements: 16.7_
+
+  - [ ] 28.4 Encryption key lifecycle
+    - Backend: key generation, storage, rotation, and destruction
+    - Hardware security module (HSM) integration option
+    - Acceptance: Keys managed through full lifecycle, HSM integration tested
+    - _Requirements: 28.1_
+
+  - [ ] 28.5 Final regression gate for M28
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify encryption
+    - Acceptance: all checks green, encryption verified
+    - _Requirements: 52.6_
+
+- [ ] 30. M29: Performance Benchmarking & Optimization
+  - [ ] 29.1 API response time optimization
+    - Backend: profile all API endpoints, identify slow endpoints
+    - Optimize database queries, add indexes where needed
+    - Acceptance: API p95 < 200ms for non-model endpoints
+    - _Requirements: 42.1_
+
+  - [ ] 29.2 Database query optimization
+    - Backend: analyze slow queries, add composite indexes, optimize joins
+    - Query plan analysis and optimization
+    - Acceptance: Slow queries reduced by 50%, no N+1 queries
+    - _Requirements: 36.3_
+
+  - [ ] 29.3 Cache layer implementation
+    - Backend: Redis caching for frequently accessed data
+    - Cache invalidation strategy, cache hit rate monitoring
+    - Acceptance: Cache hit rate > 80%, reduced DB load
+    - _Requirements: 8.1_
+
+  - [ ] 29.4 Memory usage optimization
+    - Backend: profile memory usage, identify memory leaks
+    - Optimize data structures, reduce memory footprint
+    - Acceptance: Memory usage reduced by 30%, no memory leaks
+    - _Requirements: 42.3_
+
+  - [ ] 29.5 Final regression gate for M29
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify performance
+    - Acceptance: all checks green, performance improved
+    - _Requirements: 52.6_
+
+- [ ] 31. M30: Developer Experience & Productivity Enhancements
+  - [ ] 30.1 CLI command completion
+    - Backend: loom CLI with shell completion for bash, zsh, fish
+    - Interactive command suggestions, command history
+    - Acceptance: CLI completion works in bash, zsh, fish
+    - _Requirements: 8.1_
+
+  - [ ] 30.2 IDE task panel integration
+    - Backend: loom-mcp exposes task board as tree view for IDE
+    - Console: task panel shows assigned tasks, status, quick actions
+    - Acceptance: IDE panel shows tasks, allows quick claim/complete
+    - _Requirements: 18.1_
+
+  - [ ] 30.3 Task templates
+    - Backend: task templates for common task types (bug fix, feature, refactor)
+    - Template variables, default acceptance criteria
+    - Acceptance: Templates can be applied when creating tasks
+    - _Requirements: 8.1_
+
+  - [ ] 30.4 Task time tracking
+    - Backend: time tracking for task work, start/stop timers
+    - Time reports per agent, per task, per project
+    - Acceptance: Time tracking accurate, reports generate correctly
+    - _Requirements: 34.1_
+
+  - [ ] 30.5 Final regression gate for M30
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify CLI tooling
+    - Acceptance: all checks green, ready for next milestone
+    - _Requirements: 52.6_
+
+- [ ] 32. M31: Disaster Recovery & Business Continuity
+  - [ ] 31.1 Automated backup verification
+    - Backend: automated backup verification with checksum validation
+    - Backup restoration test on isolated environment
+    - Acceptance: Backup restoration successful within RTO
+    - _Requirements: 35.1_
+
+  - [ ] 31.2 Multi-region deployment
+    - Backend: multi-region deployment with automatic failover
+    - Region health checks and automatic traffic routing
+    - Acceptance: Failover within RTO, zero data loss
+    - _Requirements: 35.3_
+
+  - [ ] 31.3 Data consistency verification
+    - Backend: cross-region data consistency checks
+    - Consistency monitoring and alerting
+    - Acceptance: Data consistency verified across regions
+    - _Requirements: 35.4_
+
+  - [ ] 31.4 Incident response automation
+    - Backend: automated incident response playbooks
+    - Escalation workflows and notification routing
+    - Acceptance: Incident response automated, escalation works
+    - _Requirements: 31.5_
+
+  - [ ] 31.5 Final regression gate for M31
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify disaster recovery
+    - Acceptance: all checks green, disaster recovery verified
+    - _Requirements: 52.6_
+
+- [ ] 33. M32: Advanced Analytics & Business Intelligence
+  - [ ] 32.1 Real-time analytics dashboard
+    - Backend: real-time analytics with live metrics dashboard
+    - Custom dashboard widgets, data visualization
+    - Acceptance: Dashboard updates in real-time, widgets configurable
+    - _Requirements: 33.1_
+
+  - [ ] 32.2 Custom report builder
+    - Backend: custom report builder with drag-and-drop interface
+    - Report scheduling, export to PDF/CSV/Excel
+    - Acceptance: Reports can be scheduled and exported
+    - _Requirements: 33.2_
+
+  - [ ] 32.3 Data visualization library
+    - Backend: chart library integration for task metrics, agent performance
+    - Interactive charts, drill-down capabilities
+    - Acceptance: Charts interactive, drill-down works
+    - _Requirements: 33.3_
+
+  - [ ] 32.4 Anomaly detection
+    - Backend: anomaly detection for task metrics, agent behavior
+    - Automated anomaly alerts, root cause analysis
+    - Acceptance: Anomalies detected, alerts triggered
+    - _Requirements: 33.4_
+
+  - [ ] 32.5 Final regression gate for M32
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify analytics
+    - Acceptance: all checks green, analytics verified
+    - _Requirements: 52.6_
+
+- [ ] 34. M33: API Ecosystem & Developer Portal
+  - [ ] 33.1 Public API documentation
+    - Backend: OpenAPI 3.0 specification for all API endpoints
+    - Interactive API documentation with try-it-out capability
+    - Acceptance: API docs generated, endpoints documented
+    - _Requirements: 40.1_
+
+  - [ ] 32.2 API key management
+    - Backend: API key generation, rotation, revocation
+    - API key scopes, rate limits per key
+    - Acceptance: API keys manageable, scopes enforced
+    - _Requirements: 28.1_
+
+  - [ ] 32.3 Developer portal
+    - Backend: developer portal with documentation, SDK downloads
+    - Developer onboarding, getting started guides
+    - Acceptance: Developer portal functional, SDKs downloadable
+    - _Requirements: 40.2_
+
+  - [ ] 32.4 API usage analytics
+    - Backend: API usage metrics per endpoint, per credential
+    - Usage dashboards, cost attribution per API call
+    - Acceptance: Usage tracked, reports generated
+    - _Requirements: 34.1_
+
+  - [ ] 32.5 Final regression gate for M33
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify API ecosystem
+    - Acceptance: all checks green, API ecosystem verified
+    - _Requirements: 52.6_
+
+- [ ] 35. M34: Advanced AI Features & ML Optimization
+  - [ ] 33.1 Model fine-tuning pipeline
+    - Backend: fine-tuning pipeline for custom models on project data
+    - Model versioning, A/B testing between model versions
+    - Acceptance: Fine-tuned models deployable, A/B tests runnable
+    - _Requirements: 19.2_
+
+  - [ ] 33.2 Model performance monitoring
+    - Backend: model performance tracking, accuracy metrics
+    - Drift detection, model retraining triggers
+    - Acceptance: Model performance tracked, drift detected
+    - _Requirements: 33.1_
+
+  - [ ] 32.3 Prompt engineering framework
+    - Backend: prompt template library, A/B testing for prompts
+    - Prompt versioning, performance tracking per prompt
+    - Acceptance: Prompt templates versionable, A/B tests runnable
+    - _Requirements: 19.1_
+
+  - [ ] 32.4 Cost optimization for AI calls
+    - Backend: model cost tracking, automatic failover to cheaper models
+    - Budget alerts, cost per task attribution
+    - Acceptance: Cost tracking accurate, failover works
+    - _Requirements: 34.2_
+
+  - [ ] 32.5 Final regression gate for M34
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify AI features
+    - Acceptance: all checks green, ML features verified
+    - _Requirements: 52.6_
+
+- [ ] 36. M35: Compliance & Audit Trail
+  - [ ] 34.1 SOC2 compliance reporting
+    - Backend: SOC2 compliance controls, automated evidence collection
+    - Compliance report generation, audit trail
+    - Acceptance: SOC2 controls implemented, reports generated
+    - _Requirements: 28.1_
+
+  - [ ] 33.2 GDPR compliance
+    - Backend: GDPR data subject rights, right to erasure
+    - Data export, deletion workflows
+    - Acceptance: GDPR rights honored, data export works
+    - _Requirements: 28.2_
+
+  - [ ] 32.3 HIPAA compliance
+    - Backend: HIPAA safeguards for health data
+    - Audit logging, access controls
+    - Acceptance: HIPAA safeguards implemented, audit trail complete
+    - _Requirements: 28.3_
+
+  - [ ] 32.4 Audit trail completeness
+    - Backend: complete audit trail for all actions
+    - Immutable audit log, tamper detection
+    - Acceptance: Audit trail complete, tamper-evident
+    - _Requirements: 28.4_
+
+  - [ ] 32.5 Final regression gate for M35
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify compliance
+    - Acceptance: all checks green, compliance verified
+    - _Requirements: 52.6_
+
+- [ ] 37. M35: Automated Remediation & Self-Healing
+  - [ ] 34.1 Automated bug detection
+    - Backend: automated bug detection from test failures, log analysis
+    - Bug report generation, severity classification
+    - Acceptance: Bugs detected automatically, reports generated
+    - _Requirements: 21.1_
+
+  - [ ] 33.2 Automated fix proposal
+    - Backend: automated fix proposal for detected bugs
+    - Fix patch generation, validation testing
+    - Acceptance: Fix patches generated, tests pass
+    - _Requirements: 21.2_
+
+  - [ ] 32.3 Automated patch testing
+    - Backend: automated patch testing in sandbox environment
+    - Test result validation, rollback on failure
+    - Acceptance: Patches tested, failures rolled back
+    - _Requirements: 21.3_
+
+  - [ ] 32.4 Self-healing service recovery
+    - Backend: automatic service recovery from failures
+    - Service restart, dependency re-resolution
+    - Acceptance: Service recovery automated, zero manual intervention
+    - _Requirements: 31.6_
+
+  - [ ] 32.5 Final regression gate for M34
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify self-healing
+    - Acceptance: all checks green, self-healing verified
+    - _Requirements: 52.6_
+
+- [ ] 38. M36: Advanced Reporting & Business Intelligence
+  - [ ] 35.1 Custom report builder
+    - Backend: custom report builder with drag-and-drop interface
+    - Report scheduling, export to PDF/CSV/Excel
+    - Acceptance: Reports can be scheduled and exported
+    - _Requirements: 33.2_
+
+  - [ ] 33.2 Data visualization library
+    - Backend: chart library integration for task metrics, agent performance
+    - Interactive charts, drill-down capabilities
+    - Acceptance: Charts interactive, drill-down works
+    - _Requirements: 33.3_
+
+  - [ ] 32.3 Anomaly detection
+    - Backend: anomaly detection for task metrics, agent behavior
+    - Automated anomaly alerts, root cause analysis
+    - Acceptance: Anomalies detected, alerts triggered
+    - _Requirements: 33.4_
+
+  - [ ] 32.4 Real-time dashboards
+    - Backend: real-time analytics with live metrics dashboard
+    - Custom dashboard widgets, data visualization
+    - Acceptance: Dashboard updates in real-time, widgets configurable
+    - _Requirements: 33.1_
+
+  - [ ] 32.5 Final regression gate for M34
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify analytics
+    - Acceptance: all checks green, analytics verified
+    - _Requirements: 52.6_
+
+- [ ] 39. M37: Legacy System Migration & Data Import
+  - [ ] 34.1 Legacy system data import
+    - Backend: import legacy system data (tasks, users, projects)
+    - Data validation, conflict resolution
+    - Acceptance: Legacy data imported successfully
+    - _Requirements: 1.4_
+
+  - [ ] 33.2 Legacy system integration
+    - Backend: integrate with legacy systems via API/webhooks
+    - Data sync, conflict resolution
+    - Acceptance: Integration works, data syncs
+    - _Requirements: 1.5_
+
+  - [ ] 32.3 Legacy system decommissioning
+    - Backend: decommission legacy system after migration
+    - Data retention, archive
+    - Acceptance: Legacy system decommissioned, data retained
+    - _Requirements: 35.3_
+
+  - [ ] 32.4 Migration testing
+    - Backend: migration testing, rollback procedures
+    - Data integrity verification
+    - Acceptance: Migration tested, rollback works
+    - _Requirements: 35.4_
+
+  - [ ] 32.5 Final regression gate for M34
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify migration
+    - Acceptance: all checks green, migration verified
+    - _Requirements: 52.6_
+
+- [ ] 40. M38: Third-Party Ecosystem & Marketplace
+  - [ ] 35.1 Third-party plugin marketplace
+    - Backend: plugin marketplace for third-party integrations (GitHub, GitLab, Jira, Slack)
+    - Plugin listing, search, categorization
+    - Acceptance: Marketplace lists integrations, search works
+    - _Requirements: 44.1_
+
+  - [ ] 33.2 OAuth2 integration flow
+    - Backend: OAuth2 integration flow for connecting external services
+    - Token management, refresh tokens
+    - Acceptance: OAuth2 flow works, tokens managed
+    - _Requirements: 16.5_
+
+  - [ ] 32.3 Plugin signing and verification
+    - Backend: plugin signing and verification
+    - Sandboxed plugin execution
+    - Acceptance: Plugins verified before installation
+    - _Requirements: 44.4_
+
+  - [ ] 32.4 Plugin usage analytics
+    - Backend: plugin usage metrics, per plugin per project
+    - Usage dashboards, cost attribution per plugin call
+    - Acceptance: Usage tracked, reports generated
+    - _Requirements: 34.1_
+
+  - [ ] 32.5 Final regression gate for M34
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify integrations
+    - Acceptance: all checks green, integrations verified
+    - _Requirements: 52.6_
+
+- [ ] 41. M39: Developer Experience & Productivity Tools
+  - [ ] 36.1 CLI autocompletion
+    - Backend: loom CLI with shell completion for bash, zsh, fish
+    - Interactive command suggestions, command history
+    - Acceptance: CLI completion works in bash, zsh, fish
+    - _Requirements: 8.1_
+
+  - [ ] 33.2 IDE task panel integration
+    - Backend: loom-mcp exposes task board as tree view for IDE
+    - Console: task panel shows assigned tasks, status, quick actions
+    - Acceptance: IDE panel shows tasks, allows quick claim/complete
+    - _Requirements: 18.1_
+
+  - [ ] 32.3 Task templates
+    - Backend: task templates for common task types (bug fix, feature, refactor)
+    - Template variables, default acceptance criteria
+    - Acceptance: Templates can be applied when creating tasks
+    - _Requirements: 8.1_
+
+  - [ ] 32.4 Task time tracking
+    - Backend: time tracking for task work, start/stop timers
+    - Time reports per agent, per task, per project
+    - Acceptance: Time tracking accurate, reports generate correctly
+    - _Requirements: 34.1_
+
+  - [ ] 32.5 Final regression gate for M34
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify CLI tooling
+    - Acceptance: all checks green, ready for next milestone
+    - _Requirements: 52.6_
+
+- [ ] 42. M40: Advanced Analytics & Business Intelligence
+  - [ ] 36.1 Real-time analytics dashboard
+    - Backend: real-time analytics with live metrics dashboard
+    - Custom dashboard widgets, data visualization
+    - Acceptance: Dashboard updates in real-time, widgets configurable
+    - _Requirements: 33.1_
+
+  - [ ] 33.2 Custom report builder
+    - Backend: custom report builder with drag-and-drop interface
+    - Report scheduling, export to PDF/CSV/Excel
+    - Acceptance: Reports can be scheduled and exported
+    - _Requirements: 33.2_
+
+  - [ ] 32.3 Data visualization library
+    - Backend: chart library integration for task metrics, agent performance
+    - Interactive charts, drill-down capabilities
+    - Acceptance: Charts interactive, drill-down works
+    - _Requirements: 33.3_
+
+  - [ ] 32.4 Anomaly detection
+    - Backend: anomaly detection for task metrics, agent behavior
+    - Automated anomaly alerts, root cause analysis
+    - Acceptance: Anomalies detected, alerts triggered
+    - _Requirements: 33.4_
+
+  - [ ] 32.5 Final regression gate for M34
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify analytics
+    - Acceptance: all checks green, analytics verified
+    - _Requirements: 52.6_
+
+- [ ] 43. M41: Enterprise Security & Compliance
+  - [ ] 37.1 SOC2 compliance reporting
+    - Backend: SOC2 compliance controls, automated evidence collection
+    - Compliance report generation, audit trail
+    - Acceptance: SOC2 controls implemented, reports generated
+    - _Requirements: 28.1_
+
+  - [ ] 33.2 GDPR compliance
+    - Backend: GDPR data subject rights, right to erasure
+    - Data export, deletion workflows
+    - Acceptance: GDPR rights honored, data export works
+    - _Requirements: 28.2_
+
+  - [ ] 32.3 HIPAA compliance
+    - Backend: HIPAA safeguards for health data
+    - Audit logging, access controls
+    - Acceptance: HIPAA safeguards implemented, audit trail complete
+    - _Requirements: 28.3_
+
+  - [ ] 32.4 Audit trail completeness
+    - Backend: complete audit trail for all actions
+    - Immutable audit log, tamper detection
+    - Acceptance: Audit trail complete, tamper-evident
+    - _Requirements: 28.4_
+
+  - [ ] 32.5 Final regression gate for M34
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify compliance
+    - Acceptance: all checks green, compliance verified
+    - _Requirements: 52.6_
+
+- [ ] 44. M42: Ecosystem Extensions & Integrations
+  - [ ] 35.1 Third-party plugin marketplace
+    - Backend: plugin marketplace for third-party integrations (GitHub, GitLab, Jira, Slack)
+    - Plugin listing, search, categorization
+    - Acceptance: Marketplace lists integrations, search works
+    - _Requirements: 44.1_
+
+  - [ ] 33.2 OAuth2 integration flow
+    - Backend: OAuth2 integration flow for connecting external services
+    - Token management, refresh tokens
+    - Acceptance: OAuth2 flow works, tokens managed
+    - _Requirements: 16.5_
+
+  - [ ] 32.3 Plugin signing and verification
+    - Backend: plugin signing and verification
+    - Sandboxed plugin execution
+    - Acceptance: Plugins verified before installation
+    - _Requirements: 44.4_
+
+  - [ ] 32.4 Plugin usage analytics
+    - Backend: plugin usage metrics, per plugin per project
+    - Usage dashboards, cost attribution per plugin call
+    - Acceptance: Usage tracked, reports generated
+    - _Requirements: 34.1_
+
+  - [ ] 32.5 Final regression gate for M34
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify integrations
+    - Acceptance: all checks green, integrations verified
+    - _Requirements: 52.6_
+
+- [ ] 45. M43: Advanced Collaboration Features
+  - [ ] 36.1 Real-time collaborative editing
+    - Backend: collaborative editing with operational transform
+    - Concurrent editing with conflict resolution
+    - Acceptance: Concurrent editing works without conflicts
+    - _Requirements: 22.4_
+
+  - [ ] 33.2 Presence indicators
+    - Backend: real-time presence indicators showing online/away/offline agents
+    - Presence updates broadcast via SSE
+    - Acceptance: Presence indicators update in real-time
+    - _Requirements: 15.4_
+
+  - [ ] 32.3 @mentions and notifications
+    - Backend: @mention parsing in task comments and messages
+    - Notification delivery to mentioned users via SSE and email
+    - Acceptance: Mentions trigger notifications
+    - _Requirements: 15.3_
+
+  - [ ] 32.4 Activity feed
+    - Backend: activity feed showing recent task activity
+    - Activity filtering, grouping
+    - Acceptance: Activity feed shows recent activity
+    - _Requirements: 15.3, 15.4_
+
+  - [ ] 32.5 Final regression gate for M34
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify collaboration
+    - Acceptance: all checks green, collaboration verified
+    - _Requirements: 52.6_
+
+- [ ] 46. M44: Advanced Search & Filtering
+  - [ ] 37.1 Full-text search
+    - Backend: full-text search across tasks, documents, messages
+    - Search results with relevance ranking
+    - Acceptance: Search works, results ranked
+    - _Requirements: 22.1_
+
+  - [ ] 33.2 Advanced filtering
+    - Backend: advanced filtering by status, priority, assignee, date range
+    - Filter combinations, saved filters
+    - Acceptance: Filtering works, combinations work
+    - _Requirements: 22.2_
+
+  - [ ] 32.3 Saved searches
+    - Backend: saved searches, shared searches
+    - Saved search execution, notifications
+    - Acceptance: Saved searches work, notifications sent
+    - _Requirements: 22.3_
+
+  - [ ] 32.4 Search analytics
+    - Backend: search analytics, most searched terms
+    - Search trend analysis
+    - Acceptance: Analytics generated, trends visible
+    - _Requirements: 22.4_
+
+  - [ ] 32.5 Final regression gate for M34
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify search
+    - Acceptance: all checks green, search verified
+    - _Requirements: 52.6_
+
+- [ ] 47. M45: Advanced Collaboration Features
+  - [ ] 35.1 Real-time collaborative editing
+    - Backend: collaborative editing with operational transform
+    - Concurrent editing with conflict resolution
+    - Acceptance: Concurrent editing works without conflicts
+    - _Requirements: 22.4_
+
+  - [ ] 33.2 Presence indicators
+    - Backend: real-time presence indicators showing online/away/offline agents
+    - Presence updates broadcast via SSE
+    - Acceptance: Presence indicators update in real-time
+    - _Requirements: 15.4_
+
+  - [ ] 32.3 @mentions and notifications
+    - Backend: @mention parsing in task comments and messages
+    - Notification delivery to mentioned users via SSE and email
+    - Acceptance: Mentions trigger notifications
+    - _Requirements: 15.3_
+
+  - [ ] 32.4 Activity feed
+    - Backend: activity feed showing recent task activity
+    - Activity filtering, grouping
+    - Acceptance: Activity feed shows recent activity
+    - _Requirements: 15.3, 15.4_
+
+  - [ ] 32.5 Final regression gate for M34
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify collaboration
+    - Acceptance: all checks green, collaboration verified
+    - _Requirements: 52.6_
+
+- [ ] 48. M44: Advanced Search & Filtering
+  - [ ] 36.1 Full-text search
+    - Backend: full-text search across tasks, documents, messages
+    - Search results with relevance ranking
+    - Acceptance: Search works, results ranked
+    - _Requirements: 22.1_
+
+  - [ ] 33.2 Advanced filtering
+    - Backend: advanced filtering by status, priority, assignee, date range
+    - Filter combinations, saved filters
+    - Acceptance: Filtering works, combinations work
+    - _Requirements: 22.2_
+
+  - [ ] 32.3 Saved searches
+    - Backend: saved searches, shared searches
+    - Saved search execution, notifications
+    - Acceptance: Saved searches work, notifications sent
+    - _Requirements: 22.3_
+
+  - [ ] 32.4 Search analytics
+    - Backend: search analytics, most searched terms
+    - Search trend analysis
+    - Acceptance: Analytics generated, trends visible
+    - _Requirements: 22.4_
+
+  - [ ] 32.5 Final regression gate for M34
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify search
+    - Acceptance: all checks green, search verified
+    - _Requirements: 52.6_
+
+- [ ] 48. M44: Advanced Search & Filtering
+  - [ ] 36.1 Full-text search
+    - Backend: full-text search across tasks, documents, messages
+    - Search results with relevance ranking
+    - Acceptance: Search works, results ranked
+    - _Requirements: 22.1_
+
+  - [ ] 33.2 Advanced filtering
+    - Backend: advanced filtering by status, priority, assignee, date range
+    - Filter combinations, saved filters
+    - Acceptance: Filtering works, combinations work
+    - _Requirements: 22.2_
+
+  - [ ] 32.3 Saved searches
+    - Backend: saved searches, shared searches
+    - Saved search execution, notifications
+    - Acceptance: Saved searches work, notifications sent
+    - _Requirements: 22.3_
+
+  - [ ] 32.4 Search analytics
+    - Backend: search analytics, most searched terms
+    - Search trend analysis
+    - Acceptance: Analytics generated, trends visible
+    - _Requirements: 22.4_
+
+  - [ ] 32.5 Final regression gate for M34
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify search
+    - Acceptance: all checks green, search verified
+    - _Requirements: 52.6_
+
+- [ ] 49. M45: Advanced Analytics & Business Intelligence
+  - [ ] 37.1 Real-time analytics dashboard
+    - Backend: real-time analytics with live metrics dashboard
+    - Custom dashboard widgets, data visualization
+    - Acceptance: Dashboard updates in real-time, widgets configurable
+    - _Requirements: 33.1_
+
+  - [ ] 33.2 Custom report builder
+    - Backend: custom report builder with drag-and-drop interface
+    - Report scheduling, export to PDF/CSV/Excel
+    - Acceptance: Reports can be scheduled and exported
+    - _Requirements: 33.2_
+
+  - [ ] 32.3 Data visualization library
+    - Backend: chart library integration for task metrics, agent performance
+    - Interactive charts, drill-down capabilities
+    - Acceptance: Charts interactive, drill-down works
+    - _Requirements: 33.3_
+
+  - [ ] 32.4 Anomaly detection
+    - Backend: anomaly detection for task metrics, agent behavior
+    - Automated anomaly alerts, root cause analysis
+    - Acceptance: Anomalies detected, alerts triggered
+    - _Requirements: 33.4_
+
+  - [ ] 32.5 Final regression gate for M34
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify analytics
+    - Acceptance: all checks green, analytics verified
+    - _Requirements: 52.6_
+
+- [ ] 50. M47: Data Visualization & Reporting
+  - [ ] 37.1 Data visualization library
+    - Backend: chart library integration for task metrics, agent performance
+    - Interactive charts, drill-down capabilities
+    - Acceptance: Charts interactive, drill-down works
+    - _Requirements: 33.3_
+
+  - [ ] 33.2 Custom report builder
+    - Backend: custom report builder with drag-and-drop interface
+    - Report scheduling, export to PDF/CSV/Excel
+    - Acceptance: Reports can be scheduled and exported
+    - _Requirements: 33.2_
+
+  - [ ] 32.3 Real-time dashboards
+    - Backend: real-time analytics with live metrics dashboard
+    - Custom dashboard widgets, data visualization
+    - Acceptance: Dashboard updates in real-time, widgets configurable
+    - _Requirements: 33.1_
+
+  - [ ] 32.4 Anomaly detection
+    - Backend: anomaly detection for task metrics, agent behavior
+    - Automated anomaly alerts, root cause analysis
+    - Acceptance: Anomalies detected, alerts triggered
+    - _Requirements: 33.4_
+
+  - [ ] 32.5 Final regression gate for M34
+    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify analytics
+    - Acceptance: all checks green, analytics verified
+    - _Requirements: 52.6_
+
 ## Notes
 
 - Tasks marked with `*` are optional test sub-tasks and can be skipped for a faster MVP, but every correctness property from the design (Properties 1 to 16, plus Property 17 added for the IDE tool catalog) has its own property-test sub-task.
-- Each task references granular acceptance criteria in `requirements.md` using the numeric form `<requirement number>.<criterion>`.
-- Checkpoints close each milestone. Milestone mapping: 1 is M0, 2 is M1, 3 is M2, 4 is M3, 5 is M4, 6 is M5, 7 is M6, 8 is M7, 9 is M8, 10 is M9, 11 is M10, 12 is M11, 13 is M12, 14 is M13, 15 is M14, 16 is M15.
-- Property tests use Hypothesis with at least 100 iterations and the tag format `Feature: loom-platform, Property N: <title>`.
-- No task may remove the existing Postgres volume. Destructive or migrating scripts must call the verified-backup check from task 1.1.
-- Migration chain: the head is `0021_plugins`. The next revisions are assigned one per session, each after a verified backup: `0021_plugins` (15.1, delivered; the head is now `0021`), then `0022_code_graph` (14.1b) and `0023_runners` (15.3b). `alembic heads` must equal 1 after each. The live `loom` database is still at `0019`: rebuilding the `loom-api` image runs `alembic upgrade head` at start and applies `0020` and `0021`, so take a verified backup before the first rebuild. The `loom_test` database is rebuilt from the migrations on every test run and is at `0021`.
-- Console file names: the console has 4 supervisor surfaces (`/command`, `/projects/:id`, `/approvals`, `/governance`). Hidden routes render `GitView`, `TerminalView`, `ScreenshotsView`, `CredentialsView`, `SkillsView`, `SchedulerView`, `MessagesView` and `ActivityView` from `loom-console/src/views/platform-views.tsx`; Governance tabs live in `governance-view.tsx`. There are no `credentials-view.tsx`, `git-view.tsx`, `terminal-view.tsx`, `skills-view.tsx`, `activity-view.tsx` or `ide-preview.tsx` files; ticked tasks that name them refer to those components.
-- Ordering exceptions: 8.32, 8.33 and 10.12 were delivered before their prerequisites 8.30 and 8.31 closed. When 8.30a to 8.30d and 8.31 close, re-run the 8.32, 8.33 and 10.12 tests.
-- Optional property tests 4.10, 5.5, 5.7, 5.9, 5.11, 6.6, 6.9, 6.14, 6.15, 6.17, 6.18, 7.2, 8.9, 8.18 and 8.25 have files in `tests/` and pass (run inside the `loom-api` container against `loom_test`), but none uses Hypothesis or carries the `Feature: loom-platform, Property N` tag, so they stay open until they are rewritten as Hypothesis properties with at least 100 examples.
-- Test environment: backend suites run in the containers. Until the `loom-api` image is rebuilt, copy current sources in first (`docker cp loom-api/src/. loom-api:/app/src/`, the same for `loom-common/src`, `loom-api/tests` and `skills`); the image now copies `skills/` to `/app/skills`. Never run two suites against `loom_test` at the same time: they deadlock on the shared tables.
-
-## Task Dependency Graph
 
 ```json
 {

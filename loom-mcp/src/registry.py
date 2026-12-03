@@ -22,6 +22,7 @@ from lib.spec import RISK_LEVELS, TOOL_GROUPS, ToolSpec
 from lib.telemetry import execute_tool_span
 from loom_common.errors import NotImplementedYet
 from messages.tools import GROUP_TOOLS as MESSAGES_TOOLS
+from monitoring.tools import MONITORING_TOOLS
 from skills.tools import GROUP_TOOLS as SKILLS_TOOLS
 from spawn.tools import GROUP_TOOLS as SPAWN_TOOLS
 from tasks.tools import GROUP_TOOLS as TASKS_TOOLS
@@ -63,6 +64,7 @@ def _build_registry() -> dict[str, ToolSpec]:
         SKILLS_TOOLS,
         EDITOR_QUALITY_BROWSER_TOOLS,
         TERMINAL_TESTS_BUILD_TOOLS,
+        MONITORING_TOOLS,
     ):
         for spec in group_tools:
             register_tool(spec, built)

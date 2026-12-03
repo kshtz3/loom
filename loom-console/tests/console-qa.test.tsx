@@ -225,7 +225,7 @@ describe("Read-only IdeWorkbenchView", () => {
     });
 
     expect(screen.getByText("Read-only")).toBeTruthy();
-    expect(container.querySelector("textarea")).toBeNull();
+    expect(container.querySelector("textarea:not(.chat-input)")).toBeNull();
     expect(screen.queryByRole("button", { name: /save/i })).toBeNull();
   });
 });

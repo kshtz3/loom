@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Loom is a full in-place rebuild and rebrand of the existing legacy system (repository `ai-engineering-control-plane`) into a dashboard-first, multi-project autonomous engineering platform. A user creates a project, connects a Git repository, supplies AI provider credentials, selects an autonomy mode, states an objective, and Loom plans, executes, verifies, repairs and integrates the work through role-based agents running in isolated containers. The Loom dashboard is the primary engineering interface. No IDE is required.
+Loom is a full in-place rebuild and rebrand of the existing legacy system (repository `loom`) into a dashboard-first, multi-project autonomous engineering platform. A user creates a project, connects a Git repository, supplies AI provider credentials, selects an autonomy mode, states an objective, and Loom plans, executes, verifies, repairs and integrates the work through role-based agents running in isolated containers. The Loom dashboard is the primary engineering interface. No IDE is required.
 
 This document defines business-level requirements. Each requirement has a unique identifier of the form `BR-<AREA>-NNN` shown in its heading, a user story, and EARS acceptance criteria. Requirements are implementation-agnostic. Technology selection (framework, workflow engine, vector store, front-end approach) is decided in the design phase. Where a technology is named below, it is named because the user fixed it as a binding decision (Postgres, Redis, Docker, MCP, Nemotron, Ollama, pgvector).
 

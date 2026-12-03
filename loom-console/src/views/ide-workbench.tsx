@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Bot, FileCode2, FolderOpen, GitCompare, Send, Terminal as TermIcon } from "lucide-react";
+import { AlertTriangle, Bot, FileCode2, FolderOpen, GitCompare, Terminal as TermIcon } from "lucide-react";
 import { api } from "../core/api-client.ts";
 import { pushToast, setProjectId, useConsoleStore } from "../core/store.ts";
 import { navigate } from "../routes.ts";
 import { Badge, EmptyState, LoadingState } from "../ui/shared.tsx";
 import { SearchableSelect } from "../ui/searchable-select.tsx";
+import { ChatPanel } from "../ui/chat-panel.tsx";
 
 interface TaskRow {
   id: string;
@@ -20,11 +21,6 @@ interface AgentRow {
   status?: string;
   role_id?: string | null;
   model?: string;
-}
-
-interface ChatMsg {
-  role: "user" | "assistant" | "error";
-  text: string;
 }
 
 interface FileEntry {
@@ -74,9 +70,6 @@ export function IdeWorkbenchView() {
   const [rightTab, setRightTab] = useState<"agents" | "chat">("agents");
   const [selectedFile, setSelectedFile] = useState("");
   const [editorText, setEditorText] = useState("// Select a file from Explorer to inspect (read-only).\n");
-  const [chatInput, setChatInput] = useState("");
-  const [chatLog, setChatLog] = useState<ChatMsg[]>([]);
-  const [chatBusy, setChatBusy] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const loadWorkspace = useCallback(async () => {
@@ -142,26 +135,6 @@ export function IdeWorkbenchView() {
   useEffect(() => {
     void loadWorkspace();
   }, [loadWorkspace]);
-
-  const sendOrchestrator = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!chatInput.trim() || !activeProject) return;
-    const msg = chatInput.trim();
-    setChatInput("");
-    setChatLog((prev) => [...prev, { role: "user", text: msg }]);
-    setChatBusy(true);
-    try {
-      const res = await api.post<{ reply?: string; message?: string }>("/api/orchestrator/chat", {
-        project_id: activeProject.id,
-        message: msg,
-      });
-      setChatLog((prev) => [...prev, { role: "assistant", text: res.reply || res.message || "Acknowledged." }]);
-    } catch (err) {
-      setChatLog((prev) => [...prev, { role: "error", text: err instanceof Error ? err.message : "Failed" }]);
-    } finally {
-      setChatBusy(false);
-    }
-  };
 
   if (loading) return <LoadingState label="Loading IDE Workbench..." />;
   if (!activeProject) {
@@ -376,60 +349,7 @@ export function IdeWorkbenchView() {
             </div>
           </div>
 
-          {rightTab === "agents" ? (
-            <div className="ide-tree">
-              {agents.length === 0 ? (
-                <EmptyState title="No active agents in this workspace" how="Ask PM Chat to start a Mission." />
-              ) : (
-                agents.map((ag) => (
-                  <div key={ag.id} className="item">
-                    <div className="grow">
-                      <div className="title">{ag.display_name}</div>
-                      <div className="meta">{ag.role_id || "general"} • {ag.model || "default"}</div>
-                    </div>
-                    <Badge tone={ag.state === "connected" ? "good" : "muted"}>
-                      {ag.state || ag.status || "idle"}
-                    </Badge>
-                  </div>
-                ))
-              )}
-              <div className="group-title">Active Tasks ({tasks.length})</div>
-              {tasks.slice(0, 6).map((t) => (
-                <div key={t.id} className="item">
-                  <div className="grow">
-                    <div className="title">{t.title}</div>
-                    <div className="meta">{t.status}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="chat ide-tree">
-              <div className="chat-log">
-                {chatLog.length === 0 ? (
-                  <EmptyState title="PM Orchestrator" how="Describe an objective to plan tasks & spawn parallel agents." />
-                ) : (
-                  chatLog.map((m, i) => (
-                    <div key={i} className={`chat-msg ${m.role}`}>
-                      <span className="who">{m.role === "user" ? "You" : "Orchestrator"}</span>
-                      {m.text}
-                    </div>
-                  ))
-                )}
-              </div>
-              <form className="chat-form" onSubmit={sendOrchestrator}>
-                <textarea
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="Assign an objective to this workspace..."
-                />
-                <button className="btn primary small" type="submit" disabled={chatBusy}>
-                  <Send size={13} />
-                  <span>{chatBusy ? "Sending..." : "Send"}</span>
-                </button>
-              </form>
-            </div>
-          )}
+          <ChatPanel projectId={activeProject.id} />
         </section>
       </div>
     </div>

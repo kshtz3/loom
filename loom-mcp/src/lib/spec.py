@@ -18,6 +18,7 @@ TOOL_GROUPS: tuple[str, ...] = (
     "quality",
     "build_run",
     "browser",
+    "monitoring",
 )
 
 RISK_LEVELS: tuple[str, ...] = ("low", "medium", "high")

@@ -25,7 +25,7 @@
       "id": "loom",
       "name": "Loom",
       "description": "This command center.",
-      "root_path": "C:\\MyProjects\\ai-engineering-control-plane",
+      "root_path": "C:\\MyProjects\\loom",
       "mount_path": "",
       "status": "active",
       "autonomous": false,

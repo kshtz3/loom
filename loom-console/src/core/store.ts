@@ -52,6 +52,8 @@ export interface ProjectSummary {
   root_path: string;
   status?: string;
   active?: boolean;
+  archived_at?: string | null;
+  deleted_at?: string | null;
 }
 
 export interface LiveEventItem {
