@@ -1,13 +1,15 @@
 """Run one parsed action under the permission set. Every failure becomes an observation, never a crash."""
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 from config import Settings
 from prompting.actions import Action
 from tools.files import ToolError, list_dir, read_file, write_file
-from tools.gitops import run_git, run_git_action
+from tools.gitops import has_local_git_repo, run_git, run_git_action
 from tools.permissions import PermissionDenied, Permissions
 from tools.quarantine import QuarantinedExplorerGuard
 from tools.shell import run_shell
@@ -60,6 +62,22 @@ class ToolRunner:
 
     def snapshot(self) -> dict[str, str]:
         """Evidence of the worktree state. Read-only git calls the harness itself makes, not the model."""
+        if not has_local_git_repo(self.workspace):
+            return {"git_available": "false", "files": "\n".join(_list_workspace_files(self.workspace.root, limit=50))}
         status = run_git(["status", "--short"], self.settings, self.workspace, self._should_stop)[1]
         stat = run_git(["diff", "--stat", "HEAD"], self.settings, self.workspace, self._should_stop)[1]
         return {"status": status, "diff_stat": stat}
+
+
+def _list_workspace_files(root: Path, limit: int = 50) -> list[str]:
+    files: list[str] = []
+    for current, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(name for name in dirnames if name != ".git")
+        current_path = Path(current)
+        for name in sorted(filenames):
+            if current_path == root and name == ".git":
+                continue
+            files.append((current_path / name).relative_to(root).as_posix())
+            if len(files) >= limit:
+                return files
+    return files

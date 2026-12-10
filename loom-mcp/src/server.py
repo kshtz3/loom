@@ -1,14 +1,18 @@
 """MCP server entrypoint registering grouped Loom tools with Streamable HTTP security."""
 from collections.abc import Callable, Mapping
+import json
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp.server import _convert_to_content
 import redis
 
 import config
+from lib.auth import get_current_identity
+from lib.errors import AuthenticationError
 from lib.http_security import ASGIApp, StreamableHTTPSecurityMiddleware
 from lib.pinning import assert_registry_pins, compute_registry_pins
-from registry import TOOLS, ToolSpec
+from registry import TOOLS, ToolSpec, dispatch_tool, list_tools_for_caller
 
 mcp = FastMCP("loom", host="0.0.0.0", port=8001)
 
@@ -50,13 +54,32 @@ _orig_list_tools = mcp.list_tools
 
 
 async def _verified_list_tools() -> list[Any]:
-    """Verify SHA-256 tool schema pins before returning the MCP tool list."""
+    """Verify SHA-256 tool schema pins and filter exposed tools to the caller's token scope."""
     verify_startup_pins()
-    return await _orig_list_tools()
+    tools = await _orig_list_tools()
+    identity = get_current_identity()
+    if identity is None:
+        return tools
+    allowed = {spec.name for spec in list_tools_for_caller(identity, TOOLS)}
+    return [tool for tool in tools if getattr(tool, "name", "") in allowed]
+
+
+async def _verified_call_tool(name: str, arguments: dict[str, Any]) -> Any:
+    """Authorize, scope-bind, trace, and dispatch an MCP tool call using CallerIdentity."""
+    verify_startup_pins()
+    identity = get_current_identity()
+    if identity is None:
+        err = AuthenticationError("missing caller identity")
+        raise RuntimeError(json.dumps({"code": err.code, "message": err.message, "field": err.field, "retryable": False}))
+    reply = dispatch_tool(name, arguments, claims=identity)
+    if reply.get("error") is not None:
+        raise RuntimeError(json.dumps(reply["error"]))
+    return _convert_to_content(reply["data"])
 
 
 mcp.list_tools = _verified_list_tools  # type: ignore[method-assign]
 mcp._mcp_server.list_tools()(_verified_list_tools)
+mcp._mcp_server.call_tool()(_verified_call_tool)
 
 
 def create_app() -> ASGIApp:

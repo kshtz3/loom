@@ -5,6 +5,7 @@ project-scoped call, the right project label. Anything else (the `cf-*` containe
 containers, Loom's own services) is refused before any Docker call that could change it.
 """
 import json
+import logging
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -21,6 +22,8 @@ from workspace.paths import validate_path
 STOP_TIMEOUT_SECONDS = 10
 MAX_LOG_TAIL = 5000
 NETWORK_NOT_INTERNAL = "network {name} exists but is not internal, so it would allow egress"
+CELL_SERVICE_CONTAINERS = ("loom-mcp", "loom-gateway", "loom-egress-proxy")
+logger = logging.getLogger(__name__)
 
 
 @contextmanager
@@ -131,21 +134,131 @@ class ContainerManager:
             owners[name] = (attrs.get("Labels") or {}).get(lb.PROJECT_LABEL)
         return owners
 
+    def _connect_cell_services(self, network: Any) -> None:
+        """Attach platform control-plane sidecars onto a project cell network so sandboxes can resolve them."""
+        containers_api = getattr(self.client, "containers", None)
+        if containers_api is None:
+            return
+        existing = {
+            (info or {}).get("Name")
+            for info in ((getattr(network, "attrs", None) or {}).get("Containers") or {}).values()
+        }
+        for svc_name in CELL_SERVICE_CONTAINERS:
+            if svc_name in existing:
+                continue
+            try:
+                svc = containers_api.get(svc_name)
+                network.connect(svc)
+            except Exception as exc:
+                cls_names = {cls.__name__ for cls in type(exc).__mro__}
+                if "NotFound" in cls_names or "already exists" in str(exc).lower():
+                    continue
+                logger.warning("cell network connect skipped for %s: %s", svc_name, exc)
+
     def ensure_internal_network(self, name: str, project_id: str | None = None) -> None:
         """Create an internal Docker bridge network when absent; refuse an existing non-internal one."""
         labels = {lb.MANAGED_LABEL: "true"}
-        if project_id and name != self.sandbox_network:
-            labels[lb.PROJECT_LABEL] = project_id
+        is_cell = bool(project_id and name != self.sandbox_network)
+        if is_cell:
+            labels[lb.PROJECT_LABEL] = str(project_id)
         with engine_call("network"):
             try:
                 network = self.client.networks.get(name)
             except Exception as exc:
                 if "NotFound" not in {cls.__name__ for cls in type(exc).__mro__}:
                     raise
-                self.client.networks.create(name, driver="bridge", internal=True, labels=labels)
+                network = self.client.networks.create(name, driver="bridge", internal=True, labels=labels)
+                if is_cell:
+                    self._connect_cell_services(network)
                 return
         if not network.attrs.get("Internal"):
             raise ConflictError(NETWORK_NOT_INTERNAL.format(name=name), field="networks")
+        if is_cell:
+            self._connect_cell_services(network)
+
+    def disconnect_cell_services(self, network: Any) -> None:
+        """Detach platform control-plane sidecars from a cell network before removal."""
+        containers_api = getattr(self.client, "containers", None)
+        for svc_name in CELL_SERVICE_CONTAINERS:
+            target: Any = svc_name
+            if containers_api is not None:
+                try:
+                    target = containers_api.get(svc_name)
+                except Exception as exc:
+                    if "NotFound" not in {cls.__name__ for cls in type(exc).__mro__}:
+                        logger.warning("cell network disconnect lookup skipped for %s: %s", svc_name, exc)
+                        continue
+            try:
+                network.disconnect(target)
+            except Exception as exc:
+                cls_names = {cls.__name__ for cls in type(exc).__mro__}
+                msg = str(exc).lower()
+                if "NotFound" in cls_names or "not connected" in msg or getattr(exc, "status_code", None) == 404:
+                    continue
+                logger.warning("cell network disconnect skipped for %s: %s", svc_name, exc)
+
+    def _teardown_network(self, network: Any) -> bool:
+        """Disconnect cell sidecars and remove an internal Docker network."""
+        attrs = getattr(network, "attrs", None) or {}
+        net_name = getattr(network, "name", None) or attrs.get("Name") or "network"
+        self.disconnect_cell_services(network)
+        reload_fn = getattr(network, "reload", None)
+        if callable(reload_fn):
+            with engine_call("network"):
+                try:
+                    reload_fn()
+                except Exception as exc:
+                    if "NotFound" in {cls.__name__ for cls in type(exc).__mro__}:
+                        return False
+                    raise
+            attrs = getattr(network, "attrs", None) or {}
+        containers_map = attrs.get("Containers") or {}
+        remaining = [
+            (info or {}).get("Name") or cid
+            for cid, info in containers_map.items()
+            if (info or {}).get("Name") not in CELL_SERVICE_CONTAINERS
+        ]
+        if remaining:
+            joined = ", ".join(str(item) for item in remaining)
+            raise ConflictError(f"network {net_name} still has connected containers: {joined}", field="networks")
+        with engine_call("network"):
+            try:
+                network.remove()
+            except Exception as exc:
+                if "NotFound" in {cls.__name__ for cls in type(exc).__mro__}:
+                    return False
+                raise
+        return True
+
+    def teardown_internal_network(self, name: str) -> bool:
+        """Disconnect cell sidecars and remove an internal network; return False when already absent."""
+        with engine_call("network"):
+            try:
+                network = self.client.networks.get(name)
+            except Exception as exc:
+                if "NotFound" in {cls.__name__ for cls in type(exc).__mro__}:
+                    return False
+                raise
+        return self._teardown_network(network)
+
+    def teardown_project_networks(self, project_id: str) -> int:
+        """Remove all Loom-managed cell networks belonging to a project and return the removed count."""
+        with engine_call("network list"):
+            found = self.client.networks.list(filters={"label": f"{lb.PROJECT_LABEL}={project_id}"})
+        removed = 0
+        for network in found:
+            attrs = getattr(network, "attrs", None) or {}
+            labels = attrs.get("Labels") or getattr(network, "labels", None) or {}
+            net_name = getattr(network, "name", None) or attrs.get("Name")
+            if (
+                labels.get(lb.MANAGED_LABEL) != "true"
+                or labels.get(lb.PROJECT_LABEL) != str(project_id)
+                or net_name == self.sandbox_network
+            ):
+                continue
+            if self._teardown_network(network):
+                removed += 1
+        return removed
 
     def ensure_sandbox_network(self) -> None:
         """Create the internal sandbox network when absent. An existing non-internal one is refused."""

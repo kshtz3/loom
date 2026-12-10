@@ -13,10 +13,11 @@ from killswitch import state as killswitch
 from lib.db import session_scope
 from lib.exceptions import KillSwitchActive, LoomError
 from lib.timeutil import utcnow
+from models.coordination import WorkflowCheckpoint
 from models.project import Project
 from models.run import RunLog
 from models.work import Task
-from orchestrator import dispatcher, missions, plan_flow, planner, sandbox_runs, watchdog
+from orchestrator import dispatcher, loop_engine, missions, plan_flow, planner, sandbox_runs, watchdog
 from services import settings_store
 
 logger = logging.getLogger(__name__)
@@ -121,11 +122,42 @@ def run_retention() -> str:
         return f"pruned_run_logs={result.rowcount or 0}"
 
 
+def run_loop_runner() -> str:
+    """Advance active autonomous loops one phase per tick when status is running."""
+    advanced = 0
+    with session_scope() as db:
+        keys = list(
+            db.scalars(
+                select(WorkflowCheckpoint.workflow_key)
+                .where(WorkflowCheckpoint.workflow_type == loop_engine.LOOP_WORKFLOW)
+                .distinct()
+            )
+        )
+        for key in keys:
+            latest = db.scalar(
+                select(WorkflowCheckpoint)
+                .where(
+                    WorkflowCheckpoint.workflow_type == loop_engine.LOOP_WORKFLOW,
+                    WorkflowCheckpoint.workflow_key == key,
+                )
+                .order_by(WorkflowCheckpoint.id.desc())
+                .limit(1)
+            )
+            state = (latest.state_json or {}) if latest is not None else {}
+            project_id = str(state.get("project_id") or "")
+            if not project_id or state.get("status") != "running":
+                continue
+            loop_engine.step(db, project_id, loop_id=key)
+            advanced += 1
+    return f"loops_advanced={advanced}"
+
+
 JOBS: tuple[JobSpec, ...] = (
     JobSpec("dispatcher", 15, "Fill free agent capacity with ready, non-overlapping tasks", run_dispatcher),
     JobSpec("watchdog", 20, "Expire dead leases, mark stale agents, reclaim unclaimed work", run_watchdog),
     JobSpec("mission_planner", 10, "Ask the Orchestrator model to plan or replan missions", run_planner),
     JobSpec("mission_monitor", 30, "Close finished missions or send them back for replanning", run_monitor),
+    JobSpec("loop_runner", 15, "Advance active autonomous loop workflows one phase per tick", run_loop_runner),
     JobSpec("coordination_rebuild", 10, "Rebuild Valkey kill switch state and leases from Postgres", run_coordination),
     JobSpec("approval_expiry", 60, "Expire approvals not decided within the timeout", run_approval_expiry),
     JobSpec("container_watch", 10, "Restart unhealthy containers, release Claims of crashed ones, publish stats",

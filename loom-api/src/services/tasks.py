@@ -154,6 +154,111 @@ def complete(db: Session, task_id: str, agent_id: str, result: str, success: boo
     return task_json(row)
 
 
+def attempt_context(db: Session, attempt_id: str) -> dict:
+    """Resolve full Task and SkillActivation context for one active or recent Attempt."""
+    from models.coordination import Attempt
+    from models.skill import Skill, SkillActivation, SkillVersion
+
+    attempt = db.get(Attempt, attempt_id)
+    if attempt is None:
+        raise NotFoundError(f"attempt {attempt_id} not found")
+    task = get(db, attempt.task_id)
+    rows = db.scalars(select(SkillActivation).where(SkillActivation.attempt_id == attempt_id)).all()
+    activations: list[dict] = []
+    for row in rows:
+        version = db.get(SkillVersion, row.skill_version_id)
+        skill = db.get(Skill, version.skill_id) if version else None
+        if skill and version:
+            activations.append({
+                "name": skill.name,
+                "description": skill.description,
+                "signed_body_ref": version.signed_body_ref,
+            })
+    return {
+        "attempt_id": attempt.id,
+        "task_id": task.id,
+        "project_id": task.project_id,
+        "agent_id": attempt.agent_id or "",
+        "task": task_json(task),
+        "skill_activations": activations,
+    }
+
+
+def _attempt_stop_requested(db: Session, task: Task) -> bool:
+    from killswitch import state as killswitch
+
+    if killswitch.check() is not None:
+        return True
+    if task.status in ("cancelled", "blocked", "failed"):
+        return True
+    active = list(db.scalars(select(Run).where(Run.task_id == task.id, Run.status == "cancelled")))
+    if active:
+        return True
+    return bool(killswitch.runs_to_stop(db, [r.id for r in db.scalars(
+        select(Run).where(Run.task_id == task.id, Run.status.in_(agents.ACTIVE_RUN))
+    )]))
+
+
+def report_attempt(
+    db: Session,
+    attempt_id: str,
+    *,
+    kind: str,
+    note: str = "",
+    step: int = 0,
+    evidence_kind: str = "",
+    summary: str = "",
+    data: dict | None = None,
+    reason: str = "",
+) -> dict:
+    """Record sandbox or agent Attempt progress, evidence, completion, or explicit failure."""
+    from models.coordination import Attempt
+    from services import claims
+
+    attempt = db.get(Attempt, attempt_id)
+    if attempt is None:
+        raise NotFoundError(f"attempt {attempt_id} not found")
+    task = get(db, attempt.task_id)
+    actor = attempt.agent_id or "sandbox"
+    if kind == "progress":
+        agents.touch(db, actor)
+        claims.heartbeat(db, task.id, actor)
+        events.record(db, "task.progress", f"{task.title}: step {step} - {note[:240]}", actor=actor,
+                      project_id=task.project_id, data={"task_id": task.id, "attempt_id": attempt_id, "step": step})
+        stop = _attempt_stop_requested(db, task)
+        db.commit()
+        return {"ok": True, "stop": stop}
+    if kind == "evidence":
+        events.record(db, "task.evidence", f"{task.title}: [{evidence_kind or 'evidence'}] {summary[:220]}",
+                      actor=actor, project_id=task.project_id,
+                      data={"task_id": task.id, "attempt_id": attempt_id, "kind": evidence_kind,
+                            "summary": summary[:2000], "data": data or {}})
+        db.commit()
+        return {"ok": True, "stop": False}
+    if kind == "complete":
+        text = (summary or "work finished")[:20000]
+        task.result = text
+        sandbox_run = db.scalar(select(Run).where(
+            Run.task_id == task.id, Run.status.in_(agents.ACTIVE_RUN),
+            Run.runner_id.like(f"{agents.SANDBOX_RUN_PREFIX}%"),
+        ))
+        if sandbox_run is not None:
+            sandbox_run.result_text = text
+            events.record(db, "agent.completion_reported", f"{task.title}: {text[:220]}", actor=actor,
+                          project_id=task.project_id, data={"task_id": task.id, "attempt_id": attempt_id})
+            db.commit()
+        else:
+            complete(db, task.id, actor, text, True)
+        return {"ok": True, "stop": False}
+    if kind == "fail":
+        events.record(db, "agent.failure_reported", f"{task.title}: {(reason or 'failed')[:220]}", actor=actor,
+                      project_id=task.project_id,
+                      data={"task_id": task.id, "attempt_id": attempt_id, "reason": reason[:2000]})
+        db.commit()
+        return {"ok": True, "stop": False}
+    raise ValidationFailed(f"unsupported attempt report kind: {kind}", field="kind")
+
+
 def move(db: Session, task_id: str, target: str, actor: str, note: str = "") -> dict:
     """Operator move of a task, such as a board drag. Claims go through `claims.claim`, so a move
     into claimed or running is refused; leaving a claim frees its lease and gives the retry back."""

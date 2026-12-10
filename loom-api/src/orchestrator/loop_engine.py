@@ -14,7 +14,7 @@ from lib.timeutil import utcnow
 from metering import budgets
 from models.coordination import Approval, WorkflowCheckpoint
 from models.project import Project
-from orchestrator import dispatcher
+from orchestrator import loop_handlers
 from services import events, projects as project_service
 from workflow import checkpoints
 
@@ -218,16 +218,14 @@ def _load_state(db: Session, project: Project, loop_key: str, config: LoopConfig
 
 def _default_phase_handler(phase: str) -> PhaseHandler:
     def _run(db: Session, project: Project, state: dict[str, Any]) -> PhaseResult:
-        if phase == "execute":
-            summary = dispatcher.dispatch_all(db)
-            return PhaseResult(success=True, progress=True, summary=summary)
-        if phase == "repair":
-            needed = not bool(state.get("last_verify_passed", True))
-            return PhaseResult(success=True, progress=needed, summary="repair executed" if needed else "no repair needed", data={"skipped": not needed})
-        if phase == "evaluate":
-            rem = state.get("remaining_requirements")
-            return PhaseResult(success=True, progress=bool(state.get("iteration_progress", False)), remaining_requirements=0 if rem is None else int(rem), summary="evaluated requirements")
-        return PhaseResult(success=True, progress=False, summary=f"completed {phase}")
+        raw = loop_handlers.run_default_phase(db, project, state, phase)
+        return PhaseResult(
+            success=bool(raw.get("success", True)),
+            progress=bool(raw.get("progress", False)),
+            remaining_requirements=raw.get("remaining_requirements"),
+            summary=str(raw.get("summary", "")),
+            data=dict(raw.get("data") or {}),
+        )
     return _run
 
 

@@ -8,6 +8,7 @@ from services.serialize import agent_json
 from lib.timeutil import utcnow
 from models.agent import Agent, AgentRole
 from models.credential import CredentialPool
+from models.project import Project, ProjectAgent
 from models.comms import Message
 from models.run import Run
 from models.work import Task
@@ -21,6 +22,13 @@ SANDBOX_RUN_PREFIX = "sandbox:"
 RUN_RUNTIMES = ("cline_cli", SANDBOX_RUNTIME)
 CLEARABLE_KEYS = ("role_id", "credential_pool_id", "budget_cents", "max_children", "home_project_id")
 PROFILE_KEYS = ("project_id", "role_id", "credential_pool_id", "model_preset", "skills", "budget_cents", "max_children")
+
+
+def _ensure_project_membership(db: Session, project_id: str | None, agent_id: str) -> None:
+    if not project_id or db.get(Project, project_id) is None:
+        return
+    if db.get(ProjectAgent, (project_id, agent_id)) is None:
+        db.add(ProjectAgent(project_id=project_id, agent_id=agent_id))
 
 
 def _check_profile(db: Session, project_id: str | None, values: dict) -> None:
@@ -81,6 +89,7 @@ def register(db: Session, data: AgentIn, actor: str | None = None) -> dict:
     row.last_heartbeat = now
     if row.runtime == "ide_panel":
         row.state, row.state_reason = "connected", "registered through MCP"
+    _ensure_project_membership(db, row.project_id, row.id)
     verb = "registered" if created else "reconnected"
     events.record(db, "agent.registered", f"{row.display_name} {verb}", actor=actor or row.id)
     db.commit()
@@ -117,6 +126,7 @@ def update(db: Session, agent_id: str, patch: AgentPatch, actor: str = "operator
     _check_profile(db, row.project_id, changes)
     for key, value in changes.items():
         setattr(row, key, value)
+    _ensure_project_membership(db, row.project_id, row.id)
     events.record(db, "agent.updated", f"{row.display_name}: {', '.join(sorted(changes))} changed",
                   actor=actor, data=changes)
     db.commit()
@@ -155,6 +165,7 @@ def clone(db: Session, agent_id: str, data: AgentCloneIn, actor: str = "operator
         model_preset=source.model_preset, skills=list(source.skills or []), budget_cents=source.budget_cents,
         max_children=source.max_children, max_concurrency=source.max_concurrency)
     db.add(row)
+    _ensure_project_membership(db, row.project_id, row.id)
     events.record(db, "agent.cloned", f"{row.display_name} cloned from {source.display_name}",
                   actor=actor, data={"agent_id": row.id, "source_id": source.id})
     db.commit()

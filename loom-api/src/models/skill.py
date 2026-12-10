@@ -1,8 +1,8 @@
 """Skill registry tables: skills, immutable versions, version resources, activations and outcomes."""
 from datetime import datetime
 
-from sqlalchemy import (Boolean, CheckConstraint, DateTime, ForeignKey, Integer, JSON, LargeBinary, String,
-                        Text, UniqueConstraint)
+from sqlalchemy import (Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, JSON, LargeBinary, String,
+                        Text, UniqueConstraint, text)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from lib.db import Base
@@ -95,3 +95,23 @@ class SkillOutcome(Base):
     cost_cents: Mapped[int] = mapped_column(Integer, default=0)
     retry_count: Mapped[int] = mapped_column(Integer, default=0)
     recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AgentLearning(Base):
+    """Distilled cross-project skill and attempt outcomes per role tag (Migration 0024)."""
+
+    __tablename__ = "agent_learning"
+    __table_args__ = (
+        CheckConstraint("length(lesson_learned) > 0", name="ck_agent_learning_lesson_non_empty"),
+        Index("ix_agent_learning_role_skill", "role_tag", "skill_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    role_tag: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    skill_id: Mapped[str | None] = mapped_column(ForeignKey("skills.id"), nullable=True, index=True)
+    attempt_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    outcome_passed: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    failure_category: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    lesson_learned: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+    tokens_saved: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=text("now()"), nullable=False)

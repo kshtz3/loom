@@ -82,6 +82,18 @@ def _track_attempt_jti(client: redis.Redis, attempt_id: str, jti: str, ttl_secon
     pipe.execute()
 
 
+def _normalize_aud(aud: str | Sequence[str] | None) -> str | list[str] | None:
+    if aud is None:
+        return None
+    if isinstance(aud, str):
+        cleaned = aud.strip().rstrip("/")
+        return cleaned or None
+    if isinstance(aud, Sequence):
+        items = [str(item).strip().rstrip("/") for item in aud if isinstance(item, str) and item.strip()]
+        return items or None
+    raise ValidationFailed("aud must be a string or sequence of strings", field="aud")
+
+
 def issue_session_token(
     *,
     agent_id: str,
@@ -92,6 +104,9 @@ def issue_session_token(
     ttl_seconds: int | None = None,
     now: datetime | None = None,
     client: redis.Redis | None = None,
+    aud: str | Sequence[str] | None = None,
+    resource: str | None = None,
+    extra_claims: dict[str, Any] | None = None,
 ) -> str:
     """Issue a signed Session_Token capped no later than the Attempt timeout."""
     clean_agent = _require_non_empty(agent_id, "agent_id")
@@ -108,7 +123,7 @@ def issue_session_token(
     iat = int(moment.timestamp())
     exp = iat + effective_ttl
     jti = secrets.token_hex(16)
-    claims = {
+    claims: dict[str, Any] = {
         "agent_id": clean_agent,
         "project_id": clean_project,
         "attempt_id": clean_attempt,
@@ -118,6 +133,15 @@ def issue_session_token(
         "exp": exp,
         "purpose": TOKEN_PURPOSE,
     }
+    norm_aud = _normalize_aud(aud)
+    if norm_aud is not None:
+        claims["aud"] = norm_aud
+    if isinstance(resource, str) and resource.strip():
+        claims["resource"] = resource.strip().rstrip("/")
+    if extra_claims:
+        for k, v in extra_claims.items():
+            if k not in claims:
+                claims[k] = v
     token = jwt.encode(claims, _secret(), algorithm=ALGORITHM)
     if client is not None:
         _track_attempt_jti(client, clean_attempt, jti, effective_ttl)

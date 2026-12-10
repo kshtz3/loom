@@ -97,6 +97,30 @@ class EvidenceOut(BaseModel):
     created_at: str | None = None
 
 
+class AttemptContextOut(BaseModel):
+    attempt_id: str
+    task_id: str
+    project_id: str
+    agent_id: str = ""
+    task: dict[str, Any]
+    skill_activations: list[dict[str, Any]] = []
+
+
+class AttemptReportIn(BaseModel):
+    kind: str = Field(pattern="^(progress|evidence|complete|fail)$")
+    note: str = Field(default="", max_length=2000)
+    step: int = Field(default=0, ge=0)
+    evidence_kind: str = Field(default="", max_length=80)
+    summary: str = Field(default="", max_length=20000)
+    data: dict[str, Any] = Field(default_factory=dict)
+    reason: str = Field(default="", max_length=4000)
+
+
+class AttemptReportOut(BaseModel):
+    ok: bool = True
+    stop: bool = False
+
+
 def _actor(request: Request) -> str:
     return request.state.principal.user_id
 
@@ -175,3 +199,26 @@ def cancel(task_id: str, request: Request, db: Session = Depends(get_db)) -> Tas
 @router.post("/tasks/{task_id}/retry", summary="Return a failed or blocked task to ready")
 def retry(task_id: str, request: Request, db: Session = Depends(get_db)) -> TaskOut:
     return tasks.retry(db, task_id, _actor(request))
+
+
+@router.get("/attempts/{attempt_id}", response_model=AttemptContextOut,
+            summary="Resolve task and skill activation context for an active Attempt")
+def get_attempt_context(attempt_id: str, db: Session = Depends(get_db)) -> AttemptContextOut:
+    return AttemptContextOut(**tasks.attempt_context(db, attempt_id))
+
+
+@router.post("/attempts/{attempt_id}/report", response_model=AttemptReportOut,
+             summary="Record progress, evidence, completion, or explicit failure for an Attempt")
+def post_attempt_report(attempt_id: str, body: AttemptReportIn, db: Session = Depends(get_db)) -> AttemptReportOut:
+    result = tasks.report_attempt(
+        db,
+        attempt_id,
+        kind=body.kind,
+        note=body.note,
+        step=body.step,
+        evidence_kind=body.evidence_kind,
+        summary=body.summary,
+        data=body.data,
+        reason=body.reason,
+    )
+    return AttemptReportOut(**result)

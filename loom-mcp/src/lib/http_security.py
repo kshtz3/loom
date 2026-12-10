@@ -8,6 +8,8 @@ from lib.auth import (
     build_www_authenticate_header,
     extract_bearer_token,
     reject_query_token,
+    reset_current_identity,
+    set_current_identity,
     validate_origin,
     verify_caller_token,
 )
@@ -140,9 +142,11 @@ class StreamableHTTPSecurityMiddleware:
         sanitized_scope["state"] = state
 
         trace_token = set_traceparent(headers.get("traceparent"))
+        identity_token = set_current_identity(identity)
         try:
             await self._app(sanitized_scope, receive, send)
         finally:
+            reset_current_identity(identity_token)
             reset_traceparent(trace_token)
 
 

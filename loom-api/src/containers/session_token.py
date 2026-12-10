@@ -1,52 +1,75 @@
-"""Interim per-Attempt session token for a sandboxed loom-agent (task 7.8).
+"""Per-Attempt Session_Token wrapper issuing scoped Task-8.2 JWTs (task 7.8 + 8.2).
 
-Design note. Task 8.2 introduces scoped Session_Tokens issued and checked by the MCP session
-service, with the Agent_Role tool set and credential segregation. Until it lands, the dispatcher
-needs something to put in `LOOM_SESSION_TOKEN`, and it must not be the operator token, the runner
-token or the gateway token. This module issues a signed token with the narrowest scope that
-describes an Attempt: it names one Attempt, one Task, one Project and one agent, grants only the
-`attempt:report` scope and expires with the Attempt timeout. It carries no provider key and no
-operator privilege, and loom-api accepts it for no route. loom-mcp and loom-gateway do not read it
-yet, so a sandbox started today authenticates only after 8.2 swaps `issue` for the session
-service. Callers use `issue` and `verify` and nothing else, so that swap touches this file only.
+Delegates to `rbac.session_tokens.issue_session_token` so sandboxed agents receive a standard
+`agent-session` JWT accepted by both `loom-mcp` (with RFC 8707 `aud`/`resource` binding and
+`tool_groups`) and `loom-gateway`, while keeping `issue`/`verify` compatible with sandbox tests.
 """
-import hashlib
-import secrets
-from datetime import datetime, timedelta
+from datetime import datetime
+from typing import Any
 
 import jwt
 
 from config import settings
-from lib.timeutil import utcnow
+from rbac import session_tokens
 
-ALGORITHM = "HS256"
-PURPOSE = "attempt-session"
+ALGORITHM = session_tokens.ALGORITHM
+PURPOSE = session_tokens.TOKEN_PURPOSE
 SCOPE = "attempt:report"
-REQUIRED_CLAIMS = ["exp", "sub", "pid", "tid", "aid", "scope", "purpose"]
+SANDBOX_TOOL_GROUPS: tuple[str, ...] = (
+    "tasks",
+    "board",
+    "knowledge",
+    "git",
+    "files",
+    "skills",
+    "tests",
+    "quality",
+    "messages",
+    "monitoring",
+)
 
 
-def _secret() -> str:
-    """Signing secret, domain separated from the user session secret and derived from server-side values only."""
-    base = settings.signing_key or settings.api_token
-    return hashlib.sha256(f"loom-attempt-session|{base}".encode()).hexdigest()
+def _mcp_resource() -> str:
+    return (settings.mcp_url or "http://loom-mcp:8001/mcp").rstrip("/")
 
 
 def issue(*, project_id: str, task_id: str, attempt_id: str, agent_id: str, ttl_seconds: int,
-          now: datetime | None = None) -> str:
-    """Sign a token for one Attempt. It expires `ttl_seconds` after `now`."""
-    moment = now or utcnow()
-    claims = {"sub": attempt_id, "pid": project_id, "tid": task_id, "aid": agent_id, "scope": SCOPE,
-              "purpose": PURPOSE, "jti": secrets.token_hex(8), "iat": int(moment.timestamp()),
-              "exp": int((moment + timedelta(seconds=max(60, ttl_seconds))).timestamp())}
-    return jwt.encode(claims, _secret(), algorithm=ALGORITHM)
+          now: datetime | None = None, tool_groups: tuple[str, ...] = SANDBOX_TOOL_GROUPS) -> str:
+    """Sign a scoped `agent-session` Session_Token for one Attempt, bound to the MCP resource."""
+    resource = _mcp_resource()
+    return session_tokens.issue_session_token(
+        agent_id=agent_id,
+        project_id=project_id,
+        attempt_id=attempt_id,
+        tool_groups=tool_groups,
+        attempt_timeout_seconds=max(60, ttl_seconds),
+        now=now,
+        aud=resource,
+        resource=resource,
+        extra_claims={"task_id": task_id, "scope": SCOPE},
+    )
 
 
-def verify(token: str | None) -> dict | None:
-    """The claims of a valid, unexpired attempt token, or None."""
+def verify(token: str | None) -> dict[str, Any] | None:
+    """Return claims of a valid, unexpired sandbox Session_Token (without requiring Valkey in unit tests)."""
     if not token:
         return None
     try:
-        claims = jwt.decode(token, _secret(), algorithms=[ALGORITHM], options={"require": REQUIRED_CLAIMS})
+        raw = jwt.decode(
+            token,
+            session_tokens._secret(),
+            algorithms=[ALGORITHM],
+            options={"require": list(session_tokens.REQUIRED_CLAIMS), "verify_aud": False},
+        )
     except jwt.PyJWTError:
         return None
-    return claims if claims.get("purpose") == PURPOSE and claims.get("scope") == SCOPE else None
+    if raw.get("purpose") != PURPOSE:
+        return None
+    return {
+        **raw,
+        "sub": raw["attempt_id"],
+        "pid": raw["project_id"],
+        "tid": raw.get("task_id", ""),
+        "aid": raw["agent_id"],
+        "scope": raw.get("scope", SCOPE),
+    }

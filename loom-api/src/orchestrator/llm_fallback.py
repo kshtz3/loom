@@ -1,6 +1,7 @@
 """Provider API-key fallback when local Ollama is unreachable for the Global Orchestrator."""
 from __future__ import annotations
 
+import json
 import logging
 import re
 import time
@@ -60,9 +61,16 @@ def resolve_fallback_credential(project_id: str | None) -> tuple[str, str] | Non
 
 
 def _strip_json_fences(text: str) -> str:
-    cleaned = text.strip()
+    cleaned = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip()
     m = re.match(r"^```(?:json)?\s*\n?(.*?)\n?```\s*$", cleaned, flags=re.DOTALL)
     return m.group(1).strip() if m else cleaned
+
+
+def _schema_instruction(schema: dict[str, Any]) -> str:
+    return (
+        "Return a single valid JSON object matching this JSON schema. "
+        f"No markdown fences or extra text.\n{json.dumps(schema)}"
+    )
 
 
 def _call_openai_compat(
@@ -72,7 +80,7 @@ def _call_openai_compat(
     model = DEFAULT_MODELS[provider]
     msgs = list(messages)
     if schema is not None:
-        msgs.append({"role": "system", "content": "Return a single valid JSON object only. No markdown fences."})
+        msgs.append({"role": "system", "content": _schema_instruction(schema)})
     body: dict[str, Any] = {"model": model, "messages": msgs, "temperature": temperature, "max_tokens": 4096}
     if schema is not None and provider in ("openai", "openrouter"):
         body["response_format"] = {"type": "json_object"}
@@ -90,7 +98,7 @@ def _call_anthropic(
     model = DEFAULT_MODELS["anthropic"]
     sys_parts = [m["content"] for m in messages if m.get("role") == "system"]
     if schema is not None:
-        sys_parts.append("Return a single valid JSON object only. No markdown fences.")
+        sys_parts.append(_schema_instruction(schema))
     chat_msgs = [m for m in messages if m.get("role") != "system"]
     body: dict[str, Any] = {"model": model, "max_tokens": 4096, "temperature": temperature, "messages": chat_msgs}
     if sys_parts:
@@ -109,7 +117,7 @@ def _call_google(
     model = DEFAULT_MODELS["google"]
     prompt = "\n".join(f"{m['role']}: {m['content']}" for m in messages)
     if schema is not None:
-        prompt += "\nReturn a single valid JSON object only."
+        prompt += "\n" + _schema_instruction(schema)
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     body = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": temperature}}
     resp = httpx.post(url, params={"key": secret}, json=body, timeout=timeout)

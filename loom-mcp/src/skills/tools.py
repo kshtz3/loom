@@ -146,4 +146,33 @@ GROUP_TOOLS: tuple[ToolSpec, ...] = (
         },
         handler=load_resource,
     ),
+    ToolSpec(
+        name="skills.describe_skill",
+        group="skills",
+        description="Load the full Markdown body for one enabled, role-permitted Skill.",
+        risk_class="low",
+        input_schema={
+            "type": "object",
+            "properties": {"skill_name": {"type": "string", "minLength": 1}},
+            "required": ["skill_name"],
+            "additionalProperties": False,
+        },
+        handler=describe_skill,
+    ),
+    ToolSpec(
+        name="skills.load_resource",
+        group="skills",
+        description="Load one named resource file one level deep under a Skill's references/, assets/, or scripts/ folder.",
+        risk_class="low",
+        input_schema={
+            "type": "object",
+            "properties": {
+                "skill_name": {"type": "string", "minLength": 1},
+                "resource_path": {"type": "string", "minLength": 1},
+            },
+            "required": ["skill_name", "resource_path"],
+            "additionalProperties": False,
+        },
+        handler=load_resource,
+    ),
 )

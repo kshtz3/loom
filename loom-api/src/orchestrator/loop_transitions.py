@@ -149,6 +149,8 @@ def _apply_phase_outcome(
     cfg: Any,
 ) -> dict[str, Any]:
     state["phases_completed"] = [*state.get("phases_completed", []), f"{state['iteration']}:{phase}"]
+    if outcome.data and outcome.data.get("mission_id") and not state.get("mission_id"):
+        state["mission_id"] = outcome.data["mission_id"]
     if outcome.remaining_requirements is not None:
         state["remaining_requirements"] = outcome.remaining_requirements
     if outcome.progress:

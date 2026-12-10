@@ -1,5 +1,6 @@
 """Caller Session_Token and Layer 1 McpApiKey verification, HTTP auth helpers, and Valkey checks."""
 from collections.abc import Callable, Iterable, Mapping
+from contextvars import ContextVar, Token
 from dataclasses import dataclass
 import time
 from typing import Any
@@ -340,6 +341,27 @@ def verify_caller_token(
     )
 
 
+_CURRENT_IDENTITY: ContextVar[CallerIdentity | None] = ContextVar(
+    "loom_mcp_caller_identity",
+    default=None,
+)
+
+
+def get_current_identity() -> CallerIdentity | None:
+    """Return the verified CallerIdentity bound to the active HTTP request, if any."""
+    return _CURRENT_IDENTITY.get()
+
+
+def set_current_identity(identity: CallerIdentity) -> Token[CallerIdentity | None]:
+    """Bind the verified CallerIdentity for the duration of an ASGI request."""
+    return _CURRENT_IDENTITY.set(identity)
+
+
+def reset_current_identity(token: Token[CallerIdentity | None]) -> None:
+    """Restore the previous CallerIdentity context after an ASGI request completes."""
+    _CURRENT_IDENTITY.reset(token)
+
+
 __all__ = [
     "ALGORITHM",
     "MCP_API_KEY_PREFIX",
@@ -351,8 +373,11 @@ __all__ = [
     "CallerIdentity",
     "build_www_authenticate_header",
     "extract_bearer_token",
+    "get_current_identity",
     "reject_query_token",
+    "reset_current_identity",
     "revoked_jti_key",
+    "set_current_identity",
     "strip_caller_auth_headers",
     "validate_origin",
     "verify_caller_token",

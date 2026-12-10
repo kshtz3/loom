@@ -4,6 +4,7 @@ from typing import Any
 from lib import client as api_client
 from lib.errors import CrossProjectAccessError, ValidationFailed
 from lib.spec import ToolSpec
+from tasks.reporting import REPORTING_TOOLS
 
 
 def _check_project_match(data: Any, project_id: str | None, field: str = "task_id") -> Any:
@@ -339,4 +340,4 @@ GROUP_TOOLS: tuple[ToolSpec, ...] = (
         risk_class="medium",
         handler=_complete_task,
     ),
-)
+) + REPORTING_TOOLS

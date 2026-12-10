@@ -9,7 +9,9 @@
   --glass-strong: #1c2028;
   --glass-hover: rgba(255, 255, 255, 0.05);
   --line: rgba(240, 246, 252, 0.10);
+  --line-subtle: rgba(240, 246, 252, 0.06);
   --line-strong: rgba(240, 246, 252, 0.18);
+  --input-border: #5c6675;
 
   /* Text (neutral hierarchy) */
   --text: #e6edf3;
@@ -100,6 +102,7 @@
   --glow: 0 0 0 1px var(--accent-soft);
   --blur: blur(10px);
   --transition-fast: 0.16s ease;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --font: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
   --mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
   --sidebar-w: 224px;
@@ -114,7 +117,9 @@
   --glass-strong: #191c22;
   --glass-hover: rgba(255, 255, 255, 0.05);
   --line: rgba(255, 255, 255, 0.09);
+  --line-subtle: rgba(255, 255, 255, 0.06);
   --line-strong: rgba(255, 255, 255, 0.17);
+  --input-border: #5a6270;
 
   --text: #eceef2;
   --text-2: #a0a7b4;
@@ -144,7 +149,9 @@
   --glass-strong: #201d2c;
   --glass-hover: rgba(167, 139, 250, 0.10);
   --line: rgba(236, 233, 245, 0.10);
+  --line-subtle: rgba(236, 233, 245, 0.06);
   --line-strong: rgba(236, 233, 245, 0.18);
+  --input-border: #635d78;
 
   --text: #ece9f5;
   --text-2: #a49eb8;
@@ -174,7 +181,9 @@
   --glass-strong: #ffffff;
   --glass-hover: rgba(15, 23, 42, 0.04);
   --line: rgba(15, 23, 42, 0.10);
+  --line-subtle: rgba(15, 23, 42, 0.06);
   --line-strong: rgba(15, 23, 42, 0.18);
+  --input-border: #8b949e;
 
   --text: #111827;
   --text-2: #4b5563;
@@ -236,7 +245,9 @@
   --glass-strong: #ffffff;
   --glass-hover: rgba(47, 133, 90, 0.08);
   --line: rgba(20, 46, 32, 0.11);
+  --line-subtle: rgba(20, 46, 32, 0.07);
   --line-strong: rgba(20, 46, 32, 0.20);
+  --input-border: #7d9387;
   --text: #14261c;
   --text-2: #3d5648;
   --muted: #5d7567;

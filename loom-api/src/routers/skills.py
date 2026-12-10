@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from config import settings
 from lib.db import get_db
 from lib.exceptions import ValidationFailed
-from skills import activations, outcomes, registry
+from skills import activations, learning, outcomes, registry
 from skills.validator import SkillValidationError
 
 router = APIRouter(tags=["skills"])
@@ -102,6 +102,38 @@ class ProposalOut(BaseModel):
     imported_at: str | None
 
 
+class LearningIn(BaseModel):
+    role_tag: str = Field(min_length=1, max_length=64)
+    attempt_id: str = Field(min_length=1, max_length=64)
+    outcome_passed: bool
+    lesson_learned: str = Field(min_length=1, max_length=4000)
+    skill_id: str | None = Field(default=None, max_length=64)
+    failure_category: str | None = Field(default=None, max_length=64)
+    tokens_saved: int = Field(default=0, ge=0)
+
+
+class LearningOut(BaseModel):
+    id: str
+    role_tag: str
+    skill_id: str | None
+    attempt_id: str
+    outcome_passed: bool
+    failure_category: str | None
+    lesson_learned: str
+    tokens_saved: int
+    created_at: str | None
+
+
+class LearningBriefOut(BaseModel):
+    role_tag: str
+    total_lessons: int
+    passes: int
+    failures: int
+    tokens_saved: int
+    brief: str
+    lessons: list[LearningOut]
+
+
 def _actor(request: Request) -> str | None:
     return getattr(request.state, "user_id", None)
 
@@ -164,6 +196,57 @@ def reject_proposal(proposal_id: str, body: ProposalDecisionIn, request: Request
 def project_activations(project_id: str, limit: int = Query(default=50, ge=1, le=activations.MAX_LIMIT),
                         db: Session = Depends(get_db)) -> list[dict]:
     return activations.list_for_project(db, project_id, limit)
+
+
+@router.get("/api/skills/learnings", response_model=list[LearningOut],
+            summary="List distilled agent learnings filtered by role, skill, or outcome")
+def list_learnings(
+    role_tag: str | None = None,
+    skill_id: str | None = None,
+    outcome_passed: bool | None = None,
+    limit: int = Query(default=20, ge=1, le=learning.MAX_LESSONS_LIMIT),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    return learning.list_lessons(
+        db, role_tag=role_tag, skill_id=skill_id, outcome_passed=outcome_passed, limit=limit
+    )
+
+
+@router.post("/api/skills/learnings", response_model=LearningOut, status_code=201,
+             summary="Record a distilled lesson learned for cross-attempt orchestrator learning")
+def record_learning(body: LearningIn, db: Session = Depends(get_db)) -> dict:
+    row = learning.record_lesson(
+        db,
+        role_tag=body.role_tag,
+        attempt_id=body.attempt_id,
+        outcome_passed=body.outcome_passed,
+        lesson_learned=body.lesson_learned,
+        skill_id=body.skill_id,
+        failure_category=body.failure_category,
+        tokens_saved=body.tokens_saved,
+    )
+    return {
+        "id": row.id,
+        "role_tag": row.role_tag,
+        "skill_id": row.skill_id,
+        "attempt_id": row.attempt_id,
+        "outcome_passed": bool(row.outcome_passed),
+        "failure_category": row.failure_category,
+        "lesson_learned": row.lesson_learned,
+        "tokens_saved": int(row.tokens_saved or 0),
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+    }
+
+
+@router.get("/api/skills/learnings/brief/{role_tag}", response_model=LearningBriefOut,
+            summary="Summarize role learnings into a compact brief for fresh-context attempts")
+def role_learning_brief(
+    role_tag: str,
+    limit: int = Query(default=5, ge=1, le=20),
+    max_chars: int = Query(default=learning.DEFAULT_BRIEF_MAX_CHARS, ge=100, le=4000),
+    db: Session = Depends(get_db),
+) -> dict:
+    return learning.summarize_role_learnings(db, role_tag, limit=limit, max_chars=max_chars)
 
 
 @router.get("/api/skills/{skill_id}", response_model=SkillOut, summary="Show one Skill")

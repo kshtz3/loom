@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 
 from config import Settings
 from tools.files import ToolError
@@ -41,6 +42,33 @@ def check_git_args(args: list[str], workspace: Workspace) -> None:
         workspace.check_argument(arg)
 
 
+def has_local_git_repo(workspace: Workspace) -> bool:
+    """Return True if .git is a directory or a gitdir file pointing to an existing path."""
+    dot_git = workspace.root / ".git"
+    if dot_git.is_dir():
+        return True
+    if not dot_git.is_file():
+        return False
+    try:
+        content = dot_git.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    for line in content.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("gitdir:"):
+            target_raw = stripped.split(":", 1)[1].strip()
+            if not target_raw:
+                return False
+            target = Path(target_raw)
+            if not target.is_absolute():
+                target = workspace.root / target
+            try:
+                return target.resolve().exists()
+            except OSError:
+                return False
+    return False
+
+
 def run_git(args: list[str], settings: Settings, workspace: Workspace,
             should_stop: Callable[[], bool]) -> tuple[bool, str]:
     result = run_argv(["git", *args], str(workspace.root), git_env(settings, workspace),
@@ -53,4 +81,9 @@ def run_git_action(args: list[str], settings: Settings, workspace: Workspace, pe
     permissions.check("git", args[0])
     check_argv(["git", *args])
     check_git_args(args, workspace)
+    if not has_local_git_repo(workspace):
+        return (
+            False,
+            f"git repository store is managed externally by loom-api; use file_list, file_read, file_write, and shell inside {workspace.root}",
+        )
     return run_git(args, settings, workspace, should_stop)

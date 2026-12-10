@@ -10,9 +10,8 @@ x-api-env: &api-env
   LOOM_RUNNER_TOKEN: ${LOOM_RUNNER_TOKEN:-${CONDUCTOR_RUNNER_TOKEN:?set LOOM_RUNNER_TOKEN in .env}}
   LOOM_ENCRYPTION_KEY: ${LOOM_ENCRYPTION_KEY:-}
   LOOM_GATEWAY_TOKEN: ${LOOM_GATEWAY_TOKEN:-}
+  LOOM_SIGNING_KEY: ${LOOM_SIGNING_KEY:-}
   LOOM_PLUGIN_TRUST_KEYS: ${LOOM_PLUGIN_TRUST_KEYS:-}
-  LOOM_OLLAMA_URL: ${LOOM_OLLAMA_URL:-http://ollama:11434}
-  LOOM_OLLAMA_MODEL: ${LOOM_OLLAMA_MODEL:-qwen2.5:7b}
   LOOM_GATEWAY_URL: http://loom-gateway:8002
   LOOM_PROJECTS_MOUNT: /projects
   # The container manager reaches Docker only through loom-docker-proxy, never through the raw socket.
@@ -219,6 +218,7 @@ services:
     environment:
       LOOM_API_URL: http://loom-api:8000
       LOOM_API_TOKEN: ${LOOM_API_TOKEN:-${CONDUCTOR_API_TOKEN:?set LOOM_API_TOKEN in .env}}
+      LOOM_SIGNING_KEY: ${LOOM_SIGNING_KEY:-}
       PYTHONUNBUFFERED: "1"
     networks:
       - default
@@ -251,9 +251,6 @@ services:
       LOOM_SIGNING_KEY: ${LOOM_SIGNING_KEY:-${LOOM_API_TOKEN:-${CONDUCTOR_API_TOKEN:-}}}
       LOOM_NVIDIA_MODEL: ${LOOM_NVIDIA_MODEL:-nvidia/nemotron-3.5-super-vl-120b-a12b}
       LOOM_NVIDIA_VISION_MODEL: ${LOOM_NVIDIA_VISION_MODEL:-}
-      LOOM_OLLAMA_URL: ${LOOM_OLLAMA_URL:-http://ollama:11434}
-      LOOM_OLLAMA_MODEL: ${LOOM_OLLAMA_MODEL:-qwen2.5:7b}
-      LOOM_OLLAMA_VISION_MODEL: ${LOOM_OLLAMA_VISION_MODEL:-}
     networks:
       - default
       - loom_sandbox
@@ -261,8 +258,6 @@ services:
       - "host.docker.internal:host-gateway"
     depends_on:
       loom-api:
-        condition: service_healthy
-      ollama:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health', timeout=3)"]
@@ -280,21 +275,6 @@ services:
       context: .
       dockerfile: loom-agent/docker/Dockerfile
       target: runtime
-
-  # Local fallback model server, CPU only, no host port. Models live in the existing external volume
-  # `ollama_models` (shared with the legacy cf-ollama container). Never remove that volume.
-  ollama:
-    image: ollama/ollama:0.40.16
-    container_name: loom-ollama
-    volumes:
-      - ollama_models:/root/.ollama
-    healthcheck:
-      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/11434 && printf 'GET /api/tags HTTP/1.0\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200'"]
-      interval: 15s
-      timeout: 10s
-      retries: 6
-      start_period: 20s
-    restart: unless-stopped
 
 networks:
   # Only loom-api, the scheduler and the socket proxy. No route to the outside, no host port.
@@ -316,6 +296,3 @@ volumes:
   # own worktree subdirectory from this volume, never the whole volume and never a host path.
   loom_workspaces:
     name: loom_workspaces
-  ollama_models:
-    name: ollama_models
-    external: true
