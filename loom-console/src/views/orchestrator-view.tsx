@@ -91,7 +91,8 @@ export function OrchestratorView({
     try {
       const res = await api.post<{ id?: string }>("/api/missions", {
         project_id: activePid,
-        objective: objective.trim(),
+        goal: objective.trim(),
+        autostart: true,
       });
       pushToast(`Mission started${res.id ? ` (${res.id})` : ""}`, "good");
       setObjective("");

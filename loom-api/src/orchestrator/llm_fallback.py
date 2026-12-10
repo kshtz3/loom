@@ -45,9 +45,11 @@ def resolve_fallback_credential(project_id: str | None) -> tuple[str, str] | Non
                     )
                 )
                 if cred_ids:
-                    candidates.extend(db.scalars(select(Credential).where(Credential.id.in_(cred_ids))))
+                    candidates.extend(
+                        db.scalars(select(Credential).where(Credential.id.in_(cred_ids)).order_by(Credential.created_at.asc()))
+                    )
         if not candidates:
-            candidates = list(db.scalars(select(Credential).order_by(Credential.created_at.desc())))
+            candidates = list(db.scalars(select(Credential).order_by(Credential.created_at.asc())))
         by_rank = sorted(
             candidates,
             key=lambda c: PROVIDER_PRIORITY.index(c.provider) if c.provider in PROVIDER_PRIORITY else 99,

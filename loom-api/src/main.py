@@ -19,6 +19,7 @@ from loom_common.tracing import ObservabilityMiddleware
 import models
 from rbac import accounts
 from rbac.middleware import RbacMiddleware
+from registry import roles
 import routers
 from services import events
 
@@ -28,9 +29,10 @@ logger = logging.getLogger("loom")
 
 
 def _bootstrap_operator() -> None:
-    """Create the first owner account from LOOM_API_TOKEN when the users table is empty."""
+    """Create the first owner account from LOOM_API_TOKEN and seed default SDLC roles."""
     with session_scope() as db:
         accounts.ensure_bootstrap_admin(db)
+        roles.seed_default_roles(db)
 
 
 @asynccontextmanager
