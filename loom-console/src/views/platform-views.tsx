@@ -3,6 +3,7 @@ import { api } from "../core/api-client.ts";
 import { fmtNum, fmtUsd, relTime } from "../core/format.ts";
 import { pushToast, useConsoleStore } from "../core/store.ts";
 import { Badge, Card, EmptyState, ErrorState, LoadingState } from "../ui/shared.tsx";
+import { PtyTerminalPane } from "../ui/pty-terminal-pane.tsx";
 import { ExportEvidenceButton, RotateSecretButton } from "./governance-actions.tsx";
 import { PluginMarketplace } from "./plugin-marketplace.tsx";
 
@@ -22,6 +23,7 @@ export function TerminalView() {
   return (
     <div className="stack">
       <h1>Terminal &amp; Runners</h1>
+      <PtyTerminalPane cwd={active?.root_path} />
       <Card title={active ? `${active.name} - Sandbox Shell` : "Sandbox Shell"}>
         <div className="stack">
           <div className="ide-terminal">{output}</div>
@@ -201,43 +203,7 @@ export function SchedulerView() {
   );
 }
 
-export function MessagesView() {
-  const { projectId } = useConsoleStore();
-  const [rows, setRows] = useState<{ id: string; kind?: string; sender?: string; body?: string; created_at?: string }[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const qs = projectId ? `?project_id=${encodeURIComponent(projectId)}` : "";
-    api.get<typeof rows>(`/api/messages${qs}`)
-      .then((d) => setRows(Array.isArray(d) ? d : []))
-      .catch(() => setRows([]))
-      .finally(() => setLoading(false));
-  }, [projectId]);
-
-  if (loading) return <LoadingState label="Loading Messages..." />;
-  return (
-    <div className="stack">
-      <h1>Agent Messages</h1>
-      <Card title="Message Trail">
-        {rows.length === 0 ? (
-          <EmptyState title="No messages yet" />
-        ) : (
-          <ul className="list">
-            {rows.slice(0, 30).map((m) => (
-              <li key={m.id} className="item">
-                <div className="grow">
-                  <div className="title">{m.sender || "agent"} • {m.kind || "note"}</div>
-                  <div className="meta">{m.body || "-"}</div>
-                </div>
-                <span className="muted small">{relTime(m.created_at)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-    </div>
-  );
-}
+export { MessagesView } from "./messages-view.tsx";
 
 export function ActivityView() {
   const [events, setEvents] = useState<{ id?: string; kind: string; message?: string; created_at?: string }[]>([]);

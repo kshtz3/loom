@@ -156,14 +156,15 @@ describe("SystemStatusPill and consolidated navigation", () => {
     expect(degradedBtn.className).toContain("bad");
   });
 
-  it("exposes exactly 4 primary Blueprint sidebar navigation routes and retires /ide", () => {
+  it("exposes primary Blueprint sidebar navigation routes including Messages and retires /ide", () => {
     const navRoutes = ROUTES.filter((r) => r.nav);
-    expect(navRoutes).toHaveLength(4);
+    expect(navRoutes).toHaveLength(5);
     expect(navRoutes.map((r) => r.path)).toEqual([
       "/command",
       "/projects",
       "/approvals",
       "/governance",
+      "/messages",
     ]);
 
     setState({ token: "tok", needsLogin: false });
@@ -174,7 +175,7 @@ describe("SystemStatusPill and consolidated navigation", () => {
     );
     const primaryAside = screen.getByRole("complementary", { name: "Primary" });
     const links = primaryAside.querySelectorAll("nav.nav a");
-    expect(links).toHaveLength(4);
+    expect(links).toHaveLength(5);
   });
 });
 

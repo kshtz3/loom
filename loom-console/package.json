@@ -11,7 +11,11 @@
     "gen:api": "openapi-typescript ../docs/openapi.json -o src/core/api-schema.d.ts"
   },
   "dependencies": {
+    "@monaco-editor/react": "^4.7.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
     "lucide-react": "^0.469.0",
+    "monaco-editor": "^0.58.0",
     "openapi-fetch": "^0.17.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

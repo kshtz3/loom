@@ -131,12 +131,12 @@ describe("SchedulerView", () => {
 });
 
 describe("MessagesView", () => {
-  it("requests messages for the selected project and renders the trail", async () => {
+  it("requests messages for the selected project and renders the social feed", async () => {
     const calls = stubFetch((url) => (url.startsWith("/api/messages") ? ok([{ id: "m1", sender: "backend-1", kind: "handoff", body: "Ready for review" }, { id: "m2" }]) : undefined));
     render(<MessagesView />);
     expect(await screen.findByText("Ready for review")).toBeTruthy();
-    expect(screen.getByText(/backend-1/)).toBeTruthy();
-    expect(screen.getByText(/agent/)).toBeTruthy();
+    expect(screen.getByText("backend-1")).toBeTruthy();
+    expect(screen.getByText("Where Agents Are Stationed")).toBeTruthy();
     expect(calls).toContain("GET /api/messages?project_id=p1");
   });
 
@@ -144,7 +144,7 @@ describe("MessagesView", () => {
     setState({ projectId: "" });
     const calls = stubFetch(() => undefined);
     render(<MessagesView />);
-    expect(await screen.findByText("No messages yet")).toBeTruthy();
+    expect(await screen.findByText("No feed posts yet")).toBeTruthy();
     expect(calls).toContain("GET /api/messages");
   });
 });

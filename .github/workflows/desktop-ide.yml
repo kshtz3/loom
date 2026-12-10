@@ -1,0 +1,36 @@
+name: Desktop IDE Cross-OS Build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "loom-desktop/**"
+      - "loom-console/**"
+
+jobs:
+  build-desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+          - os: macos-latest
+          - os: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux WebKit dependencies
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - name: Build loom-console frontend
+        working-directory: loom-console
+        run: npm ci && npm run build && npm test
+      - name: Check Rust Tauri backend
+        working-directory: loom-desktop/src-tauri
+        run: cargo check --locked || cargo check

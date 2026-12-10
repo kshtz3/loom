@@ -65,3 +65,10 @@ Every direct dependency of every Loom service and the console has one row here. 
 | openapi-typescript | 7.13.0 | MIT | OpenAPI 3.x to TypeScript type generator for loom-console | adopt |
 | vue | n/a | MIT | Avoided console framework and bundler toolchain, vanilla ES modules used (ADR-005) | avoid |
 | svelte | n/a | MIT | Avoided console framework and bundler toolchain, vanilla ES modules used (ADR-005) | avoid |
+| @monaco-editor/react | 4.7.0 | MIT | React wrapper for Monaco Editor in loom-console IDE Workbench (ADR-013) | adopt |
+| monaco-editor | 0.58.0 | MIT | VS Code core editor and diff engine for loom-console IDE Workbench (ADR-013) | adopt |
+| @xterm/xterm | 6.0.0 | MIT | Cross-platform terminal emulator for loom-console and loom-desktop PTY (ADR-013) | adopt |
+| @xterm/addon-fit | 0.11.0 | MIT | Responsive terminal fit addon for @xterm/xterm (ADR-013) | adopt |
+| tauri | 2.0.0 | Apache-2.0 | Cross-platform desktop shell for loom-desktop (dual MIT/Apache-2.0, ADR-013) | adopt |
+| portable-pty | 0.8.0 | MIT | Cross-OS PTY session host in loom-desktop Rust core (ADR-013) | adopt |
+| keyring | 3.0.0 | MIT | OS keychain credential storage in loom-desktop Rust core (ADR-013) | adopt |

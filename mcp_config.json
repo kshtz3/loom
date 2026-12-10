@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "loom-mcp": {
+      "url": "http://localhost:7063/mcp/",
+      "type": "streamableHttp",
+      "headers": {
+        "Authorization": "Bearer ${LOOM_MCP_API_KEY}"
+      },
+      "disabled": false
+    }
+  }
+}

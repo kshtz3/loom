@@ -24,7 +24,7 @@ export const ROUTES: RouteDef[] = [
   { path: "/missions", label: "Missions", group: "control", nav: false, keywords: "goals roadmap milestones" },
   { path: "/agents", label: "Agents", group: "control", nav: false, keywords: "swarm workers roles pause stop" },
   { path: "/tasks", label: "Tasks & Board", group: "control", nav: false, keywords: "kanban columns tickets" },
-  { path: "/messages", label: "Messages", group: "control", nav: false, keywords: "handoff blocker trail" },
+  { path: "/messages", label: "Messages", group: "control", nav: true, keywords: "handoff blocker trail social feed group discussion" },
   { path: "/activity", label: "Activity", group: "control", nav: false, keywords: "events logs feed audit" },
 
   { path: "/ide", label: "Artifact Inspector", group: "ide", nav: false, keywords: "files tree diff conflicts" },
