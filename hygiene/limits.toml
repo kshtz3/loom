@@ -33,7 +33,7 @@ allow_files = [
 ]
 allow_dirs = [
     ".agents", ".git", ".github", ".kiro", "backups", "config", "docs", "hygiene",
-    "loom-agent", "loom-api", "loom-common", "loom-console", "loom-gateway",
+    "loom-agent", "loom-api", "loom-common", "loom-console", "loom-desktop", "loom-gateway",
     "loom-mcp", "scripts", "skills", "tasks", "tests", "acceptance-evidence",
     # Git-ignored runtime log folder written by the host runner.
     "runner-logs",
@@ -56,7 +56,7 @@ entrypoints = ["main.py", "config.py", "registry.py", "loop.py", "server.py", "r
 # Components whose source files keep kebab-case names (browser ES modules).
 kebab_source_components = ["loom-console"]
 # Dependency manifest file name patterns; at most one per component.
-manifest_patterns = ["requirements*.txt", "package.json", "pyproject.toml"]
+manifest_patterns = ["requirements*.txt", "package.json", "pyproject.toml", "Cargo.toml"]
 no_manifest_components = []
 # Deepest allowed nesting of directories below src/.
 max_src_dir_depth = 3
@@ -66,6 +66,7 @@ scripts_allow_dirs = ["automation", "database", "verification"]
 [layout.component_extra_entries]
 loom-api = ["migrations", "alembic.ini"]
 loom-console = ["css", "index.html", "bootstrap", "package.json", "package-lock.json", "tsconfig.json", "vite.config.ts"]
+loom-desktop = ["src-tauri"]
 
 [layout.extra_entrypoints]
 loom-agent = ["mcp_client.py", "gateway_client.py"]
@@ -237,6 +238,18 @@ deny = ["orchestrator", "swarm", "dispatcher", "routers", "main", "scheduler"]
 [[layering.rule]]
 from = "rbac"
 deny = ["orchestrator", "swarm", "dispatcher", "routers", "main", "scheduler"]
+
+[[layering.rule]]
+from = "metering"
+deny = ["orchestrator", "swarm", "dispatcher", "routers", "main", "scheduler"]
+
+[[layering.rule]]
+from = "profiles"
+deny = ["orchestrator", "swarm", "dispatcher", "routers", "main", "scheduler"]
+
+[[layering.rule]]
+from = "plugins"
+deny = ["orchestrator", "swarm", "dispatcher", "routers", "main", "scheduler"]
 [dependency_register]
 register = ".agents/DEPENDENCY_REGISTER.md"
 approved_licenses = ".agents/approved_licenses.txt"
@@ -244,6 +257,7 @@ approved_licenses = ".agents/approved_licenses.txt"
 python_requirement_files = ["requirements*.txt"]
 package_json_files = ["package.json"]
 pyproject_files = ["pyproject.toml"]
+cargo_toml_files = ["Cargo.toml"]
 decisions = ["adopt", "adapt", "avoid"]
 
 [legacy_name]

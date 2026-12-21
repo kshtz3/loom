@@ -1,4 +1,4 @@
-﻿# Loom Architecture and Layering Rules
+# Loom Architecture and Layering Rules
 
 ## 1. Services
 
@@ -78,6 +78,7 @@ Rules enforced by `hygiene/check_*.py`:
 3. Sandbox to host: one bind-mounted worktree, read-only root filesystem, no Docker socket.
 4. Sandbox to network: default-deny egress except gateway, MCP and listed mirrors.
 5. `loom-gateway` to providers: the only place plaintext provider keys exist, in memory per call.
+6. `loom-desktop` (Tauri v2 host) to `loom-api`: authenticated operator session (custodied in Rust OS `keyring`), strict Tauri CORS allowlist, canonicalized local workspace scope, and human-only native OS terminal elevation (`POST /api/audit/desktop-event`). Never connects directly to Postgres, Valkey, or Docker socket.
 
 ## 6. Cross-cutting rules
 

@@ -97,6 +97,19 @@ def _from_pyproject(text: str) -> list[tuple[str, int]]:
     return found
 
 
+def _from_cargo_toml(text: str) -> list[tuple[str, int]]:
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        return []
+    names: list[str] = []
+    for section in ("dependencies", "dev-dependencies", "build-dependencies"):
+        section_data = data.get(section, {})
+        if isinstance(section_data, dict):
+            names.extend(section_data.keys())
+    return [(normalize(name), _line_of(text, name)) for name in names]
+
+
 def collect_dependencies(root: Path, limits: dict) -> list[tuple[str, str, int]]:
     """Return (relative path, normalized name, line) for every direct dependency."""
     cfg = limits["dependency_register"]
@@ -104,6 +117,7 @@ def collect_dependencies(root: Path, limits: dict) -> list[tuple[str, str, int]]
         (cfg["python_requirement_files"], _from_requirements),
         (cfg["package_json_files"], _from_package_json),
         (cfg["pyproject_files"], _from_pyproject),
+        (cfg.get("cargo_toml_files", []), _from_cargo_toml),
     ]
     found = []
     for path in iter_files(root, limits):

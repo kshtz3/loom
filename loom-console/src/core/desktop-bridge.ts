@@ -1,4 +1,4 @@
-/** Runtime bridge between Loom Console (React) and the Tauri v2 Desktop host (ADR-013). */
+/** Frozen Wave 1.5 runtime bridge between Loom Console (React) and Tauri v2 Desktop host (ADR-013). */
 
 export interface DesktopInfo {
   runtime: "tauri-v2" | "web";
@@ -13,8 +13,41 @@ export interface ElevationResult {
   method: string;
 }
 
+export interface ApiProxyResponse {
+  status: number;
+  body: string;
+}
+
+export interface PtyChunk {
+  session_id: string;
+  data: number[];
+}
+
+export interface DesktopSseFrame {
+  id?: string;
+  event?: string;
+  data: string;
+}
+
 interface TauriInternals {
   invoke: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+  transformCallback?: (callback: (msg: unknown) => void, once?: boolean) => number;
+}
+
+export class DesktopChannel<T> {
+  public id: number | null = null;
+  constructor(private readonly onMessage: (msg: T) => void) {
+    const tauri = getTauri();
+    if (tauri?.transformCallback) {
+      this.id = tauri.transformCallback(onMessage as (msg: unknown) => void, false);
+    }
+  }
+  toJSON(): string {
+    return this.id !== null ? `__CHANNEL__:${this.id}` : "";
+  }
+  emitForTest(msg: T): void {
+    this.onMessage(msg);
+  }
 }
 
 function getTauri(): TauriInternals | null {
@@ -35,10 +68,19 @@ export async function getDesktopInfo(): Promise<DesktopInfo> {
   return tauri.invoke<DesktopInfo>("desktop_info");
 }
 
-export async function spawnLocalPty(cwd?: string, cols = 110, rows = 28): Promise<string> {
+export async function spawnLocalPty(
+  cwd?: string,
+  cols = 110,
+  rows = 28,
+  onChunk?: (chunk: PtyChunk) => void,
+): Promise<string> {
   const tauri = getTauri();
   if (!tauri) throw new Error("Local PTY requires the Loom Desktop app.");
-  return tauri.invoke<string>("pty_spawn", { cwd, cols, rows });
+  const payload: Record<string, unknown> = { cwd, cols, rows };
+  if (onChunk) {
+    payload.on_data = new DesktopChannel<PtyChunk>(onChunk);
+  }
+  return tauri.invoke<string>("pty_spawn", payload);
 }
 
 export async function writeLocalPty(sessionId: string, data: string): Promise<void> {
@@ -66,6 +108,44 @@ export async function launchAdminTerminal(cwd: string | undefined, confirmed: bo
   const tauri = getTauri();
   if (!tauri) throw new Error("Admin terminal elevation requires the Loom Desktop app.");
   return tauri.invoke<ElevationResult>("launch_admin_terminal", { cwd, confirmed });
+}
+
+export async function desktopApiFetch(method: string, path: string, body?: string): Promise<ApiProxyResponse> {
+  const tauri = getTauri();
+  if (!tauri) throw new Error("Desktop API proxy requires the Loom Desktop app.");
+  return tauri.invoke<ApiProxyResponse>("api_fetch", { method, path, body });
+}
+
+export async function desktopSseSubscribe(
+  path: string,
+  lastEventId: string | undefined,
+  onFrame: (frame: DesktopSseFrame) => void,
+): Promise<string> {
+  const tauri = getTauri();
+  if (!tauri) throw new Error("Desktop SSE proxy requires the Loom Desktop app.");
+  return tauri.invoke<string>("api_sse_subscribe", {
+    path,
+    last_event_id: lastEventId,
+    on_event: new DesktopChannel<DesktopSseFrame>(onFrame),
+  });
+}
+
+export async function desktopSseClose(subscriptionId: string): Promise<void> {
+  const tauri = getTauri();
+  if (!tauri) return;
+  await tauri.invoke<void>("api_sse_close", { subscription_id: subscriptionId });
+}
+
+export async function desktopSetSession(serverUrl: string, token: string): Promise<void> {
+  const tauri = getTauri();
+  if (!tauri) return;
+  await tauri.invoke<void>("session_set", { server_url: serverUrl, token });
+}
+
+export async function desktopClearSession(): Promise<void> {
+  const tauri = getTauri();
+  if (!tauri) return;
+  await tauri.invoke<void>("session_clear");
 }
 
 export async function keychainGet(key: string): Promise<string | null> {

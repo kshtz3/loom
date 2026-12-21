@@ -8,6 +8,9 @@ from lib.db import Base
 from lib.timeutil import utcnow
 
 ROLE_RISK_CEILINGS = ("low", "medium", "high")
+DEFAULT_AGENT_RUNTIME = "loom_agent"
+DEPRECATED_AGENT_RUNTIMES = ("ide_panel",)
+AGENT_RUNTIMES = ("loom_agent", "cline_cli", "ide_panel")
 
 
 class AgentRole(Base):
@@ -40,7 +43,7 @@ class Agent(Base):
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     display_name: Mapped[str] = mapped_column(String(120))
-    runtime: Mapped[str] = mapped_column(String(20), default="ide_panel")
+    runtime: Mapped[str] = mapped_column(String(20), default=DEFAULT_AGENT_RUNTIME, index=True)
     ide: Mapped[str] = mapped_column(String(40), default="")
     model: Mapped[str] = mapped_column(String(120), default="")
     capabilities: Mapped[list] = mapped_column(JSON, default=list)

@@ -1,6 +1,6 @@
 # ADR-010: Frontend Stack Consolidation (React + TypeScript + Vite)
 
-Status: Accepted (Supersedes ADR-005)
+Status: Accepted (Supersedes ADR-005; extended for Tauri v2 Desktop IDE by ADR-013)
 
 ## Context
 

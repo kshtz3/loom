@@ -1,6 +1,6 @@
 # ADR-011: Zero External IDE Integrations and MCP-Only External Access
 
-Status: Accepted
+Status: Accepted (Amended for first-party human-supervised Desktop IDE by ADR-013)
 
 ## Context
 

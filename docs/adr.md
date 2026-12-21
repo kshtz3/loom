@@ -18,5 +18,6 @@ ADRs live in `.agents/adr/`. Each states context, decision, alternatives, licens
 | [ADR-010](../.agents/adr/ADR-010-frontend-stack-consolidation.md) | Frontend stack consolidation (React + TypeScript + Vite + authenticated SSE) |
 | [ADR-011](../.agents/adr/ADR-011-zero-external-ide-mcp-only.md) | Zero external IDE integrations, M12 retirement, and MCP-only external access |
 | [ADR-012](../.agents/adr/ADR-012-credential-scoped-execution-cells-and-cetusguard.md) | Credential-scoped execution cells and CetusGuard socket hardening |
+| [ADR-013](../.agents/adr/ADR-013-standalone-desktop-ide.md) | Standalone cross-platform Desktop IDE (Tauri v2 + Monaco + xterm.js, amends ADR-011) |
 
 Back to the [index](INDEX.md).

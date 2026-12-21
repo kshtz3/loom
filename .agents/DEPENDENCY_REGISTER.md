@@ -70,5 +70,9 @@ Every direct dependency of every Loom service and the console has one row here. 
 | @xterm/xterm | 6.0.0 | MIT | Cross-platform terminal emulator for loom-console and loom-desktop PTY (ADR-013) | adopt |
 | @xterm/addon-fit | 0.11.0 | MIT | Responsive terminal fit addon for @xterm/xterm (ADR-013) | adopt |
 | tauri | 2.0.0 | Apache-2.0 | Cross-platform desktop shell for loom-desktop (dual MIT/Apache-2.0, ADR-013) | adopt |
+| tauri-build | 2.0.0 | Apache-2.0 | Tauri v2 build script crate for loom-desktop (dual MIT/Apache-2.0, ADR-013) | adopt |
 | portable-pty | 0.8.0 | MIT | Cross-OS PTY session host in loom-desktop Rust core (ADR-013) | adopt |
 | keyring | 3.0.0 | MIT | OS keychain credential storage in loom-desktop Rust core (ADR-013) | adopt |
+| serde | 1.0 | MIT | Serialization framework for loom-desktop Tauri IPC payloads (dual MIT/Apache-2.0, ADR-013) | adopt |
+| serde_json | 1.0 | MIT | JSON serialization for loom-desktop Tauri IPC payloads (dual MIT/Apache-2.0, ADR-013) | adopt |
+| tokio | 1.0 | MIT | Async runtime and sync primitives for loom-desktop Tauri host (ADR-013) | adopt |

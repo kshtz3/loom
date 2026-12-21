@@ -1397,6 +1397,29 @@ Ordering principles:
     - _Prerequisites: 22.1, 22.3, 22.4, 22.5_
     - _Requirements: 41.1, 41.3, 42.3_
 
+- [ ] 23. M22: Standalone AI-First Desktop IDE & Multi-Agent Loop (ADR-013)
+  - [x] 23.1 Ratify `ADR-013`, register `loom-desktop` and Monaco/XTerm/Cargo deps in `hygiene/limits.toml` and `DEPENDENCY_REGISTER.md` (Wave 0)
+    - Document `style-src 'self' 'unsafe-inline'` CSP exception, external `LOOM_MCP_TOOL_PINS`, unified `POST /api/audit/desktop-event`, `LOOM_QUARANTINED_EXPLORER=true`, and cross-OS detached vs helper elevation model
+    - _Requirements: 40.3, 39.4_
+  - [x] 23.2 Add Postgres ORM models and linear Alembic migration `0025` for IDE sessions, workspace tabs, terminal audit logs, and agent group threads (Wave 1)
+    - _Prerequisites: 23.1_
+    - _Requirements: 36.2, 27.6_
+  - [x] 23.3 Freeze Tauri IPC Channel contracts, Rust-proxied token custody, multiplexed `/api/events/stream` schema, and window capabilities (Wave 1.5)
+    - _Prerequisites: 23.2_
+    - _Requirements: 18.8, 37.4_
+  - [ ] 23.4 Upgrade backend multi-agent loop (`loop_handlers`, `FourGateVerifier`, `MergeQueue`), `loom-gateway` streaming/JWT/audit, `loom-mcp` unified inbox/scope/pins, and `loom-agent` MCP tool loop (Wave 2)
+    - _Prerequisites: 23.3_
+    - _Requirements: 16.5, 16.8, 18.8_
+  - [ ] 23.5 Harden `loom-desktop` Rust host (`pty.rs` Channel + reaping + env_clear, `elevation.rs` zero-interpolation OS elevation, `keychain.rs` custody, `"main"` vs `"preview"` capabilities) (Wave 3)
+    - _Prerequisites: 23.3_
+    - _Requirements: 27.6, 28.3_
+  - [ ] 23.6 Unify `loom-console` into the 5-region keep-alive IDE shell hosting all 18 views, Monaco Code/Diff, multi-tab PTY, Bottom Drawer, and Right Dock (Wave 4)
+    - _Prerequisites: 23.3_
+    - _Requirements: 37.4_
+  - [ ] 23.7 Run Wave 5 adversarial isolation tests, cross-OS CI/Windows Rust checks, `hygiene.run_all`, and 4-gate closure (Wave 5)
+    - _Prerequisites: 23.4, 23.5, 23.6_
+    - _Requirements: 41.1, 41.3_
+
 ## Notes
 
 - Tasks marked with `*` are optional test sub-tasks and can be skipped for a faster MVP, but every correctness property from the design (Properties 1 to 16, plus Property 17 added for the IDE tool catalog) has its own property-test sub-task.
