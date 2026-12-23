@@ -4,7 +4,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from lib.db import get_db
@@ -65,6 +65,21 @@ class WorkspaceCandidateOut(BaseModel):
 
 class BrowseWorkspacesOut(BaseModel):
     workspaces: list[WorkspaceCandidateOut]
+
+
+class OpenLocalProjectIn(BaseModel):
+    """Request body to open or register a local workspace directory."""
+
+    path: str = Field(min_length=1, max_length=500)
+    name: str | None = Field(default=None, max_length=160)
+
+
+class OpenLocalProjectOut(BaseModel):
+    """Project record and live readiness returned after opening a local workspace."""
+
+    project: dict[str, Any]
+    readiness: dict[str, Any]
+    created: bool
 
 
 class ProjectReadinessOut(BaseModel):
@@ -272,6 +287,20 @@ def browse_workspaces() -> dict[str, list[dict[str, Any]]]:
         workspaces.extend(_collect_project_dirs(children, dedicated, seen_paths))
     workspaces.sort(key=lambda item: (0 if item["kind"] == "code-workspace" else 1, item["name"].lower(), item["path"]))
     return {"workspaces": workspaces}
+
+
+@router.post(
+    "/open-local",
+    response_model=OpenLocalProjectOut,
+    summary="Open or register a local workspace directory as a project",
+)
+def open_local_project(
+    body: OpenLocalProjectIn,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Match an existing project by normalized root_path or create one with a unique slug id."""
+    return projects.open_local(db, body.path, name=body.name, actor=_actor(request))
 
 
 @router.get("/{project_id}", summary="Read one project")

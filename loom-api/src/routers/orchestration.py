@@ -9,10 +9,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from lib.db import get_db, session_scope
+from lib.exceptions import OrchestratorUnavailable
 from lib.schemas import ChatIn
 from lib.timeutil import utcnow
 from models.comms import Decision
-from orchestrator import capacity, chat, dispatcher, llm, loop_engine, policy, watchdog
+from orchestrator import capacity, chat, dispatcher, llm, llm_fallback, loop_engine, policy, watchdog, workflows
 from scheduler import engine
 from services import settings_store, system
 from services.serialize import decision_json
@@ -87,6 +88,48 @@ class DispatchOut(BaseModel):
     dispatched_at: str
 
 
+class ProvidersOut(BaseModel):
+    """Available AI providers catalog with active model and provider hint."""
+
+    providers: list[dict[str, Any]]
+    active_model: str
+    active_provider: str
+
+
+class WorkflowSaveIn(BaseModel):
+    """Request body to create or update a custom orchestrator workflow playbook."""
+
+    id: str | None = Field(default=None, max_length=64)
+    workflow_id: str | None = Field(default=None, max_length=64)
+    project_id: str | None = Field(default=None, max_length=64)
+    name: str = Field(min_length=1, max_length=160)
+    description: str = Field(default="", max_length=1000)
+    slash_command: str = Field(default="", max_length=64)
+    steps: list[str] = Field(default_factory=list, max_length=20)
+    prompt_template: str = Field(default="", max_length=16000)
+    mode: str = Field(default="agent", max_length=24, pattern="^(ask|plan|agent|swarm|spec)$")
+
+
+class WorkflowRunIn(BaseModel):
+    """Request body to expand and execute a workflow through orchestrator chat."""
+
+    project_id: str | None = Field(default=None, max_length=64)
+    input: str = Field(default="", max_length=8000)
+    provider: str | None = Field(default=None, max_length=60)
+    model: str | None = Field(default=None, max_length=200)
+    mode: str | None = Field(default=None, max_length=24, pattern="^(ask|plan|agent|swarm|spec)$")
+    reasoning_effort: str | None = Field(default=None, max_length=16, pattern="^(low|medium|high|xhigh)$")
+    temperature: float = Field(default=0.35, ge=0.0, le=2.0)
+    max_tokens: int = Field(default=4096, ge=64, le=32768)
+
+
+class WorkflowDeleteOut(BaseModel):
+    """Result of deleting a custom workflow playbook."""
+
+    deleted: bool
+    workflow_id: str
+
+
 def _actor(request: Request) -> str:
     principal = getattr(request.state, "principal", None)
     return principal.user_id if principal is not None else "operator"
@@ -115,13 +158,139 @@ def orchestrator_status(db: Session = Depends(get_db)) -> dict[str, Any]:
     }
 
 
+def _remote_provider_models(db: Session, project_id: str | None = None) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    for entry in llm_fallback.provider_catalog(db, project_id):
+        if entry["id"] == "ollama" or not entry.get("configured"):
+            continue
+        for model_name in entry.get("models", []):
+            items.append({
+                "name": model_name,
+                "size": 0,
+                "family": entry["id"],
+                "parameters": "",
+                "provider": entry["id"],
+                "label": entry.get("label", entry["id"]),
+                "supports_reasoning": bool(entry.get("supports_reasoning")),
+            })
+    return items
+
+
+def _active_provider(catalog: list[dict[str, Any]], active_model: str) -> str:
+    for entry in catalog:
+        if entry.get("configured") and active_model in entry.get("models", []):
+            return str(entry["id"])
+    for entry in catalog:
+        if entry["id"] != "ollama" and entry.get("configured"):
+            return str(entry["id"])
+    return "ollama"
+
+
 @router.get(
     "/models",
     response_model=list[DynamicDictOut],
     summary="List available orchestrator models",
 )
-def models() -> list[dict[str, Any]]:
-    return llm.list_models()
+def models(project_id: str | None = None, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    try:
+        return llm.list_models()
+    except OrchestratorUnavailable:
+        return _remote_provider_models(db, project_id)
+
+
+@router.get(
+    "/providers",
+    response_model=ProvidersOut,
+    summary="List configured AI providers and active model selection",
+)
+def providers(project_id: str | None = None, db: Session = Depends(get_db)) -> dict[str, Any]:
+    catalog = llm_fallback.provider_catalog(db, project_id)
+    active_model = str(settings_store.get(db, "orchestrator_model"))
+    return {
+        "providers": catalog,
+        "active_model": active_model,
+        "active_provider": _active_provider(catalog, active_model),
+    }
+
+
+@router.get(
+    "/workflows",
+    response_model=list[DynamicDictOut],
+    summary="List built-in, workspace, and custom workflows",
+)
+def list_workflows(project_id: str | None = None, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    return workflows.list_workflows(db, project_id)
+
+
+@router.post(
+    "/workflows",
+    response_model=DynamicDictOut,
+    summary="Create or update a custom workflow playbook",
+)
+def save_workflow(
+    body: WorkflowSaveIn,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    wf_id = (body.id or body.workflow_id or body.name).strip()
+    return workflows.save_workflow(
+        db,
+        body.project_id,
+        workflow_id=wf_id,
+        name=body.name,
+        description=body.description,
+        slash_command=body.slash_command,
+        steps=body.steps,
+        prompt_template=body.prompt_template,
+        mode=body.mode,
+        actor=_actor(request),
+    )
+
+
+@router.delete(
+    "/workflows/{workflow_id}",
+    response_model=WorkflowDeleteOut,
+    summary="Delete a custom workflow playbook",
+)
+def delete_workflow(
+    workflow_id: str,
+    request: Request,
+    project_id: str | None = None,
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    deleted = workflows.delete_workflow(db, project_id, workflow_id, actor=_actor(request))
+    return {"deleted": deleted, "workflow_id": workflow_id}
+
+
+def _run_workflow(workflow_id: str, body: WorkflowRunIn) -> dict[str, Any]:
+    with session_scope() as db:
+        wf = workflows.get_workflow(db, body.project_id, workflow_id)
+        user_input = body.input.strip() or str(wf.get("name") or workflow_id)
+        mode = body.mode or str(wf.get("mode") or "agent")
+        return chat.reply(
+            db,
+            body.project_id,
+            user_input,
+            provider=body.provider,
+            model=body.model,
+            mode=mode,
+            reasoning_effort=body.reasoning_effort,
+            temperature=body.temperature,
+            max_tokens=body.max_tokens,
+            workflow_id=wf["id"],
+        )
+
+
+@router.post(
+    "/workflows/{workflow_id}/run",
+    response_model=DynamicDictOut,
+    summary="Expand and execute a workflow through orchestrator chat",
+)
+async def run_workflow(
+    workflow_id: str,
+    body: WorkflowRunIn = Body(default_factory=WorkflowRunIn),
+) -> dict[str, Any]:
+    return await asyncio.to_thread(_run_workflow, workflow_id, body)
 
 
 @router.get(
@@ -135,7 +304,22 @@ def chat_history(project_id: str | None = None, db: Session = Depends(get_db)) -
 
 def _chat(body: ChatIn) -> dict[str, Any]:
     with session_scope() as db:
-        return chat.reply(db, body.project_id, body.message)
+        return chat.reply(
+            db,
+            body.project_id,
+            body.message,
+            provider=body.provider,
+            model=body.model,
+            mode=body.mode,
+            reasoning_effort=body.reasoning_effort,
+            temperature=body.temperature,
+            max_tokens=body.max_tokens,
+            workflow_id=body.workflow_id,
+            thread_id=body.thread_id,
+            mentions=body.mentions,
+            attachments=body.attachments,
+            ai_settings=body.ai_settings,
+        )
 
 
 @router.post(

@@ -79,6 +79,7 @@ class CompletionRequest:
     temperature: float | None = None
     response_schema: dict[str, Any] | None = None
     tools: tuple[dict[str, Any], ...] = field(default_factory=tuple)
+    reasoning_effort: str | None = None
 
 
 @dataclass(frozen=True)

@@ -46,6 +46,7 @@ class CompleteBody(CallBody):
     messages: list[MessageBody] = Field(min_length=1)
     max_tokens: int | None = Field(default=None, gt=0)
     temperature: float | None = Field(default=None, ge=0)
+    reasoning_effort: str | None = Field(default=None, max_length=16)
     response_schema: dict[str, Any] | None = None
     tools: list[dict[str, Any]] = Field(default_factory=list)
     preference: PreferenceBody | None = None
@@ -72,7 +73,8 @@ def _context(body: CallBody) -> CallContext:
 def _completion_request(body: CompleteBody) -> CompletionRequest:
     return CompletionRequest(
         model="", messages=tuple(Message(m.role, m.content) for m in body.messages), max_tokens=body.max_tokens,
-        temperature=body.temperature, response_schema=body.response_schema, tools=tuple(body.tools))
+        temperature=body.temperature, reasoning_effort=body.reasoning_effort,
+        response_schema=body.response_schema, tools=tuple(body.tools))
 
 
 def _usage(usage: Usage | None) -> dict | None:

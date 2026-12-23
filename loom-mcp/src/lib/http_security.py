@@ -14,6 +14,7 @@ from lib.auth import (
     verify_caller_token,
 )
 from lib.errors import AuthenticationError, RateLimitExceededError, error_envelope
+from lib.oauth_routes import PUBLIC_OAUTH_ROUTES
 from lib.telemetry import reset_traceparent, set_traceparent
 
 ASGIApp = Callable[[dict[str, Any], Callable[..., Awaitable[Any]], Callable[..., Awaitable[Any]]], Awaitable[None]]
@@ -27,6 +28,12 @@ def _decode_headers(raw_headers: Iterable[tuple[bytes, bytes]]) -> dict[str, str
         name = raw_name.decode("latin-1").lower()
         decoded[name] = raw_value.decode("latin-1")
     return decoded
+
+
+def _is_public_oauth_request(scope: Mapping[str, Any]) -> bool:
+    method = str(scope.get("method", "")).upper()
+    raw_path = str(scope.get("path", ""))
+    return (method, raw_path) in PUBLIC_OAUTH_ROUTES
 
 
 def _strip_auth_raw_headers(raw_headers: Iterable[tuple[bytes, bytes]]) -> list[tuple[bytes, bytes]]:
@@ -78,6 +85,29 @@ class StreamableHTTPSecurityMiddleware:
         self._tool_group_lookup = tool_group_lookup
         self._api_verifier = api_verifier
 
+    async def _forward_public_oauth(
+        self,
+        scope: dict[str, Any],
+        receive: Callable[..., Awaitable[Any]],
+        send: Callable[..., Awaitable[Any]],
+    ) -> None:
+        try:
+            reject_query_token(scope.get("query_string", b""))
+        except AuthenticationError as err:
+            www_auth = build_www_authenticate_header(self._resource_metadata_url, error="invalid_token")
+            await _send_json_error(
+                send,
+                401,
+                err.code,
+                err.message,
+                field=err.field,
+                extra_headers={"www-authenticate": www_auth},
+            )
+            return
+        sanitized_scope = dict(scope)
+        sanitized_scope["headers"] = _strip_auth_raw_headers(scope.get("headers", ()))
+        await self._app(sanitized_scope, receive, send)
+
     def _authenticate(self, scope: dict[str, Any], headers: dict[str, str]) -> CallerIdentity:
         reject_query_token(scope.get("query_string", b""))
         token = extract_bearer_token(headers)
@@ -109,6 +139,10 @@ class StreamableHTTPSecurityMiddleware:
         headers = _decode_headers(scope.get("headers", ()))
         if not validate_origin(headers.get("origin"), self._allowed_origins):
             await _send_json_error(send, 403, "forbidden", "Untrusted or invalid Origin header", field="origin")
+            return
+
+        if _is_public_oauth_request(scope):
+            await self._forward_public_oauth(scope, receive, send)
             return
 
         try:

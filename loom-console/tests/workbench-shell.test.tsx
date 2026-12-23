@@ -9,9 +9,32 @@ const monacoMock = vi.hoisted(() => ({
 
 vi.mock("monaco-editor", () => monacoMock.monacoObj);
 vi.mock("@monaco-editor/react", () => ({
-  default: ({ path, value, language }: { path?: string; value?: string; language?: string }) => (
-    <div data-testid="monaco-editor" data-path={path} data-language={language}>
-      {value}
+  default: ({
+    path,
+    value,
+    language,
+    options,
+    onChange,
+  }: {
+    path?: string;
+    value?: string;
+    language?: string;
+    options?: { readOnly?: boolean };
+    onChange?: (next: string) => void;
+  }) => (
+    <div
+      data-testid="monaco-editor"
+      data-path={path}
+      data-language={language}
+      data-readonly={String(Boolean(options?.readOnly))}
+    >
+      <span>{value}</span>
+      <input
+        aria-label="Mock editor buffer"
+        value={value ?? ""}
+        readOnly={Boolean(options?.readOnly)}
+        onChange={(e) => onChange?.(e.target.value)}
+      />
     </div>
   ),
   DiffEditor: ({ original, modified, language }: { original?: string; modified?: string; language?: string }) => (
@@ -37,10 +60,13 @@ import {
   STREAM_TOPICS,
 } from "../src/core/store.ts";
 import {
+  getWorkbenchState,
   openFileTab,
   resetWorkbenchState,
   selectActivitySection,
+  setAiModelSelection,
   setBottomTab,
+  setEditorCursor,
   setRightTab,
 } from "../src/core/workbench-store.ts";
 import { ROUTES } from "../src/routes.ts";
@@ -369,5 +395,199 @@ describe("5-Region AIDE Workbench Shell, Atlas Explorer, Topology & Voice Bar", 
     expect(ptt.disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: /Enable spoken replies/i }));
     expect(onToggleTts).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Task 24.4 Antigravity Titlebar, Collapsible Explorer, Editable Save & Status Bar", () => {
+  it("renders single IDE menu bar, keyboard panel toggles, and custom desktop window controls", async () => {
+    const invoke = vi.fn(async (cmd: string) => {
+      if (cmd === "plugin:window|is_maximized") return false;
+      if (cmd === "workspace_pick_folder") return "d:/work/demo";
+      if (cmd === "workspace_list_dir") {
+        return [{ name: "main.ts", path: "main.ts", is_dir: false, size: 120 }];
+      }
+      if (cmd === "workspace_read_file") {
+        return { path: "main.ts", content: "export function greet() { return 1; }" };
+      }
+      if (cmd === "workspace_write_file") return null;
+      return null;
+    });
+    (window as unknown as { __TAURI_INTERNALS__: { invoke: typeof invoke } }).__TAURI_INTERNALS__ = { invoke };
+
+    const { container } = render(
+      <AppShell activePath="/command">
+        <div>Main Surface</div>
+      </AppShell>,
+    );
+
+    // Right AI Chat dock is open by default on launch
+    expect(getWorkbenchState().rightOpen).toBe(true);
+
+    // Single IDE menu bar with 7 menus
+    for (const label of ["File", "Edit", "View", "Go", "Run", "Terminal", "Help"]) {
+      expect(screen.getByRole("menuitem", { name: label })).toBeTruthy();
+    }
+
+    // Open File dropdown and verify items
+    fireEvent.click(screen.getByRole("menuitem", { name: "File" }));
+    expect(screen.getByRole("menuitem", { name: /Open Folder/i })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /Save/i })).toBeTruthy();
+
+    // Custom desktop window controls invoke Tauri plugin:window commands
+    fireEvent.click(screen.getByRole("button", { name: "Minimize window" }));
+    fireEvent.click(screen.getByRole("button", { name: "Maximize window" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close window" }));
+    await waitFor(() => {
+      expect(invoke).toHaveBeenCalledWith("plugin:window|minimize");
+      expect(invoke).toHaveBeenCalledWith("plugin:window|toggle_maximize");
+      expect(invoke).toHaveBeenCalledWith("plugin:window|close");
+    });
+
+    // Global keyboard shortcuts toggle Left, Bottom, and Right panels
+    const leftBefore = getWorkbenchState().leftOpen;
+    fireEvent.keyDown(window, { key: "b", ctrlKey: true });
+    expect(getWorkbenchState().leftOpen).toBe(!leftBefore);
+
+    const bottomBefore = getWorkbenchState().bottomOpen;
+    fireEvent.keyDown(window, { key: "j", ctrlKey: true });
+    expect(getWorkbenchState().bottomOpen).toBe(!bottomBefore);
+
+    const rightBefore = getWorkbenchState().rightOpen;
+    fireEvent.keyDown(window, { key: "b", ctrlKey: true, altKey: true });
+    expect(getWorkbenchState().rightOpen).toBe(!rightBefore);
+
+    // Open local folder via Explorer toolbar and edit + save file via workspace_write_file
+    act(() => {
+      selectActivitySection("explorer");
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Open Folder..." }));
+    await waitFor(() => {
+      expect(invoke).toHaveBeenCalledWith("workspace_pick_folder");
+      expect(screen.getByText("main.ts")).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByTitle("main.ts"));
+    await waitFor(() => {
+      expect(screen.getByTestId("monaco-editor").getAttribute("data-readonly")).toBe("false");
+    });
+
+    const buf = screen.getByLabelText("Mock editor buffer");
+    fireEvent.change(buf, { target: { value: "export function greet() { return 2; }" } });
+    fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+    await waitFor(() => {
+      expect(invoke).toHaveBeenCalledWith("workspace_write_file", {
+        root: "d:/work/demo",
+        rel_path: "main.ts",
+        content: "export function greet() { return 2; }",
+      });
+    });
+
+    expect(container.innerHTML).not.toContain("style=");
+  });
+
+  it("supports collapsible folder tree, active-file outline, timeline commits, editable API Save & status bar metadata", async () => {
+    const writes: { url: string; method: string; body: unknown }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (init?.method === "PUT" && url.includes("/files/content")) {
+          writes.push({
+            url,
+            method: "PUT",
+            body: init.body ? JSON.parse(String(init.body)) : null,
+          });
+          return jsonOk({ project_id: "proj-1", path: "src/app.tsx", size: 48 });
+        }
+        if (url.includes("/files/map")) {
+          return jsonOk({
+            cache_hit: false,
+            files: [
+              { path: "src/app.tsx", name: "app.tsx", ext: ".tsx", size: 420 },
+              { path: "docs/guide.md", name: "guide.md", ext: ".md", size: 120 },
+            ],
+            symbols: [],
+          });
+        }
+        if (url.includes("/files/content")) {
+          return jsonOk({ content: "export function AlphaView() {\n  return null;\n}\n" });
+        }
+        if (url.includes("/git/status")) {
+          return jsonOk({ branch: "feat/ide-shell", staged: [], unstaged: ["src/app.tsx"], untracked: [] });
+        }
+        if (url.includes("/git/commits")) {
+          return jsonOk([{ sha: "abcdef123456", author: "dev", timestamp: new Date().toISOString(), subject: "Polish titlebar" }]);
+        }
+        return jsonOk([]);
+      }),
+    );
+
+    const { container } = render(
+      <AppShell activePath="/command">
+        <div>Home</div>
+      </AppShell>,
+    );
+
+    act(() => {
+      selectActivitySection("explorer");
+      setAiModelSelection("nvidia", "nvidia/nemotron-3.5-super-vl-120b");
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("app.tsx")).toBeTruthy();
+      expect(screen.getByText("guide.md")).toBeTruthy();
+    });
+
+    // Git modified badge appears on unstaged file
+    expect(screen.getByLabelText("Git status M")).toBeTruthy();
+
+    // Collapse All hides nested files until expanded again
+    fireEvent.click(screen.getByRole("button", { name: "Collapse All" }));
+    expect(screen.queryByText("app.tsx")).toBeNull();
+    fireEvent.click(screen.getByTitle("src"));
+    expect(screen.getByText("app.tsx")).toBeTruthy();
+
+    // Open Timeline accordion and verify real commit from /git/commits
+    fireEvent.click(screen.getByRole("button", { name: /TIMELINE/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Polish titlebar")).toBeTruthy();
+    });
+
+    // Open file editable, verify breadcrumbs + Outline + Status Bar metadata
+    fireEvent.click(screen.getByTitle("src/app.tsx"));
+    await waitFor(() => {
+      expect(screen.getByLabelText("Editor breadcrumbs")).toBeTruthy();
+      expect(screen.getByText("AlphaView")).toBeTruthy();
+    });
+
+    act(() => {
+      setEditorCursor(3, 14);
+    });
+
+    const statusBar = screen.getByRole("contentinfo", { name: "IDE Status Bar" });
+    expect(statusBar.textContent).toContain("Ln 3, Col 14");
+    expect(statusBar.textContent).toContain("UTF-8");
+    expect(statusBar.textContent).toContain("LF");
+    expect(statusBar.textContent).toContain("typescript");
+    expect(statusBar.textContent).toContain("feat/ide-shell");
+    expect(statusBar.textContent).toContain("nvidia: nvidia/nemotron-3.5-super-vl-120b");
+
+    // Edit and click Save (Ctrl+S) in breadcrumbs
+    fireEvent.change(screen.getByLabelText("Mock editor buffer"), {
+      target: { value: "export function AlphaView() { return 1; }" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save app.tsx" }));
+    await waitFor(() => {
+      expect(writes).toHaveLength(1);
+      expect(writes[0]).toEqual({
+        url: "/api/projects/proj-1/files/content",
+        method: "PUT",
+        body: { path: "src/app.tsx", content: "export function AlphaView() { return 1; }" },
+      });
+    });
+
+    // Dirty indicator cleared after save
+    expect(screen.queryByRole("button", { name: "Save app.tsx" })).toBeNull();
+    expect(container.innerHTML).not.toContain("style=");
   });
 });

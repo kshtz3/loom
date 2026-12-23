@@ -17,12 +17,20 @@ class CredentialIn(BaseModel):
     request_limit: int | None = Field(default=None, ge=1, le=2_000_000_000)
     token_limit: int | None = Field(default=None, ge=1)
     budget_cents: int | None = Field(default=None, ge=0, le=2_000_000_000)
+    rpm_limit: int | None = Field(default=None, ge=1, le=10_000_000)
+    tpm_limit: int | None = Field(default=None, ge=1)
+    daily_cost_micro: int | None = Field(default=None, ge=0)
+    allowed_roles: list[str] | None = Field(default=None, max_length=64)
 
 
 class LimitsPatch(BaseModel):
     request_limit: int | None = Field(default=None, ge=1, le=2_000_000_000)
     token_limit: int | None = Field(default=None, ge=1)
     budget_cents: int | None = Field(default=None, ge=0, le=2_000_000_000)
+    rpm_limit: int | None = Field(default=None, ge=1, le=10_000_000)
+    tpm_limit: int | None = Field(default=None, ge=1)
+    daily_cost_micro: int | None = Field(default=None, ge=0)
+    allowed_roles: list[str] | None = Field(default=None, max_length=64)
 
 
 class SecretIn(BaseModel):
@@ -49,6 +57,10 @@ class CredentialOut(BaseModel):
     request_limit: int | None
     token_limit: int | None
     budget_cents: int | None
+    rpm_limit: int | None = None
+    tpm_limit: int | None = None
+    daily_cost_micro: int | None = None
+    allowed_roles: list[str] | None = None
     created_at: str | None
 
 
@@ -99,7 +111,17 @@ def _actor(request: Request) -> str | None:
 @router.post("/api/credentials", response_model=CredentialOut, status_code=201,
              summary="Create an encrypted credential")
 def create_credential(body: CredentialIn, request: Request, db: Session = Depends(get_db)) -> dict:
-    limits = body.model_dump(include={"request_limit", "token_limit", "budget_cents"})
+    limits = body.model_dump(
+        include={
+            "request_limit",
+            "token_limit",
+            "budget_cents",
+            "rpm_limit",
+            "tpm_limit",
+            "daily_cost_micro",
+            "allowed_roles",
+        }
+    )
     return service.create_credential(db, body.provider, body.secret, limits, _actor(request))
 
 

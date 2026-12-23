@@ -159,10 +159,11 @@ describe("SystemStatusPill and consolidated navigation", () => {
     });
     const pillBtn = screen.getByRole("button", { name: /System:\s*Healthy/i });
     expect(pillBtn.className).toContain("good");
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(pillBtn.closest(".status-wrap")?.querySelector('[role="status"]')).toBeNull();
 
     fireEvent.click(pillBtn);
-    const popover = screen.getByRole("status");
+    const popover = pillBtn.closest(".status-wrap")?.querySelector('[role="status"]') as HTMLElement;
+    expect(popover).toBeTruthy();
     expect(popover.textContent).toContain("API");
     expect(popover.textContent).toContain("Database");
     expect(popover.textContent).toContain("Ollama");
@@ -248,7 +249,7 @@ describe("Read-only IdeWorkbenchView", () => {
     });
 
     expect(screen.getByText("Read-only")).toBeTruthy();
-    expect(container.querySelector("textarea:not(.chat-input)")).toBeNull();
+    expect(container.querySelector("textarea:not(.chat-input):not(.chat-composer-textarea)")).toBeNull();
     expect(screen.queryByRole("button", { name: /save/i })).toBeNull();
   });
 });

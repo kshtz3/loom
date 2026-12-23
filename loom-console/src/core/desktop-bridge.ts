@@ -61,6 +61,19 @@ export interface AtlasScanResult {
   symbols: AtlasSymbolEntry[];
 }
 
+export interface WorkspaceDirEntry {
+  name: string;
+  path: string;
+  is_dir: boolean;
+  size?: number;
+}
+
+export interface WorkspaceFileContent {
+  path: string;
+  content: string;
+  size?: number;
+}
+
 interface TauriInternals {
   invoke: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
   transformCallback?: (callback: (msg: unknown) => void, once?: boolean) => number;
@@ -128,6 +141,124 @@ export async function getDesktopInfo(): Promise<DesktopInfo> {
     return { runtime: "web", os: "browser", arch: "web", admin_elevation_supported: false };
   }
   return tauri.invoke<DesktopInfo>("desktop_info");
+}
+
+export async function windowMinimize(): Promise<void> {
+  const tauri = getTauri();
+  if (!tauri) return;
+  try {
+    await tauri.invoke<void>("plugin:window|minimize");
+  } catch {
+    // Window plugin unavailable in non-framed host environments.
+  }
+}
+
+export async function windowToggleMaximize(): Promise<void> {
+  const tauri = getTauri();
+  if (!tauri) return;
+  try {
+    await tauri.invoke<void>("plugin:window|toggle_maximize");
+  } catch {
+    // Window plugin unavailable in non-framed host environments.
+  }
+}
+
+export async function windowClose(): Promise<void> {
+  const tauri = getTauri();
+  if (!tauri) return;
+  try {
+    await tauri.invoke<void>("plugin:window|close");
+  } catch {
+    // Window plugin unavailable in non-framed host environments.
+  }
+}
+
+export async function windowStartDragging(): Promise<void> {
+  const tauri = getTauri();
+  if (!tauri) return;
+  try {
+    await tauri.invoke<void>("plugin:window|start_dragging");
+  } catch {
+    // Ignore when dragging is unsupported.
+  }
+}
+
+export async function windowIsMaximized(): Promise<boolean> {
+  const tauri = getTauri();
+  if (!tauri) return false;
+  try {
+    return Boolean(await tauri.invoke<boolean>("plugin:window|is_maximized"));
+  } catch {
+    return false;
+  }
+}
+
+export async function workspacePickFolder(): Promise<string | null> {
+  const tauri = getTauri();
+  if (!tauri) return null;
+  const picked = await tauri.invoke<string | null>("workspace_pick_folder");
+  return typeof picked === "string" && picked.trim() ? picked.trim() : null;
+}
+
+export async function workspaceListDir(root: string, relPath?: string): Promise<WorkspaceDirEntry[]> {
+  const tauri = getTauri();
+  if (!tauri) return [];
+  const raw = await tauri.invoke<WorkspaceDirEntry[] | { entries?: WorkspaceDirEntry[] }>(
+    "workspace_list_dir",
+    { root, rel_path: relPath ?? null },
+  );
+  if (Array.isArray(raw)) return raw;
+  if (raw && Array.isArray(raw.entries)) return raw.entries;
+  return [];
+}
+
+export async function workspaceReadFile(root: string, relPath: string): Promise<WorkspaceFileContent> {
+  const tauri = getTauri();
+  if (!tauri) throw new Error("Local file read requires the AIDE Desktop app.");
+  const raw = await tauri.invoke<string | WorkspaceFileContent>("workspace_read_file", {
+    root,
+    rel_path: relPath,
+  });
+  if (typeof raw === "string") {
+    return { path: relPath, content: raw, size: raw.length };
+  }
+  return {
+    path: raw?.path || relPath,
+    content: typeof raw?.content === "string" ? raw.content : "",
+    size: typeof raw?.size === "number" ? raw.size : undefined,
+  };
+}
+
+export async function workspaceWriteFile(root: string, relPath: string, content: string): Promise<void> {
+  const tauri = getTauri();
+  if (!tauri) throw new Error("Local file write requires the AIDE Desktop app.");
+  await tauri.invoke<void>("workspace_write_file", { root, rel_path: relPath, content });
+}
+
+export async function workspaceCreateEntry(root: string, relPath: string, isDir: boolean): Promise<void> {
+  const tauri = getTauri();
+  if (!tauri) throw new Error("Local workspace creation requires the AIDE Desktop app.");
+  await tauri.invoke<void>("workspace_create_entry", { root, rel_path: relPath, is_dir: isDir });
+}
+
+export async function workspaceRenameEntry(
+  root: string,
+  oldRelPath: string,
+  newRelPath: string,
+): Promise<void> {
+  const tauri = getTauri();
+  if (!tauri) throw new Error("Local workspace rename requires the AIDE Desktop app.");
+  await tauri.invoke<void>("workspace_rename_entry", {
+    root,
+    old_rel_path: oldRelPath,
+    new_rel_path: newRelPath,
+  });
+}
+
+export async function workspaceDeleteEntry(root: string, relPath: string): Promise<void> {
+  const tauri = getTauri();
+  if (!tauri) throw new Error("Local workspace delete requires the AIDE Desktop app.");
+  await tauri.invoke<void>("workspace_delete_entry", { root, rel_path: relPath });
 }
 
 export async function spawnLocalPty(

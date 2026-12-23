@@ -5,8 +5,34 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from providers import anthropic, gemini, nvidia, ollama, openai, openai_compatible, openrouter
+from providers import (
+    anthropic,
+    gemini,
+    github_copilot,
+    kiro,
+    nvidia,
+    ollama,
+    openai,
+    openai_compatible,
+    openrouter,
+)
 from providers.base import Provider
+
+_PROVIDER_ALIASES: dict[str, str] = {
+    "copilot": github_copilot.NAME,
+    "github-copilot": github_copilot.NAME,
+    "github_copilot": github_copilot.NAME,
+    "google": "gemini",
+    "google-gemini": "gemini",
+    "google_gemini": "gemini",
+    "gemini": "gemini",
+}
+
+
+def normalize_provider_name(name: str) -> str:
+    """Normalize provider aliases to canonical gateway provider names."""
+    cleaned = name.strip().lower()
+    return _PROVIDER_ALIASES.get(cleaned, cleaned)
 
 
 @dataclass(frozen=True)
@@ -21,23 +47,36 @@ class ProviderCredential:
 
 
 def _build_remote(name: str, cred: ProviderCredential) -> Provider | None:
+    canonical = normalize_provider_name(name)
     url = {"base_url": cred.base_url} if cred.base_url else {}
-    if name == nvidia.NAME:
+    if canonical == nvidia.NAME:
         return nvidia.build(cred.api_key, **url)
-    if name == openai.NAME:
+    if canonical == openai.NAME:
         return openai.build(cred.api_key, **url)
-    if name == openrouter.NAME:
+    if canonical == openrouter.NAME:
         return openrouter.build(cred.api_key, **url)
-    if name == openai_compatible.NAME:
+    if canonical == github_copilot.NAME:
+        return github_copilot.build(cred.api_key, **url)
+    if canonical == kiro.NAME:
+        return kiro.build(cred.api_key, **url)
+    if canonical == openai_compatible.NAME:
         return openai_compatible.build(cred.base_url, cred.api_key)
-    if name == "anthropic":
+    if canonical == "anthropic":
         return anthropic.AnthropicProvider(cred.api_key, **url)
-    if name == "gemini":
+    if canonical == "gemini":
         return gemini.GeminiProvider(cred.api_key, **url)
     return None
 
 
-REMOTE_PROVIDERS = frozenset({nvidia.NAME, openai.NAME, openrouter.NAME, "anthropic", "gemini"})
+REMOTE_PROVIDERS = frozenset({
+    nvidia.NAME,
+    openai.NAME,
+    openrouter.NAME,
+    github_copilot.NAME,
+    kiro.NAME,
+    "anthropic",
+    "gemini",
+})
 
 
 def build_remote(name: str, cred: ProviderCredential) -> Provider | None:

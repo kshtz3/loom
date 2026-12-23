@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import Editor, { DiffEditor, loader } from "@monaco-editor/react";
 import * as monaco from "monaco-editor";
 
@@ -41,12 +42,28 @@ export function detectLanguage(path: string): string {
   return EXT_LANG[ext] || "plaintext";
 }
 
+interface MonacoEditorLike {
+  onDidChangeCursorPosition?: (
+    cb: (event: { position: { lineNumber: number; column: number } }) => void,
+  ) => { dispose: () => void };
+  addCommand?: (keybinding: number, handler: () => void) => unknown;
+  revealLineInCenter?: (lineNumber: number) => void;
+  setPosition?: (pos: { lineNumber: number; column: number }) => void;
+  focus?: () => void;
+}
+
 export interface MonacoCodePaneProps {
   path: string;
   value: string;
   readOnly?: boolean;
   height?: string;
+  language?: string;
+  theme?: "vs-dark" | "vs";
+  revealLine?: number;
+  revealNonce?: number;
   onChange?: (next: string) => void;
+  onCursorChange?: (line: number, col: number) => void;
+  onSaveShortcut?: () => void;
 }
 
 export function MonacoCodePane({
@@ -54,18 +71,65 @@ export function MonacoCodePane({
   value,
   readOnly = true,
   height = "460px",
+  language,
+  theme = "vs-dark",
+  revealLine,
+  revealNonce,
   onChange,
+  onCursorChange,
+  onSaveShortcut,
 }: MonacoCodePaneProps) {
   ensureLocalMonacoConfigured();
+  const editorRef = useRef<MonacoEditorLike | null>(null);
+  const cursorSubRef = useRef<{ dispose: () => void } | null>(null);
+  const saveRef = useRef(onSaveShortcut);
+  const cursorCbRef = useRef(onCursorChange);
+  saveRef.current = onSaveShortcut;
+  cursorCbRef.current = onCursorChange;
+
+  useEffect(() => {
+    return () => {
+      cursorSubRef.current?.dispose();
+      cursorSubRef.current = null;
+      editorRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!revealLine || revealLine < 1 || !editorRef.current) return;
+    editorRef.current.revealLineInCenter?.(revealLine);
+    editorRef.current.setPosition?.({ lineNumber: revealLine, column: 1 });
+    editorRef.current.focus?.();
+  }, [revealLine, revealNonce]);
+
+  const resolvedLang = language || detectLanguage(path);
+
   return (
     <div className="monaco-wrap" data-monaco-local="true" aria-label={`Code editor for ${path || "untitled"}`}>
       <Editor
         width="100%"
         height={height}
-        theme="vs-dark"
+        theme={theme}
         path={path || "preview.txt"}
-        language={detectLanguage(path)}
+        language={resolvedLang}
         value={value}
+        onMount={(editor) => {
+          const inst = editor as unknown as MonacoEditorLike;
+          editorRef.current = inst;
+          cursorSubRef.current?.dispose();
+          if (inst.onDidChangeCursorPosition) {
+            cursorSubRef.current = inst.onDidChangeCursorPosition((ev) => {
+              cursorCbRef.current?.(ev.position.lineNumber, ev.position.column);
+            });
+          }
+          const keyMod = (monaco as unknown as { KeyMod?: { CtrlCmd?: number }; KeyCode?: { KeyS?: number } }).KeyMod;
+          const keyCode = (monaco as unknown as { KeyCode?: { KeyS?: number } }).KeyCode;
+          if (inst.addCommand && keyMod?.CtrlCmd && keyCode?.KeyS) {
+            inst.addCommand(keyMod.CtrlCmd | keyCode.KeyS, () => {
+              saveRef.current?.();
+            });
+          }
+        }}
         onChange={(v) => {
           if (!readOnly && onChange && typeof v === "string") onChange(v);
         }}
@@ -87,6 +151,7 @@ export interface MonacoDiffPaneProps {
   modified: string;
   height?: string;
   readOnly?: boolean;
+  theme?: "vs-dark" | "vs";
 }
 
 export function MonacoDiffPane({
@@ -95,6 +160,7 @@ export function MonacoDiffPane({
   modified,
   height = "460px",
   readOnly = true,
+  theme = "vs-dark",
 }: MonacoDiffPaneProps) {
   ensureLocalMonacoConfigured();
   return (
@@ -102,7 +168,7 @@ export function MonacoDiffPane({
       <DiffEditor
         width="100%"
         height={height}
-        theme="vs-dark"
+        theme={theme}
         original={original}
         modified={modified}
         language={detectLanguage(path)}

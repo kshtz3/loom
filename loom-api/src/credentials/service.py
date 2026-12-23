@@ -4,6 +4,7 @@ Plaintext secrets exist only inside `create`, `replace_secret` and `rotate_encry
 function here returns, logs or audits a secret; views carry the masked form only.
 """
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -16,7 +17,15 @@ from models.credential import Credential, CredentialPool, CredentialPoolMember, 
 from models.project import Project
 from services import audit
 
-LIMIT_FIELDS = ("request_limit", "token_limit", "budget_cents")
+LIMIT_FIELDS = (
+    "request_limit",
+    "token_limit",
+    "budget_cents",
+    "rpm_limit",
+    "tpm_limit",
+    "daily_cost_micro",
+    "allowed_roles",
+)
 
 
 def usage_window(now: datetime | None = None) -> datetime:
@@ -28,9 +37,17 @@ def usage_window(now: datetime | None = None) -> datetime:
 def credential_view(row: Credential) -> dict:
     """API shape of a credential. The encrypted value is never included."""
     return {
-        "id": row.id, "provider": row.provider, "masked": row.masked_display,
-        "request_limit": row.request_limit, "token_limit": row.token_limit,
-        "budget_cents": row.budget_cents, "created_at": iso(row.created_at),
+        "id": row.id,
+        "provider": row.provider,
+        "masked": row.masked_display,
+        "request_limit": row.request_limit,
+        "token_limit": row.token_limit,
+        "budget_cents": row.budget_cents,
+        "rpm_limit": getattr(row, "rpm_limit", None),
+        "tpm_limit": getattr(row, "tpm_limit", None),
+        "daily_cost_micro": getattr(row, "daily_cost_micro", None),
+        "allowed_roles": getattr(row, "allowed_roles", None),
+        "created_at": iso(row.created_at),
     }
 
 
@@ -60,11 +77,11 @@ def get_pool(db: Session, pool_id: str) -> CredentialPool:
     return row
 
 
-def create_credential(db: Session, provider: str, secret: str, limits: dict[str, int | None],
+def create_credential(db: Session, provider: str, secret: str, limits: dict[str, Any],
                       actor: str | None = None) -> dict:
+    values = {name: limits.get(name) for name in LIMIT_FIELDS if hasattr(Credential, name)}
     row = Credential(id=new_id("cred"), provider=provider, encrypted_secret=crypto.encrypt(secret),
-                     masked_display=crypto.mask(secret),
-                     **{name: limits.get(name) for name in LIMIT_FIELDS})
+                     masked_display=crypto.mask(secret), **values)
     db.add(row)
     db.commit()
     _audit("credential.create", f"credential:{row.id} {row.masked_display}", actor)
@@ -75,12 +92,12 @@ def list_credentials(db: Session) -> list[dict]:
     return [credential_view(r) for r in db.scalars(select(Credential).order_by(Credential.created_at))]
 
 
-def update_limits(db: Session, credential_id: str, limits: dict[str, int | None],
+def update_limits(db: Session, credential_id: str, limits: dict[str, Any],
                   actor: str | None = None) -> dict:
     """Set the limits named in `limits`; a value of None clears that limit."""
     row = get_credential(db, credential_id)
     for name in LIMIT_FIELDS:
-        if name in limits:
+        if name in limits and hasattr(row, name):
             setattr(row, name, limits[name])
     db.commit()
     _audit("credential.update", f"credential:{row.id} {row.masked_display}", actor)
@@ -209,11 +226,16 @@ def select_for_pool(db: Session, pool_id: str, requirements: Requirements | None
 def project_candidates(db: Session, project_id: str, now: datetime | None = None) -> list[Candidate]:
     """Every credential bound to any pool of the project, as selector candidates. No other credential appears."""
     window = usage_window(now)
-    rows = db.scalars(select(Credential).join(CredentialPoolMember,
-                                              CredentialPoolMember.credential_id == Credential.id)
-                      .join(CredentialPool, CredentialPool.id == CredentialPoolMember.pool_id)
-                      .where(CredentialPool.project_id == project_id).distinct())
-    return [_candidate(db, r, window) for r in rows]
+    rows = db.scalars(
+        select(Credential)
+        .join(CredentialPoolMember, CredentialPoolMember.credential_id == Credential.id)
+        .join(CredentialPool, CredentialPool.id == CredentialPoolMember.pool_id)
+        .where(CredentialPool.project_id == project_id)
+    )
+    seen: dict[str, Credential] = {}
+    for row in rows:
+        seen.setdefault(row.id, row)
+    return [_candidate(db, r, window) for r in seen.values()]
 
 
 def rotate_encryption_key(db: Session, old_key: str, new_key: str, actor: str | None = None) -> int:

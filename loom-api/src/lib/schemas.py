@@ -137,8 +137,28 @@ class MessageIn(BaseModel):
 
 
 class ChatIn(BaseModel):
+    """Request body for sending a message to the AIDE Orchestrator."""
+
     message: str = Field(min_length=1, max_length=8000)
     project_id: str | None = None
+    provider: str | None = Field(default=None, max_length=60)
+    model: str | None = Field(default=None, max_length=200)
+    mode: str = Field(default="agent", max_length=24, pattern="^(ask|plan|agent|swarm|spec)$")
+    reasoning_effort: str | None = Field(default=None, max_length=16, pattern="^(low|medium|high|xhigh)$")
+    temperature: float = Field(default=0.35, ge=0.0, le=2.0)
+    max_tokens: int = Field(default=4096, ge=64, le=32768)
+    workflow_id: str | None = Field(default=None, max_length=64)
+    thread_id: str | None = Field(default=None, max_length=64)
+    mentions: list[str] = Field(default_factory=list, max_length=24)
+    attachments: list[dict[str, Any]] = Field(default_factory=list, max_length=12)
+    ai_settings: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("reasoning_effort", mode="before")
+    @classmethod
+    def _empty_effort_to_none(cls, value: Any) -> Any:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
 
 class JobPatch(BaseModel):

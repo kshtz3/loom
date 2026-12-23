@@ -107,8 +107,8 @@ def limits_from_credential(cred: Mapping[str, Any] | None) -> CellLimits:
     """Build Valkey CellLimits from credential metadata or Credential model attributes."""
     if not isinstance(cred, Mapping):
         return CellLimits()
-    rpm = int(cred.get("rpm") or cred.get("request_limit") or 0)
-    tpm = int(cred.get("tpm") or cred.get("token_limit") or 0)
+    rpm = int(cred.get("rpm_limit") or cred.get("rpm") or cred.get("request_limit") or 0)
+    tpm = int(cred.get("tpm_limit") or cred.get("tpm") or cred.get("token_limit") or 0)
     cost_micro = int(cred.get("daily_cost_micro") or 0)
     if cost_micro == 0 and cred.get("budget_cents") is not None:
         cost_micro = int(cred["budget_cents"]) * 10_000

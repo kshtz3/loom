@@ -1,4 +1,4 @@
-"""Ollama client with JSON-schema structured output."""
+"""Multi-provider and Ollama LLM client with JSON-schema output and reasoning capture."""
 import json
 import logging
 import time
@@ -23,6 +23,10 @@ class LLMResult:
     content: str
     latency_ms: int
     model: str
+    provider: str = ""
+    reasoning: str = ""
+    input_tokens: int = 0
+    output_tokens: int = 0
 
 
 def _base() -> str:
@@ -45,10 +49,41 @@ def _mark_ollama_down() -> None:
 
 
 def _try_fallback_chat(
-    messages: list[dict[str, str]], *, schema: dict[str, Any] | None,
-    temperature: float, timeout: float, project_id: str | None,
+    messages: list[dict[str, str]],
+    *,
+    schema: dict[str, Any] | None,
+    temperature: float,
+    timeout: float,
+    project_id: str | None,
+    provider: str | None = None,
+    model: str | None = None,
+    max_tokens: int = 4096,
+    reasoning_effort: str | None = None,
 ) -> LLMResult | None:
     try:
+        if provider:
+            out = llm_fallback.chat_detailed_via_credential(
+                messages,
+                schema=schema,
+                temperature=temperature,
+                timeout=timeout,
+                project_id=project_id,
+                provider=provider,
+                model=model,
+                max_tokens=max_tokens,
+                reasoning_effort=reasoning_effort,
+            )
+            if out is None:
+                return None
+            return LLMResult(
+                content=out.content,
+                latency_ms=out.latency_ms,
+                model=out.model,
+                provider=out.provider,
+                reasoning=out.reasoning,
+                input_tokens=out.input_tokens,
+                output_tokens=out.output_tokens,
+            )
         fallback = llm_fallback.chat_via_credential(
             messages, schema=schema, temperature=temperature, timeout=timeout, project_id=project_id,
         )
@@ -72,17 +107,15 @@ def _fallback_health(model: str) -> dict[str, Any] | None:
     }
 
 
-def chat(model: str, messages: list[dict[str, str]], *, schema: dict[str, Any] | None = None,
-         timeout: float = 600.0, num_ctx: int = 8192, temperature: float = 0.2,
-         project_id: str | None = None) -> LLMResult:
-    """One non-streaming chat completion. Refused with KillSwitchActive while a switch covers it."""
-    killswitch.require_open(project_id, None, "model call")
-    if _ollama_in_cooldown():
-        fb_result = _try_fallback_chat(
-            messages, schema=schema, temperature=temperature, timeout=min(timeout, 120.0), project_id=project_id,
-        )
-        if fb_result is not None:
-            return fb_result
+def _call_ollama(
+    model: str,
+    messages: list[dict[str, str]],
+    *,
+    schema: dict[str, Any] | None,
+    timeout: float,
+    num_ctx: int,
+    temperature: float,
+) -> LLMResult:
     payload: dict[str, Any] = {
         "model": model, "messages": messages, "stream": False, "keep_alive": "30m",
         "options": {"temperature": temperature, "num_ctx": num_ctx},
@@ -90,22 +123,72 @@ def chat(model: str, messages: list[dict[str, str]], *, schema: dict[str, Any] |
     if schema is not None:
         payload["format"] = schema
     started = time.monotonic()
+    response = httpx.post(f"{_base()}/api/chat", json=payload, timeout=httpx.Timeout(timeout, connect=3.0))
+    response.raise_for_status()
+    reset_ollama_cooldown()
+    raw = str(response.json().get("message", {}).get("content", ""))
+    cleaned, inline_think = llm_fallback._split_think(raw)
+    latency = int((time.monotonic() - started) * 1000)
+    logger.info("ollama chat model=%s latency_ms=%d chars=%d", model, latency, len(raw))
+    return LLMResult(
+        content=raw if schema is not None else cleaned,
+        latency_ms=latency,
+        model=model,
+        provider="ollama",
+        reasoning=inline_think,
+    )
+
+
+def chat(
+    model: str,
+    messages: list[dict[str, str]],
+    *,
+    schema: dict[str, Any] | None = None,
+    timeout: float = 600.0,
+    num_ctx: int = 8192,
+    temperature: float = 0.2,
+    project_id: str | None = None,
+    provider: str | None = None,
+    max_tokens: int = 4096,
+    reasoning_effort: str | None = None,
+) -> LLMResult:
+    """One chat completion. Explicit remote providers route directly; default uses Ollama then API fallback."""
+    killswitch.require_open(project_id, None, "model call")
+    canon = llm_fallback.canonical_provider(provider)
+    if canon and canon != "ollama":
+        explicit = _try_fallback_chat(
+            messages,
+            schema=schema,
+            temperature=temperature,
+            timeout=min(timeout, 120.0),
+            project_id=project_id,
+            provider=canon,
+            model=model,
+            max_tokens=max_tokens,
+            reasoning_effort=reasoning_effort,
+        )
+        if explicit is not None:
+            return explicit
+        raise OrchestratorUnavailable(f"No active API credential configured for provider '{canon}'")
+
+    if canon != "ollama" and _ollama_in_cooldown():
+        fb_result = _try_fallback_chat(
+            messages, schema=schema, temperature=temperature, timeout=min(timeout, 120.0), project_id=project_id,
+        )
+        if fb_result is not None:
+            return fb_result
     try:
-        response = httpx.post(f"{_base()}/api/chat", json=payload, timeout=httpx.Timeout(timeout, connect=3.0))
-        response.raise_for_status()
+        return _call_ollama(model, messages, schema=schema, timeout=timeout, num_ctx=num_ctx, temperature=temperature)
     except httpx.HTTPError as exc:
         _mark_ollama_down()
+        if canon == "ollama":
+            raise OrchestratorUnavailable(f"Ollama request failed: {exc}") from exc
         fb_result = _try_fallback_chat(
             messages, schema=schema, temperature=temperature, timeout=min(timeout, 120.0), project_id=project_id,
         )
         if fb_result is not None:
             return fb_result
         raise OrchestratorUnavailable(f"Ollama request failed: {exc}") from exc
-    reset_ollama_cooldown()
-    content = response.json().get("message", {}).get("content", "")
-    latency = int((time.monotonic() - started) * 1000)
-    logger.info("ollama chat model=%s latency_ms=%d chars=%d", model, latency, len(content))
-    return LLMResult(content=content, latency_ms=latency, model=model)
 
 
 def chat_json(model: str, messages: list[dict[str, str]], schema: dict[str, Any],

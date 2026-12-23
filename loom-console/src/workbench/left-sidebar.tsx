@@ -60,24 +60,6 @@ interface LedgerSummary {
   total?: number;
 }
 
-function AideBrandMark() {
-  return (
-    <svg className="brand-logo" viewBox="0 0 32 32" aria-hidden="true">
-      <defs>
-        <linearGradient id="aide-logo-grad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#1E293B" />
-          <stop offset="0.55" stopColor="#4F46E5" />
-          <stop offset="1" stopColor="#6E7BF2" />
-        </linearGradient>
-      </defs>
-      <rect width="32" height="32" rx="8" fill="url(#aide-logo-grad)" stroke="#9AA5FA" strokeOpacity="0.45" strokeWidth="1" />
-      <path d="M9.5 22.5L16 8.5l6.5 14" stroke="#F8FAFC" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <path d="M12.2 17.5h7.6" stroke="#C7D2FE" strokeWidth="2" strokeLinecap="round" fill="none" />
-      <circle cx="16" cy="12.5" r="1.8" fill="#A5B4FC" />
-    </svg>
-  );
-}
-
 function ControlRoomRail({ projectId }: { projectId: string }) {
   const { token, desktopSessionActive } = useConsoleStore();
   const { sessionFilter, pinnedAgentIds } = useWorkbenchStore();
@@ -288,14 +270,6 @@ export function LeftSidebar({ activePath }: { activePath: string }) {
       className={`sidebar wb-left-sidebar glass ${store.navOpen ? "open" : ""} ${leftOpen ? "" : "wb-collapsed"}`}
       aria-label="Primary"
     >
-      <div className="brand">
-        <AideBrandMark />
-        <div>
-          <strong>AIDE IDE</strong>
-          <small>{store.version}</small>
-        </div>
-      </div>
-
       {activitySection === "control" ? (
         <nav className="nav">
           {NAV_GROUPS.map((group) => {
@@ -323,7 +297,11 @@ export function LeftSidebar({ activePath }: { activePath: string }) {
       ) : null}
 
       {activitySection === "explorer" ? (
-        <AtlasExplorerPane projectId={store.projectId} rootPath={activeProject?.root_path} />
+        <AtlasExplorerPane
+          projectId={store.projectId}
+          projectName={activeProject?.name}
+          rootPath={activeProject?.root_path}
+        />
       ) : null}
 
       {activitySection === "agents" ? (

@@ -1,5 +1,6 @@
 """Project registration, scope and autonomy."""
 from pathlib import Path
+import re
 from typing import Any
 
 from sqlalchemy import func, select
@@ -125,6 +126,87 @@ def delete(db: Session, project_id: str, actor: str = "operator") -> dict:
                                  requested_by=actor, target=project_delete.target_for(project_id),
                                  reason=f"delete project {row.name}")
     return {"status": "pending_approval", "approval": approvals.approval_json(approval)}
+
+
+_SAFE_SLUG_RE = re.compile(r"[^a-z0-9._-]+")
+
+
+def _normalize_workspace_path(raw: str) -> str:
+    cleaned = (raw or "").strip()
+    if not cleaned or "\x00" in cleaned:
+        raise ValidationFailed("workspace path must be a non-empty directory path", field="path")
+    try:
+        resolved = Path(cleaned).expanduser().resolve()
+    except OSError as exc:
+        raise ValidationFailed(f"invalid workspace path: {exc}", field="path") from exc
+    if resolved.exists() and not resolved.is_dir():
+        raise ValidationFailed("workspace path must be a directory, not a file", field="path")
+    text = str(resolved)
+    stripped = text.rstrip("/\\")
+    return stripped or text
+
+
+def _safe_existing_norm(raw: str) -> str:
+    cleaned = (raw or "").strip()
+    if not cleaned:
+        return ""
+    try:
+        resolved = str(Path(cleaned).expanduser().resolve())
+    except OSError:
+        resolved = cleaned
+    return resolved.rstrip("/\\") or resolved
+
+
+def _slugify_project_id(name: str) -> str:
+    slug = _SAFE_SLUG_RE.sub("-", name.strip().lower()).strip("._-")
+    if not slug or not slug[0].isalnum():
+        slug = f"ws-{slug}" if slug else "workspace"
+    if len(slug) < 2:
+        slug = f"{slug}-ws"
+    return slug[:64]
+
+
+def _unique_project_slug(db: Session, base_name: str) -> str:
+    base = _slugify_project_id(base_name)
+    if db.get(Project, base) is None:
+        return base
+    for counter in range(2, 1000):
+        suffix = f"-{counter}"
+        candidate = f"{base[:64 - len(suffix)].rstrip('._-')}{suffix}"
+        if db.get(Project, candidate) is None:
+            return candidate
+    raise ConflictError(f"could not allocate unique slug for {base_name}")
+
+
+def open_local(
+    db: Session,
+    path: str,
+    *,
+    name: str | None = None,
+    actor: str = "operator",
+) -> dict[str, Any]:
+    """Find an existing project matching a normalized local root_path or create one with readiness."""
+    normalized = _normalize_workspace_path(path)
+    active = list(
+        db.scalars(
+            select(Project).where(Project.archived_at.is_(None), Project.deleted_at.is_(None)).order_by(Project.created_at)
+        )
+    )
+    existing = next((p for p in active if _safe_existing_norm(p.root_path) == normalized), None)
+    if existing is not None:
+        return {
+            "project": view(db, existing),
+            "readiness": readiness(db, existing.id),
+            "created": False,
+        }
+    display_name = (name or Path(normalized).name or "Workspace").strip()[:160]
+    slug = _unique_project_slug(db, display_name)
+    created_project = create(db, ProjectIn(id=slug, name=display_name, root_path=normalized), actor=actor)
+    return {
+        "project": created_project,
+        "readiness": readiness(db, slug),
+        "created": True,
+    }
 
 
 def readiness(db: Session, project_id: str) -> dict[str, Any]:

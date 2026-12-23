@@ -5,6 +5,7 @@ import "../css/base.css";
 import "../css/components.css";
 import "../css/views.css";
 import "../css/workbench.css";
+import "../css/chat-ide.css";
 import { App } from "./app.tsx";
 
 const rootEl = document.getElementById("root");

@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator
 
+from typing import Any
+
 import httpx
 
 from providers.contracts import (
@@ -11,14 +13,27 @@ from providers.contracts import (
 )
 from providers.wire_errors import WireError, raise_for_response, transport_error
 
+_THINKING_BUDGETS: dict[str, int] = {
+    "low": 1024,
+    "medium": 4096,
+    "high": 16384,
+    "xhigh": 24576,
+}
 
-def _usage(meta: dict | None) -> Usage:
+
+def _usage(meta: dict[str, Any] | None) -> Usage:
     meta = meta or {}
     return Usage(meta.get("promptTokenCount", 0), meta.get("candidatesTokenCount", 0))
 
 
-def _text(candidate: dict) -> str:
-    return "".join(p.get("text", "") for p in (candidate.get("content") or {}).get("parts", []))
+def _text(candidate: dict[str, Any]) -> str:
+    parts = (candidate.get("content") or {}).get("parts", [])
+    return "".join(p.get("text", "") for p in parts if not p.get("thought"))
+
+
+def _reasoning(candidate: dict[str, Any]) -> str:
+    parts = (candidate.get("content") or {}).get("parts", [])
+    return "".join(p.get("text", "") for p in parts if p.get("thought") is True)
 
 
 class GeminiProvider:
@@ -34,7 +49,7 @@ class GeminiProvider:
     def close(self) -> None:
         self._client.close()
 
-    def _body(self, request: CompletionRequest) -> dict:
+    def _body(self, request: CompletionRequest) -> dict[str, Any]:
         if request.tools:
             raise WireError(self.name, "unsupported", "tool declarations are not supported by this adapter")
         system = "\n\n".join(m.content for m in request.messages if m.role == "system")
@@ -42,10 +57,10 @@ class GeminiProvider:
             {"role": "model" if m.role == "assistant" else "user", "parts": [{"text": m.content}]}
             for m in request.messages if m.role != "system"
         ]
-        body: dict = {"contents": contents}
+        body: dict[str, Any] = {"contents": contents}
         if system:
             body["systemInstruction"] = {"parts": [{"text": system}]}
-        config: dict = {}
+        config: dict[str, Any] = {}
         if request.max_tokens is not None:
             config["maxOutputTokens"] = request.max_tokens
         if request.temperature is not None:
@@ -53,6 +68,9 @@ class GeminiProvider:
         if request.response_schema is not None:
             config["responseMimeType"] = "application/json"
             config["responseSchema"] = request.response_schema
+        effort = (request.reasoning_effort or "").strip().lower()
+        if effort in _THINKING_BUDGETS and request.response_schema is None:
+            config["thinkingConfig"] = {"thinkingBudget": _THINKING_BUDGETS[effort]}
         if config:
             body["generationConfig"] = config
         return body
@@ -70,6 +88,7 @@ class GeminiProvider:
         return CompletionResult(
             model=data.get("modelVersion", request.model), content=_text(first),
             usage=_usage(data.get("usageMetadata")), finish_reason=first.get("finishReason", ""),
+            reasoning=_reasoning(first),
         )
 
     def stream(self, request: CompletionRequest) -> Iterator[CompletionChunk]:
@@ -88,6 +107,7 @@ class GeminiProvider:
                     yield CompletionChunk(
                         delta=_text(first), finish_reason=finish,
                         usage=_usage(data.get("usageMetadata")) if finish else None,
+                        reasoning_delta=_reasoning(first),
                     )
         except httpx.HTTPError as exc:
             raise transport_error(self.name, exc) from exc

@@ -54,4 +54,25 @@ This document records the REST, multiplexed SSE, and Tauri v2 Desktop IPC contra
 - `"preview"` window (`capabilities/preview.json`): zero PTY, keychain, elevation, or workspace mutation IPC.
 - `tauri.conf.json` CSP: `script-src 'self'` strictly locked (local `loader.config({ monaco })` + `worker-src 'self' blob:`), `style-src 'self' 'unsafe-inline'` explicitly permitted for Monaco/xterm DOM injection while keeping zero inline CSS in React code.
 
+## 3. M23 Antigravity & Kiro IDE Contracts
+
+### 3.1 Multi-Provider Orchestrator Chat & Workflows
+- `GET /api/orchestrator/providers?project_id=...`: returns configured vs unconfigured providers (`nvidia`, `google`, `github_copilot`, `kiro`, `anthropic`, `openrouter`, `openai`, `ollama`) with model catalogs, credential counts, and active default.
+- `GET /api/orchestrator/workflows?project_id=...`: aggregates built-in (`/brd`, `/swarm`, `/verify`, `/fix`, `/audit-sec`), repo `.agents/workflows/*.md` / `.kiro/workflows/*.md` / `.loom/workflows/*.md`, and project custom DB workflows.
+- `POST /api/orchestrator/workflows`: creates or updates a custom workflow playbook in `Setting` (`workflows:{project_id}`).
+- `DELETE /api/orchestrator/workflows/{workflow_id}?project_id=...`: removes a custom workflow.
+- `POST /api/orchestrator/workflows/{workflow_id}/run`: expands workflow template/steps and executes through orchestrator chat.
+- `POST /api/orchestrator/chat`: extends `ChatIn` with optional `provider`, `model`, `mode` (`ask|plan|agent|swarm|spec`), `reasoning_effort` (`low|medium|high|xhigh`), `temperature`, `max_tokens`, `workflow_id`, `thread_id`, `mentions`, `attachments`, and `ai_settings`; persists `metadata_json` on `ChatMessage` (Migration `0026`).
+- `POST /api/projects/open-local`: binds or creates a project by normalized local workspace directory path `{ path, name? }`.
+
+### 3.2 Desktop Workspace FS & Custom Titlebar Window IPC (`#[tauri::command(rename_all = "snake_case")]`)
+- `workspace_pick_folder() -> Option<String>` (native OS dialog returning a validated non-system directory).
+- `workspace_list_dir(root: String, rel_path?: String) -> Vec<WorkspaceFsEntry>` (dirs-first sorted directory listing excluding `.git` and escaping symlinks/junctions).
+- `workspace_read_file(root: String, rel_path: String) -> WorkspaceFileContent` (`<= 4 MiB`, UTF-8 & NUL-guarded).
+- `workspace_write_file(root: String, rel_path: String, content: String) -> WorkspaceWriteResult` (atomic write inside canonical root + `desktop.file.saved` best-effort audit).
+- `workspace_create_entry(root: String, rel_path: String, is_dir: bool) -> ()`
+- `workspace_rename_entry(root: String, old_rel_path: String, new_rel_path: String) -> ()`
+- `workspace_delete_entry(root: String, rel_path: String) -> ()`
+- `"main"` window capabilities (`capabilities/main.json`) include minimal `core:window:allow-{minimize,toggle-maximize,is-maximized,close,start-dragging}` with `"decorations": false` in `tauri.conf.json`. `"preview"` remains zero-privilege.
+
 Back to the [index](INDEX.md).

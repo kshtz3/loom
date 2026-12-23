@@ -1,7 +1,7 @@
 """Provider credentials, project credential pools and usage counters."""
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from lib.db import Base
@@ -18,6 +18,10 @@ class Credential(Base):
     request_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
     token_limit: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     budget_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    rpm_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    tpm_limit: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    daily_cost_micro: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    allowed_roles: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

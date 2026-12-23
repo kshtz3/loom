@@ -27,12 +27,12 @@ interface ActivityItem {
 }
 
 const ITEMS: ActivityItem[] = [
-  { id: "control", label: "Command & Autopilot", title: "Command & Autopilot", icon: <LayoutDashboard size={18} /> },
-  { id: "explorer", label: "Atlas Explorer", title: "Atlas Fast Explorer", icon: <FolderTree size={18} /> },
-  { id: "agents", label: "Agents & Topology", title: "Control Room & Agents", icon: <Bot size={18} /> },
-  { id: "git", label: "Git & Diffs", title: "Git & Diffs", icon: <GitBranch size={18} /> },
-  { id: "quality", label: "Quality & Ledger", title: "Proof Ledger & Quality", icon: <ShieldCheck size={18} /> },
-  { id: "tools", label: "Governance & Settings", title: "Governance & Tools", icon: <Settings2 size={18} /> },
+  { id: "control", label: "Command & Autopilot", title: "Command & Autopilot", icon: <LayoutDashboard size={17} /> },
+  { id: "explorer", label: "Atlas Explorer", title: "Explorer (Files, Outline, Timeline)", icon: <FolderTree size={17} /> },
+  { id: "agents", label: "Agents & Topology", title: "Control Room & Agents", icon: <Bot size={17} /> },
+  { id: "git", label: "Git & Diffs", title: "Source Control & Diffs", icon: <GitBranch size={17} /> },
+  { id: "quality", label: "Quality & Ledger", title: "Proof Ledger & Quality", icon: <ShieldCheck size={17} /> },
+  { id: "tools", label: "Governance & Settings", title: "Governance & All Surfaces", icon: <Settings2 size={17} /> },
 ];
 
 export function ActivityBar() {
@@ -65,30 +65,30 @@ export function ActivityBar() {
           className={`wb-activity-btn ${leftOpen ? "active" : ""}`}
           aria-label="Toggle left sidebar"
           aria-pressed={leftOpen}
-          title="Toggle Left Sidebar"
+          title="Toggle Left Sidebar (Ctrl+B)"
           onClick={toggleLeftPanel}
         >
-          <PanelLeft size={17} />
+          <PanelLeft size={16} />
         </button>
         <button
           type="button"
           className={`wb-activity-btn ${bottomOpen ? "active" : ""}`}
           aria-label="Toggle bottom drawer"
           aria-pressed={bottomOpen}
-          title="Toggle Bottom Drawer"
+          title="Toggle Bottom Panel (Ctrl+J)"
           onClick={toggleBottomPanel}
         >
-          <PanelBottom size={17} />
+          <PanelBottom size={16} />
         </button>
         <button
           type="button"
           className={`wb-activity-btn ${rightOpen ? "active" : ""}`}
           aria-label="Toggle right AI dock"
           aria-pressed={rightOpen}
-          title="Toggle Right AI Dock"
+          title="Toggle AI Chat (Ctrl+Alt+B)"
           onClick={toggleRightPanel}
         >
-          <PanelRight size={17} />
+          <PanelRight size={16} />
         </button>
       </div>
     </aside>

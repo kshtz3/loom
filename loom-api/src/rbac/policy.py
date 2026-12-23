@@ -22,6 +22,12 @@ ADMIN_PREFIXES = ("/api/users", "/api/audit", "/api/system/kill-switch", "/api/m
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 _PROJECT_PATH = re.compile(r"^/api/projects/([^/]+)")
+_PROJECT_COLLECTION_ACTIONS = frozenset({
+    "browse-workspaces",
+    "import-workspace",
+    "sync-workspace",
+    "open-local",
+})
 _PROJECT_ROOT = re.compile(r"^/api/projects/?$")
 _PROJECT_ITEM = re.compile(r"^/api/projects/[^/]+/?$")
 _APPROVAL_DECIDE = re.compile(r"^/api/approvals/[^/]+/decide/?$")
@@ -66,6 +72,9 @@ def required_role(method: str, path: str) -> str:
         return "admin"
     if method == "POST" and _PROJECT_ROOT.match(path):
         return "admin"
+    match = _PROJECT_PATH.match(path)
+    if method == "POST" and match and match.group(1) in {"import-workspace", "sync-workspace", "open-local"}:
+        return "admin"
     if method == "DELETE" and _PROJECT_ITEM.match(path):
         return "admin"
     if method == "POST" and _PROJECT_ARCHIVE.match(path):
@@ -81,7 +90,7 @@ def required_role(method: str, path: str) -> str:
 def project_id_from(path: str, query_project: str | None) -> str | None:
     """The project a request targets, from the path or the `project_id` query parameter."""
     match = _PROJECT_PATH.match(path)
-    if match:
+    if match and match.group(1) not in _PROJECT_COLLECTION_ACTIONS:
         return match.group(1)
     return query_project or None
 

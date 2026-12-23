@@ -11,6 +11,11 @@ ROLES = (ROLE_ORCHESTRATOR, ROLE_VISION)
 PROVIDER_NVIDIA = "nvidia"
 PROVIDER_OPENROUTER = "openrouter"
 PROVIDER_OLLAMA = "ollama"
+PROVIDER_OPENAI = "openai"
+PROVIDER_ANTHROPIC = "anthropic"
+PROVIDER_GEMINI = "gemini"
+PROVIDER_GITHUB_COPILOT = "github_copilot"
+PROVIDER_KIRO = "kiro"
 
 
 @dataclass(frozen=True)

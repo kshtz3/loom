@@ -37,6 +37,10 @@ export interface CredentialRow {
   request_limit?: number | null;
   token_limit?: number | null;
   budget_cents?: number | null;
+  rpm_limit?: number | null;
+  tpm_limit?: number | null;
+  daily_cost_micro?: number | null;
+  allowed_roles?: string[] | null;
   created_at?: string;
 }
 

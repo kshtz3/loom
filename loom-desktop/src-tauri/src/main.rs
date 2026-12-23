@@ -5,6 +5,7 @@ mod elevation;
 mod keychain;
 mod proxy;
 mod pty;
+mod workspace_fs;
 
 use proxy::{SessionState, SseState};
 use pty::PtyState;
@@ -71,6 +72,13 @@ fn main() {
             proxy::api_sse_close,
             proxy::workspace_trust,
             atlas::atlas_scan_workspace,
+            workspace_fs::workspace_pick_folder,
+            workspace_fs::workspace_list_dir,
+            workspace_fs::workspace_read_file,
+            workspace_fs::workspace_write_file,
+            workspace_fs::workspace_create_entry,
+            workspace_fs::workspace_rename_entry,
+            workspace_fs::workspace_delete_entry,
         ])
         .build(tauri::generate_context!())
         .expect("error while building AIDE Desktop IDE");

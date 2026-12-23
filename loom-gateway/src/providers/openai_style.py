@@ -42,6 +42,18 @@ def _usage(raw: Mapping[str, Any] | None) -> Usage:
     return Usage(int(raw.get("prompt_tokens") or 0), int(raw.get("completion_tokens") or 0))
 
 
+def _openai_reasoning_effort(value: str | None) -> str | None:
+    """Normalize reasoning_effort for OpenAI-compatible chat payloads."""
+    if value is None:
+        return None
+    normalized = value.strip().lower()
+    if not normalized:
+        return None
+    if normalized == "xhigh":
+        return "high"
+    return normalized
+
+
 def _extract_reasoning(obj: Mapping[str, Any] | None) -> str:
     """Extract reasoning text from NVIDIA NIM (`reasoning_content`) or OpenRouter (`reasoning`) payloads."""
     if not isinstance(obj, Mapping):
@@ -161,6 +173,9 @@ class OpenAIStyleProvider:
                 "name": "response", "schema": request.response_schema}}
         if request.tools:
             body["tools"] = list(request.tools)
+        effort = _openai_reasoning_effort(request.reasoning_effort)
+        if effort is not None:
+            body["reasoning_effort"] = effort
         return body
 
     def _prepare(self, path: str, *, accept: str = "application/json") -> tuple[Target, dict[str, str]]:

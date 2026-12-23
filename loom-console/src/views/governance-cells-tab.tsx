@@ -118,9 +118,11 @@ export function GovernanceCellsTab({
                 onChange={(val) => setNewProvider(val)}
                 options={[
                   { value: "nvidia", label: "nvidia (Nemotron)", subtitle: "NVIDIA NIM / Nemotron" },
+                  { value: "google", label: "google (Gemini)", subtitle: "Google Gemini 2.5 Pro / Flash" },
+                  { value: "github_copilot", label: "github_copilot", subtitle: "GitHub Copilot / GitHub Models" },
+                  { value: "kiro", label: "kiro (Claude / Bedrock)", subtitle: "Kiro Agentic Claude models" },
                   { value: "anthropic", label: "anthropic", subtitle: "Claude models" },
                   { value: "openai", label: "openai", subtitle: "GPT / o-series models" },
-                  { value: "google", label: "google", subtitle: "Gemini models" },
                   { value: "openrouter", label: "openrouter", subtitle: "OpenRouter multi-model" },
                   { value: "ollama", label: "ollama", subtitle: "Local / private inference" },
                 ]}

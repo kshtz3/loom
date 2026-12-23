@@ -16,6 +16,8 @@ class ResolveIn(BaseModel):
     project_id: str = Field(min_length=1, max_length=64)
     provider: str = Field(min_length=1, max_length=60)
     exclude: list[str] = Field(default_factory=list, max_length=32)
+    role: str | None = Field(default=None, max_length=64)
+    estimated_tokens: int = Field(default=0, ge=0)
 
 
 class ResolvedOut(BaseModel):
@@ -32,7 +34,14 @@ class ResolveOut(BaseModel):
              summary="Resolve one provider credential from the project's pools (gateway only)")
 def resolve_credential(body: ResolveIn, response: Response, db: Session = Depends(get_db)) -> dict:
     response.headers["Cache-Control"] = "no-store"
-    found = resolve.resolve(db, body.project_id, body.provider, frozenset(body.exclude))
+    found = resolve.resolve(
+        db,
+        body.project_id,
+        body.provider,
+        frozenset(body.exclude),
+        role=body.role,
+        estimated_tokens=body.estimated_tokens,
+    )
     if found is None:
         return {"credential": None}
     return {"credential": {"credential_id": found["id"], "provider": found["provider"],

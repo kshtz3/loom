@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
-  ChevronDown,
-  ChevronUp,
   ListChecks,
+  Maximize2,
+  Minimize2,
   Radio,
   RefreshCw,
   ScrollText,
   Terminal,
+  X,
 } from "lucide-react";
 import { api } from "../core/api-client.ts";
 import { relTime, shortId } from "../core/format.ts";
@@ -57,17 +58,17 @@ interface RunLogEntry {
 }
 
 const DRAWER_TABS: { id: BottomDrawerTab; label: string; icon: React.ReactNode }[] = [
-  { id: "pty", label: "Local PTY", icon: <Terminal size={13} /> },
-  { id: "sandbox", label: "Sandbox Logs", icon: <ScrollText size={13} /> },
-  { id: "logs", label: "Stream Logs", icon: <Radio size={13} /> },
-  { id: "problems", label: "Problems", icon: <AlertTriangle size={13} /> },
-  { id: "ledger", label: "Proof Ledger", icon: <ListChecks size={13} /> },
-  { id: "activity", label: "Live Events", icon: <Radio size={13} /> },
+  { id: "problems", label: "Problems", icon: <AlertTriangle size={12} /> },
+  { id: "logs", label: "Output", icon: <Radio size={12} /> },
+  { id: "sandbox", label: "Sandbox Logs", icon: <ScrollText size={12} /> },
+  { id: "ledger", label: "Proof Ledger", icon: <ListChecks size={12} /> },
+  { id: "pty", label: "Terminal", icon: <Terminal size={12} /> },
+  { id: "activity", label: "Live Events", icon: <Radio size={12} /> },
 ];
 
 export function BottomDrawer() {
   const { projectId, projects, liveEvents, streamTopics, health, token, desktopSessionActive } = useConsoleStore();
-  const { bottomOpen, bottomTab, bottomTall } = useWorkbenchStore();
+  const { bottomOpen, bottomTab, bottomTall, localWorkspaceRoot } = useWorkbenchStore();
   const activeProject = projects.find((p) => p.id === projectId);
   const authed = Boolean(token) || desktopSessionActive;
 
@@ -146,6 +147,7 @@ export function BottomDrawer() {
   const staleEntries = entries.filter((e) => e.status === "stale");
   const failedRuns = runs.filter((r) => r.status === "failed" || r.status === "error");
   const sonarStatus = String(health?.sonar ?? health?.quality_gate ?? "unknown");
+  const terminalCwd = localWorkspaceRoot || activeProject?.root_path;
 
   return (
     <section
@@ -171,28 +173,30 @@ export function BottomDrawer() {
             </button>
           ))}
         </div>
-        <div className="row gap-sm">
+        <div className="wb-drawer-actions">
           <button
             type="button"
-            className="btn ghost small"
-            aria-label={bottomTall ? "Shrink bottom drawer" : "Expand bottom drawer"}
+            className="wb-tiny-btn"
+            aria-label={bottomTall ? "Restore bottom drawer" : "Maximize bottom drawer"}
+            title={bottomTall ? "Restore panel size" : "Maximize panel"}
             onClick={() => setWorkbenchState({ bottomTall: !bottomTall })}
           >
-            {bottomTall ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
+            {bottomTall ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
           </button>
           <button
             type="button"
-            className="btn ghost small"
+            className="wb-tiny-btn"
             aria-label="Collapse bottom drawer"
+            title="Close Panel (Ctrl+J)"
             onClick={toggleBottomPanel}
           >
-            Close
+            <X size={13} />
           </button>
         </div>
       </div>
 
       <div className="wb-drawer-body">
-        {bottomTab === "pty" ? <PtyTerminalPane cwd={activeProject?.root_path} /> : null}
+        {bottomTab === "pty" ? <PtyTerminalPane cwd={terminalCwd} /> : null}
 
         {bottomTab === "sandbox" ? (
           <div className="stack gap-sm">
@@ -230,7 +234,7 @@ export function BottomDrawer() {
 
         {bottomTab === "logs" ? (
           streamTopics.logs.length === 0 ? (
-            <EmptyState title="No stream logs yet" how="Live log frames from /api/v1/events appear here." />
+            <EmptyState title="No output logs yet" how="Live log frames from /api/v1/events appear here." />
           ) : (
             <div className="feed">
               {streamTopics.logs.map((ev) => (

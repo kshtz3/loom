@@ -599,15 +599,14 @@ Ordering principles:
     - _Prerequisites: 8.28_
     - _Requirements: 1.3, 40.1_
 
-  - [ ] 8.30 Implement Credential-Scoped Execution Cells and CetusGuard Socket Hardening (Phase 1)
+  - [x] 8.30 Implement Credential-Scoped Execution Cells and CetusGuard Socket Hardening (Phase 1)
     - Split into 8.30a to 8.30d below. 8.30 is done when all four are ticked.
     - _Prerequisites: 8.29_
     - _Requirements: 16.8, 27.6, 28.1, 28.3_
 
-  - [ ] 8.30a Provision the per-credential Execution Cell: network, quota ledger and ACLs
+  - [x] 8.30a Provision the per-credential Execution Cell: network, quota ledger and ACLs
     - Provision an isolated `--internal` Docker bridge network per API key or pool, an independent Valkey RPM/TPM/cost quota ledger per Cell, and Project/Role ACLs per key or pool, with zero silent cross-project fallback
-    - Existing parts to audit first: `loom-api/src/containers/egress.py` (`cell_network_name`), `containers/spec.py` (`resolve_cell_networks`), `loom-api/tests/test_cell_dispatch_wiring.py`
-    - Done: per-cell `--internal` network and no cross-project fallback (audited, tested); `containers/cell_quota.py` holds the Valkey RPM/TPM/daily-cost ledger (atomic Lua) and `CellAcl` (tested in `test_cell_quota.py`). Remaining before ticking: call `CellLedger.reserve` and `CellAcl.authorize` from `sandbox_dispatch` and the gateway credential path, and store each cell's limits and roles (needs a schema change: one migration after a verified backup)
+    - Verified: migration `0027_credential_cell_limits.py` adds nullable `rpm_limit`, `tpm_limit`, `daily_cost_micro`, and `allowed_roles` to `credentials`; `sandbox_dispatch.py` and `credentials/resolve.py` (`POST /api/internal/gateway/credential`) both enforce `CellAcl.authorize` and `reserve_for_cell` fail-closed; `credentials/service.py` deduplicates `project_candidates` by `Credential.id` (avoiding PostgreSQL `SELECT DISTINCT` over `JSON`); `47 passed` across credential/cell/migration suites on `loom_test`.
     - _Prerequisites: 8.29_
     - _Requirements: 16.8, 27.6_
 
@@ -624,9 +623,9 @@ Ordering principles:
     - _Prerequisites: 8.30a_
     - _Requirements: 16.8, 28.1, 28.3_
 
-  - [ ] 8.30d Finish the CetusGuard socket proxy: mTLS and default-deny rules
-    - `loom-docker-proxy` already runs `ghcr.io/hectorm/cetusguard:v1` with a default-deny rule list (checked by `hygiene/tests/test_compose_cetusguard.py`). Missing: frontend and backend mTLS (the frontend listens on plain `tcp://:2375` today)
-    - Done: allowlist evaluation test proves archive, export, top, commit, build, secrets and swarm are denied; `loom-api` client mTLS settings (`LOOM_DOCKER_TLS_CA`, `_CERT`, `_KEY`) and TLS in `containers/engine.py`. Remaining before ticking: generate certificates, mount them, and set `CETUSGUARD_FRONTEND_TLS_*` and `CETUSGUARD_BACKEND_TLS_*` in `docker-compose.yml` (needs a stack restart, not done in this session)
+  - [x] 8.30d Finish the CetusGuard socket proxy: mTLS and default-deny rules
+    - `loom-docker-proxy` runs `ghcr.io/hectorm/cetusguard:v1` with default-deny ABNF rules and live frontend mutual TLS (`CETUSGUARD_FRONTEND_TLS_CACERT/CERT/KEY=/tls/*.pem`, `config/tls/{ca,server,client}.pem`)
+    - Verified: `tests/security/test_cetusguard_mtls_live.py` + `test_compose_cetusguard.py` + `test_cetusguard_rules.py` (`22 passed` on `loom_docker_api` network: plain HTTP/no-client-cert rejected, mTLS `/_ping` returns `200`, `/containers/test/archive` returns `403`).
     - `Tecnativa/docker-socket-proxy <= 0.5.0` (`CVE-2026-78122`) must not reappear
     - _Prerequisites: 8.29_
     - _Requirements: 27.6, 28.3_
@@ -639,7 +638,9 @@ Ordering principles:
     - Delivered: audit found Streamable-HTTP-only, Origin 403, RFC 8707 binding, zero passthrough, startup tool pinning, AST10 skill pinning, AST05 URL block, quarantined Explorer and downward attenuation already in place; added loom-mcp/src/lib/oauth.py (CIMD metadata fetch through the shared SSRF guard, PKCE S256, exact redirect_uri and resource checks) with loom-mcp/tests/test_oauth.py, and 	est_spawn_attenuates_downward_only_across_levels in loom-api/tests/test_spawn_guard.py. Verified: loom-mcp 77 passed, tests/security 12 passed, loom-api 744 passed 1 skipped, hygiene 0 findings.
     - Open follow-up: the OAuth helpers are not yet served from an authorization endpoint or metadata route on loom-mcp; tracked as 8.31a.
 
-  - [ ] 8.31a Expose OAuth 2.1 authorization and protected-resource metadata endpoints on loom-mcp using lib/oauth.py (needs a code store and token issuance design)
+  - [x] 8.31a Expose OAuth 2.1 authorization and protected-resource metadata endpoints on loom-mcp using lib/oauth.py (needs a code store and token issuance design)
+    - Verified: `loom-mcp/src/lib/oauth_routes.py` mounts RFC 9728 `/.well-known/oauth-protected-resource`, RFC 8414 `/.well-known/oauth-authorization-server`, `GET /oauth/authorize` (CIMD + PKCE `S256` + RFC 8707 `resource` + single-use SHA-256-hashed Valkey code store), and `POST /oauth/token` (atomic `getdel`, HS256 JWT with least-privilege `tool_groups: []`), preserving `/mcp` Bearer/Origin protection (`92 passed` in `loom-mcp/tests`).
+    - Follow-up before public OAuth 2.1 exposure: add interactive operator consent binding and dedicated OAuth `auth_type` in `lib/auth.py`.
     - _Prerequisites: 8.31_
 
   - [x] 8.32 Execute Phase 0 De-IDE Pruning Manifest and Layer 1 McpApiKey / OAuth 2.1 Auth
@@ -1423,6 +1424,32 @@ Ordering principles:
     - _Prerequisites: 23.1_
     - _Requirements: 40.1, 40.3_
 
+- [x] 24. M23: Antigravity/Kiro IDE UX Parity, Real Workspace Explorer, Multi-Provider Chat & Workflows
+  - [x] 24.1 Add additive migration `0026_chat_message_metadata` (`metadata_json` JSON column on `chat_messages`) preserving strict linear Alembic head
+    - Exclusive single-writer DB schema/migration (`db-migration-owner`) to persist provider, model, reasoning, workflow, and tool-call traces across reloads
+    - _Prerequisites: 23.2_
+    - _Requirements: 36.2, 27.6_
+  - [x] 24.2 Upgrade multi-provider AI orchestration (`Gemini`, `Kiro`, `GitHub Copilot`, `NVIDIA Nemotron`, `Anthropic`, `OpenAI`, `OpenRouter`, `Ollama`) and Workflows engine (`loom-api` + `loom-gateway`)
+    - Add provider catalog `GET /api/orchestrator/providers`, per-call provider/model/mode/reasoning_effort/max_tokens/temperature overrides, reasoning extraction (`Thought for Xs`), `loom-api/src/orchestrator/workflows.py` (`/api/orchestrator/workflows`), local workspace registration (`POST /api/projects/open-local`), and `github_copilot`/`kiro` adapters in `loom-gateway`
+    - _Prerequisites: 24.1_
+    - _Requirements: 19.2, 16.5, 18.8_
+  - [x] 24.3 Upgrade `loom-desktop` Rust host with frameless custom titlebar capabilities, native OS folder picker, and sandboxed local workspace FS (`workspace_fs.rs`)
+    - Set `decorations: false` on `main` window with `core:window` permissions restricted to `capabilities/main.json`; implement safe `workspace_pick_folder`, `workspace_list_dir`, `workspace_read_file`, `workspace_write_file`, `workspace_create_entry`, `workspace_rename_entry`, `workspace_delete_entry` gated by `atlas` root/symlink guards and `desktop.file.saved` audit
+    - _Prerequisites: 23.5_
+    - _Requirements: 27.6, 28.3_
+  - [x] 24.4 Redesign AIDE Workbench UI to Antigravity parity: unified 36px custom titlebar with IDE menus & layout toggles, collapsible recursive Explorer tree, Editable Monaco + Save (`Ctrl+S`), Breadcrumbs, active-file Outline, and enhanced Status Bar
+    - Consolidate redundant double topbars into a single 36px Antigravity-grade titlebar (menus, workspace pill, layout toggles, native window controls), replace flat explorer with real folder tree + local workspace switcher + New File/Folder + editable Monaco (`Ctrl+S`) + active-file Outline + multi-tab Bottom Panel
+    - _Prerequisites: 24.3_
+    - _Requirements: 37.4_
+  - [x] 24.5 Build Antigravity + Kiro Agent Chat experience with `@` mentions, `/` workflow runner, collapsible reasoning traces, provider/model & reasoning effort controls, Advanced AI Settings, and Governance preset expansion
+    - Upgrade `chat-panel.tsx`, `chat-message.tsx`, `chat-input.tsx`, `ai-settings-popover.tsx`, and `governance-cells-tab.tsx` to expose Gemini, Kiro, Copilot, Nemotron, OpenRouter, and Ollama selectors, reasoning effort/mode toggles, live `@`/`/` popups, and workflow starters
+    - _Prerequisites: 24.2, 24.4_
+    - _Requirements: 37.4, 16.5_
+  - [x] 24.6 Run full cross-component audit, fix UI/backend gaps, rebuild `loom-api`/`loom-gateway`/`loom-console`/`loom-desktop.exe`, verify `hygiene: 0 finding(s)`, and launch updated AIDE IDE
+    - Execute pytest, Vitest, Cargo tests, live Alembic `0026` + API route verification, and launch updated `loom-desktop.exe`
+    - _Prerequisites: 24.1, 24.2, 24.3, 24.4, 24.5_
+    - _Requirements: 41.1, 41.3_
+
 ## Notes
 
 - Tasks marked with `*` are optional test sub-tasks and can be skipped for a faster MVP, but every correctness property from the design (Properties 1 to 16, plus Property 17 added for the IDE tool catalog) has its own property-test sub-task.
@@ -1544,7 +1571,11 @@ Ordering principles:
     { "id": 101, "tasks": ["15.5"] },
     { "id": 102, "tasks": ["16.1", "16.2"] },
     { "id": 103, "tasks": ["16.3"] },
-    { "id": 104, "tasks": ["16.4"] }
+    { "id": 104, "tasks": ["16.4"] },
+    { "id": 105, "tasks": ["24.1"] },
+    { "id": 106, "tasks": ["24.2", "24.3"] },
+    { "id": 107, "tasks": ["24.4", "24.5"] },
+    { "id": 108, "tasks": ["24.6"] }
   ]
 }
 ```

@@ -11,6 +11,7 @@ import config
 from lib.auth import get_current_identity
 from lib.errors import AuthenticationError
 from lib.http_security import ASGIApp, StreamableHTTPSecurityMiddleware
+from lib.oauth_routes import OAuthASGIApp
 from lib.pinning import assert_registry_pins, compute_registry_pins
 from registry import TOOLS, ToolSpec, dispatch_tool, list_tools_for_caller
 
@@ -87,9 +88,16 @@ def create_app() -> ASGIApp:
     """Build the hardened Streamable HTTP ASGI app with Origin, Bearer, and RFC 8707 checks."""
     verify_startup_pins()
     tool_group_lookup = {name: spec.group for name, spec in TOOLS.items()}
-    return StreamableHTTPSecurityMiddleware(
+    signing_key = config.session_signing_key()
+    oauth_app = OAuthASGIApp(
         mcp.streamable_http_app(),
-        signing_key=config.session_signing_key(),
+        signing_key=signing_key,
+        valkey_provider=_get_valkey_client,
+        expected_resource=config.MCP_RESOURCE_URI,
+    )
+    return StreamableHTTPSecurityMiddleware(
+        oauth_app,
+        signing_key=signing_key,
         valkey_provider=_get_valkey_client,
         allowed_origins=config.ALLOWED_ORIGINS,
         expected_resource=config.MCP_RESOURCE_URI,
