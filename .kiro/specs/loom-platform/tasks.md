@@ -1090,10 +1090,8 @@ Ordering principles:
     - _Prerequisites: 14.1a_
     - _Requirements: 26.1, 26.2, 26.4_
 
-  - [ ] 14.2 Implement smart multi-provider model router and cost/latency fallback chains
-    - Split into 14.2a (done) and 14.2b (open). The policy router and circuit breaker live in `loom-gateway/src/routing/policy.py` and `router.py`, not in a `router/policy_router.py` module
-    - Backend (`loom-gateway/src/router/policy_router.py`, `loom-api/src/routers/credentials.py`): route inference requests by task role, required context length, latency SLA, and remaining credential budget across Ollama, OpenAI, Anthropic, and Gemini with automatic circuit-breaker fallback on 429/5xx
-    - Frontend (`CredentialsView` in `loom-console/src/views/platform-views.tsx`, Cells tab of `governance-view.tsx`): visual fallback-chain editor per Model_Preset with live provider latency/error sparklines and per-project daily spend caps
+  - [x] 14.2 Implement smart multi-provider model router and cost/latency fallback chains
+    - Completed via 14.2a (gateway policy router/circuit breaker) and 14.2b (migration `0028`, preset `fallback_chain`, project `daily_spend_cap_cents`, `/api/orchestrator/provider-metrics`, and `FallbackChainEditor` SVG sparklines in `Governance & Cells`).
     - _Prerequisites: 9.10, 11.1_
     - _Requirements: 34.6, 33.1_
 
@@ -1101,9 +1099,8 @@ Ordering principles:
     - Policies (default, lowest latency, lowest cost, balanced), EWMA latency, circuit breaker with half-open recovery, fallback on 429, 5xx and timeout, retryable 503 when every route fails. Verified by `loom-gateway/tests/test_policy_telemetry.py`, `test_router.py` and the new `test_fallback_timing.py` (fallback served well inside the 2 second budget, open circuit skips the failing provider without waiting, Property 19 with 100 examples)
     - _Requirements: 34.6_
 
-  - [ ] 14.2b Fallback-chain editor, latency and error sparklines and per-project daily spend caps
-    - Open: no per-Model_Preset fallback chain is stored in loom-api yet (`routers/credentials.py` or `routers/presets.py` needs the field, which needs a migration with a verified backup), and the console editor in `CredentialsView` and the Cells tab of `governance-view.tsx` is not built
-
+  - [x] 14.2b Fallback-chain editor, latency and error sparklines and per-project daily spend caps
+    - Verified: migration `0028_fallback_chain_and_daily_cap.py` adds `presets.fallback_chain` and `projects.daily_spend_cap_cents`; `skills/presets.py`, `routers/presets.py`, `lib/schemas.py`, `services/serialize.py`, `services/projects.py`, and `GET /api/orchestrator/provider-metrics` in `routers/orchestration.py` expose CRUD and telemetry (`29 passed`); `FallbackChainEditor` + zero-inline-CSS SVG sparklines mounted in `governance-cells-tab.tsx` and wired from `governance-view.tsx`.
     - _Prerequisites: 14.2a_
     - _Requirements: 34.6, 33.1_
 
@@ -1123,8 +1120,8 @@ Ordering principles:
     - _Prerequisites: 14.1, 14.2, 14.3_
     - _Requirements: 26.4, 42.4_
 
-  - [ ] 14.6 Checkpoint - Ensure M13 semantic memory, routing, and CI healer tests pass
-    - Run full pytest suite, `npm run build && npm test`, and `python -m hygiene.run_all`
+  - [x] 14.6 Checkpoint - Ensure M13 semantic memory, routing, and CI healer tests pass
+    - Verified in Wave B: `0028 (head)` migration, `test_m13_fallback_chain_migration.py`, `test_m13_fallback_and_metrics.py`, full `loom-console` Vitest suite, and `hygiene.run_all`.
     - _Prerequisites: 14.4, 14.5_
 
 - [ ] 15. M14: Signed Plugin Ecosystem, Governance Exports & Multi-Node Runner Federation
@@ -1152,8 +1149,8 @@ Ordering principles:
     - _Prerequisites: 11.1, 12.4_
     - _Requirements: 33.5, 42.1, 42.3_
 
-  - [ ]* 15.4 Write security and federation failover tests
-    - Verify unsigned/unapproved-license plugins are rejected, rotated credentials take effect seamlessly, and draining a runner node migrates queued tasks to healthy nodes with zero lost state
+  - [x]* 15.4 Write security and federation failover tests
+    - Verified: `tests/security/test_m14_plugin_rotation_federation.py` (`26 passed` on Postgres `loom_test` and host) covering unsigned/tampered/untrusted/unapproved-license plugin rejection, zero-downtime secret rotation, and `drain_and_migrate` capability/stranded-task guarantees.
     - _Prerequisites: 15.1, 15.2, 15.3_
     - _Requirements: 28.1, 42.3, 44.4_
 

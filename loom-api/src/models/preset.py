@@ -28,6 +28,7 @@ class Preset(Base):
     name: Mapped[str] = mapped_column(String(120))
     role_id: Mapped[str] = mapped_column(String(64))
     model_route_json: Mapped[dict] = mapped_column(JSON)
+    fallback_chain: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
     token_budget: Mapped[int] = mapped_column(Integer)
     version: Mapped[int] = mapped_column(Integer)
     created_by: Mapped[str | None] = mapped_column(String(64), nullable=True)

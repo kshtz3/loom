@@ -29,6 +29,7 @@ def project_json(row: Project, agent_ids: list[str]) -> dict[str, Any]:
         "worktree_root": row.worktree_root, "network_name": row.network_name,
         "knowledge_partition": row.knowledge_partition, "env_vars": row.env_vars or {},
         "board": row.board or {}, "budget_cents": row.budget_cents,
+        "daily_spend_cap_cents": getattr(row, "daily_spend_cap_cents", None),
         "budget_spent_cents": row.budget_spent_cents, "archived_at": iso(row.archived_at),
         "created_at": iso(row.created_at), "updated_at": iso(row.updated_at),
     }

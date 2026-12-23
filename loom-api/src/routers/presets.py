@@ -1,4 +1,6 @@
 """Model_Preset routes for loom-console: list, create, update (new version) and version history."""
+from typing import Any
+
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
@@ -22,20 +24,24 @@ class PresetIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     role_id: str = Field(min_length=1, max_length=64)
     model_route: dict = Field(description="Model and Credential route, for example provider and model")
+    fallback_chain: list[dict[str, Any]] | None = None
     token_budget: int = Field(ge=1, le=10_000_000)
     skill_ids: list[str] = Field(default=[], max_length=MAX_SKILLS)
     project_id: str | None = Field(default=None, description="Omit for a global preset")
 
     _route = field_validator("model_route")(_check_route)
+    _fallback = field_validator("fallback_chain")(presets.validate_fallback_chain)
 
 
 class PresetPatch(BaseModel):
     role_id: str | None = Field(default=None, min_length=1, max_length=64)
     model_route: dict | None = None
+    fallback_chain: list[dict[str, Any]] | None = None
     token_budget: int | None = Field(default=None, ge=1, le=10_000_000)
     skill_ids: list[str] | None = Field(default=None, max_length=MAX_SKILLS)
 
     _route = field_validator("model_route")(_check_route)
+    _fallback = field_validator("fallback_chain")(presets.validate_fallback_chain)
 
 
 class PresetOut(BaseModel):
@@ -44,6 +50,7 @@ class PresetOut(BaseModel):
     project_id: str | None
     role_id: str
     model_route: dict
+    fallback_chain: list[dict[str, Any]] | None = None
     token_budget: int
     version: int
     skill_ids: list[str]
@@ -67,7 +74,7 @@ def create_preset(body: PresetIn, request: Request, db: Session = Depends(get_db
     return presets.create_preset(
         db, name=body.name, role_id=body.role_id, model_route=body.model_route,
         token_budget=body.token_budget, skill_ids=body.skill_ids, project_id=body.project_id,
-        actor=_actor(request))
+        actor=_actor(request), fallback_chain=body.fallback_chain)
 
 
 @router.get("/api/presets/{preset_id}", response_model=PresetOut, summary="Show one preset version")

@@ -1,25 +1,31 @@
 """Orchestrator status, model selection, chat, decisions, immediate dispatch and loop cycles."""
 import asyncio
+import logging
 import re
 from typing import Any
 
+import httpx
 from fastapi import APIRouter, Body, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from config import settings
 from lib.db import get_db, session_scope
 from lib.exceptions import OrchestratorUnavailable
 from lib.schemas import ChatIn
 from lib.timeutil import utcnow
 from models.comms import Decision
+from models.credential import Credential, CredentialPool, CredentialPoolMember, CredentialUsage
 from orchestrator import capacity, chat, dispatcher, llm, llm_fallback, loop_engine, policy, watchdog, workflows
 from scheduler import engine
 from services import settings_store, system
 from services.serialize import decision_json
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/orchestrator", tags=["orchestrator"])
 _DISPATCH_COUNT_RE = re.compile(r"\b(runs|ide|sandbox)=(\d+)")
+_GATEWAY_METRICS_TIMEOUT = 2.0
 
 
 class LoopStartIn(BaseModel):
@@ -186,11 +192,7 @@ def _active_provider(catalog: list[dict[str, Any]], active_model: str) -> str:
     return "ollama"
 
 
-@router.get(
-    "/models",
-    response_model=list[DynamicDictOut],
-    summary="List available orchestrator models",
-)
+@router.get("/models", response_model=list[DynamicDictOut], summary="List available orchestrator models")
 def models(project_id: str | None = None, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
     try:
         return llm.list_models()
@@ -198,11 +200,8 @@ def models(project_id: str | None = None, db: Session = Depends(get_db)) -> list
         return _remote_provider_models(db, project_id)
 
 
-@router.get(
-    "/providers",
-    response_model=ProvidersOut,
-    summary="List configured AI providers and active model selection",
-)
+@router.get("/providers", response_model=ProvidersOut,
+            summary="List configured AI providers and active model selection")
 def providers(project_id: str | None = None, db: Session = Depends(get_db)) -> dict[str, Any]:
     catalog = llm_fallback.provider_catalog(db, project_id)
     active_model = str(settings_store.get(db, "orchestrator_model"))
@@ -213,20 +212,98 @@ def providers(project_id: str | None = None, db: Session = Depends(get_db)) -> d
     }
 
 
-@router.get(
-    "/workflows",
-    response_model=list[DynamicDictOut],
-    summary="List built-in, workspace, and custom workflows",
-)
+def _float_list(value: Any) -> list[float]:
+    if not isinstance(value, list):
+        return []
+    return [float(x) for x in value if isinstance(x, (int, float)) and not isinstance(x, bool)]
+
+
+def _metric_num(raw: Any, fallback: float) -> float:
+    if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+        return float(raw)
+    return fallback
+
+
+def _parse_gateway_providers(payload: Any) -> dict[str, dict[str, Any]]:
+    raw = payload.get("providers") if isinstance(payload, dict) else None
+    if isinstance(raw, dict):
+        return {llm_fallback.canonical_provider(str(k)): v for k, v in raw.items() if isinstance(v, dict)}
+    if isinstance(raw, list):
+        return {llm_fallback.canonical_provider(str(item["provider"])): item
+                for item in raw if isinstance(item, dict) and item.get("provider")}
+    return {}
+
+
+def _fetch_gateway_metrics() -> tuple[dict[str, dict[str, Any]], bool]:
+    headers = {"Authorization": f"Bearer {settings.gateway_token}"} if settings.gateway_token else {}
+    try:
+        resp = httpx.get(settings.gateway_url.rstrip("/") + "/v1/metrics",
+                         timeout=_GATEWAY_METRICS_TIMEOUT, headers=headers)
+        resp.raise_for_status()
+        return _parse_gateway_providers(resp.json()), True
+    except (httpx.HTTPError, ValueError) as exc:
+        logger.warning("gateway provider metrics fetch failed: %s", exc.__class__.__name__)
+        return {}, False
+
+
+def _db_provider_usage(db: Session, project_id: str | None) -> dict[str, dict[str, int]]:
+    stmt = (select(Credential.provider, func.coalesce(func.sum(CredentialUsage.requests), 0),
+                   func.coalesce(func.sum(CredentialUsage.tokens), 0),
+                   func.coalesce(func.sum(CredentialUsage.cost_cents), 0))
+            .join(CredentialUsage, CredentialUsage.credential_id == Credential.id))
+    if project_id:
+        cred_ids = (select(CredentialPoolMember.credential_id)
+                    .join(CredentialPool, CredentialPool.id == CredentialPoolMember.pool_id)
+                    .where(CredentialPool.project_id == project_id))
+        stmt = stmt.where(Credential.id.in_(cred_ids))
+    usage: dict[str, dict[str, int]] = {}
+    for raw_provider, reqs, tokens, cost in db.execute(stmt.group_by(Credential.provider)).all():
+        key = llm_fallback.canonical_provider(str(raw_provider))
+        bucket = usage.setdefault(key, {"requests": 0, "tokens": 0, "cost_cents": 0})
+        bucket["requests"] += int(reqs or 0)
+        bucket["tokens"] += int(tokens or 0)
+        bucket["cost_cents"] += int(cost or 0)
+    return usage
+
+
+def _provider_entry(provider: str, db_row: dict[str, int], gw_row: dict[str, Any]) -> dict[str, Any]:
+    lat_series = _float_list(gw_row.get("latency_series"))
+    err_series = _float_list(gw_row.get("error_series"))
+    avg_lat = _metric_num(gw_row.get("avg_latency_ms"), sum(lat_series) / len(lat_series) if lat_series else 0.0)
+    err_rate = _metric_num(gw_row.get("error_rate"), sum(err_series) / len(err_series) if err_series else 0.0)
+    return {
+        "provider": provider,
+        "requests": db_row.get("requests", int(_metric_num(gw_row.get("requests"), 0.0))),
+        "tokens": db_row.get("tokens", int(_metric_num(gw_row.get("tokens"), 0.0))),
+        "cost_cents": db_row.get("cost_cents", int(_metric_num(gw_row.get("cost_cents"), 0.0))),
+        "avg_latency_ms": round(avg_lat, 2),
+        "error_rate": round(err_rate, 4),
+        "latency_series": lat_series,
+        "error_series": err_series,
+    }
+
+
+@router.get("/provider-metrics", response_model=DynamicDictOut,
+            summary="Aggregate per-provider usage, latency, and error metrics")
+def provider_metrics(project_id: str | None = None, db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Return per-provider DB usage merged with best-effort gateway latency and error sparklines."""
+    usage = _db_provider_usage(db, project_id)
+    gw_map, reachable = _fetch_gateway_metrics()
+    items = [_provider_entry(prov, usage.get(prov, {}), gw_map.get(prov, {}))
+             for prov in sorted(set(usage) | set(gw_map))]
+    totals = {k: sum(item[k] for item in items) for k in ("requests", "tokens", "cost_cents")}
+    return {"providers": items, "gateway_reachable": reachable, "totals": totals,
+            "generated_at": utcnow().isoformat()}
+
+
+@router.get("/workflows", response_model=list[DynamicDictOut],
+            summary="List built-in, workspace, and custom workflows")
 def list_workflows(project_id: str | None = None, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
     return workflows.list_workflows(db, project_id)
 
 
-@router.post(
-    "/workflows",
-    response_model=DynamicDictOut,
-    summary="Create or update a custom workflow playbook",
-)
+@router.post("/workflows", response_model=DynamicDictOut,
+             summary="Create or update a custom workflow playbook")
 def save_workflow(
     body: WorkflowSaveIn,
     request: Request,
@@ -247,11 +324,8 @@ def save_workflow(
     )
 
 
-@router.delete(
-    "/workflows/{workflow_id}",
-    response_model=WorkflowDeleteOut,
-    summary="Delete a custom workflow playbook",
-)
+@router.delete("/workflows/{workflow_id}", response_model=WorkflowDeleteOut,
+               summary="Delete a custom workflow playbook")
 def delete_workflow(
     workflow_id: str,
     request: Request,
@@ -281,11 +355,8 @@ def _run_workflow(workflow_id: str, body: WorkflowRunIn) -> dict[str, Any]:
         )
 
 
-@router.post(
-    "/workflows/{workflow_id}/run",
-    response_model=DynamicDictOut,
-    summary="Expand and execute a workflow through orchestrator chat",
-)
+@router.post("/workflows/{workflow_id}/run", response_model=DynamicDictOut,
+             summary="Expand and execute a workflow through orchestrator chat")
 async def run_workflow(
     workflow_id: str,
     body: WorkflowRunIn = Body(default_factory=WorkflowRunIn),
@@ -293,11 +364,7 @@ async def run_workflow(
     return await asyncio.to_thread(_run_workflow, workflow_id, body)
 
 
-@router.get(
-    "/chat",
-    response_model=list[DynamicDictOut],
-    summary="Get orchestrator chat history",
-)
+@router.get("/chat", response_model=list[DynamicDictOut], summary="Get orchestrator chat history")
 def chat_history(project_id: str | None = None, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
     return chat.history(db, project_id)
 
@@ -322,20 +389,12 @@ def _chat(body: ChatIn) -> dict[str, Any]:
         )
 
 
-@router.post(
-    "/chat",
-    response_model=DynamicDictOut,
-    summary="Send a message to the orchestrator chat",
-)
+@router.post("/chat", response_model=DynamicDictOut, summary="Send a message to the orchestrator chat")
 async def chat_send(body: ChatIn) -> dict[str, Any]:
     return await asyncio.to_thread(_chat, body)
 
 
-@router.get(
-    "/decisions",
-    response_model=list[DynamicDictOut],
-    summary="List recent orchestrator decisions",
-)
+@router.get("/decisions", response_model=list[DynamicDictOut], summary="List recent orchestrator decisions")
 def decisions(
     project_id: str | None = None, limit: int = 30, db: Session = Depends(get_db)
 ) -> list[dict[str, Any]]:
@@ -345,22 +404,15 @@ def decisions(
     return [decision_json(d) for d in db.scalars(query)]
 
 
-@router.post(
-    "/cycle",
-    response_model=CycleOut,
-    summary="Queue an immediate orchestrator cycle",
-)
+@router.post("/cycle", response_model=CycleOut, summary="Queue an immediate orchestrator cycle")
 def run_cycle() -> dict[str, bool]:
     for name in ("watchdog", "mission_planner", "dispatcher", "mission_monitor"):
         engine.run_now(name)
     return {"queued": True}
 
 
-@router.post(
-    "/dispatch",
-    response_model=DispatchOut,
-    summary="Run watchdog sweep and immediate task dispatch, returning summary and live capacity",
-)
+@router.post("/dispatch", response_model=DispatchOut,
+             summary="Run watchdog sweep and immediate task dispatch, returning summary and live capacity")
 def dispatch_now(
     body: DispatchIn | None = Body(default=None),
     db: Session = Depends(get_db),
@@ -382,11 +434,8 @@ def dispatch_now(
     }
 
 
-@router.post(
-    "/loop/start",
-    response_model=DynamicDictOut,
-    summary="Start a 10-phase autonomous loop for a project",
-)
+@router.post("/loop/start", response_model=DynamicDictOut,
+             summary="Start a 10-phase autonomous loop for a project")
 def loop_start(body: LoopStartIn, request: Request, db: Session = Depends(get_db)) -> dict[str, Any]:
     cfg = loop_engine.LoopConfig(
         max_iterations=body.max_iterations,
@@ -404,11 +453,8 @@ def loop_start(body: LoopStartIn, request: Request, db: Session = Depends(get_db
     )
 
 
-@router.post(
-    "/loop/step",
-    response_model=DynamicDictOut,
-    summary="Advance the autonomous loop by one phase",
-)
+@router.post("/loop/step", response_model=DynamicDictOut,
+             summary="Advance the autonomous loop by one phase")
 def loop_step(body: LoopStepIn, request: Request, db: Session = Depends(get_db)) -> dict[str, Any]:
     return loop_engine.step(
         db,
@@ -419,11 +465,8 @@ def loop_step(body: LoopStepIn, request: Request, db: Session = Depends(get_db))
     )
 
 
-@router.post(
-    "/loop/run",
-    response_model=DynamicDictOut,
-    summary="Run the autonomous loop until paused, completed, or escalated",
-)
+@router.post("/loop/run", response_model=DynamicDictOut,
+             summary="Run the autonomous loop until paused, completed, or escalated")
 def loop_run(body: LoopStepIn, request: Request, db: Session = Depends(get_db)) -> dict[str, Any]:
     return loop_engine.run(
         db,
@@ -434,22 +477,16 @@ def loop_run(body: LoopStepIn, request: Request, db: Session = Depends(get_db)) 
     )
 
 
-@router.get(
-    "/loop/status",
-    response_model=DynamicDictOut,
-    summary="Get autonomous loop status and checkpoints for a project",
-)
+@router.get("/loop/status", response_model=DynamicDictOut,
+            summary="Get autonomous loop status and checkpoints for a project")
 def loop_status(
     project_id: str, loop_id: str | None = None, db: Session = Depends(get_db)
 ) -> dict[str, Any]:
     return loop_engine.get_status(db, project_id, loop_id=loop_id)
 
 
-@router.put(
-    "/loop/mode",
-    response_model=DynamicDictOut,
-    summary="Set the autonomy mode for a project",
-)
+@router.put("/loop/mode", response_model=DynamicDictOut,
+            summary="Set the autonomy mode for a project")
 def loop_set_mode(
     body: AutonomyModeIn, request: Request, db: Session = Depends(get_db)
 ) -> dict[str, Any]:

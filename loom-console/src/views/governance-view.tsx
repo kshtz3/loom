@@ -329,6 +329,8 @@ export function GovernanceView() {
           onDeleteCredential={deleteCredential}
           onCreatePool={createPool}
           onBindCredential={bindCredential}
+          presets={presets}
+          onPresetSaved={() => void load()}
         />
       ) : null}
 

@@ -105,14 +105,14 @@ def _verify_cell_limits_roundtrip(db_engine: Engine, prefix: str) -> list[str]:
 
 
 def test_alembic_single_linear_head() -> None:
-    """Alembic migration chain must have exactly one linear head at 0027 over 0026."""
+    """Alembic migration chain must have one linear head containing 0027 over 0026."""
     script = ScriptDirectory.from_config(_config())
     heads = script.get_heads()
-    assert heads == [HEAD], f"Expected single head [{HEAD}], got {heads}"
-    head_rev = script.get_revision(HEAD)
-    assert head_rev is not None
-    assert head_rev.down_revision == PREVIOUS
-    chain = [rev.revision for rev in script.walk_revisions()]
+    assert len(heads) == 1, f"Expected single linear head, got {heads}"
+    rev = script.get_revision(HEAD)
+    assert rev is not None
+    assert rev.down_revision == PREVIOUS
+    chain = [item.revision for item in script.walk_revisions()]
     assert HEAD in chain and PREVIOUS in chain
 
 
@@ -190,7 +190,8 @@ def test_postgres_roundtrip_and_cell_limits_persistence() -> None:
     models.register_all_tables()
     created_ids: list[str] = []
     try:
-        assert _current_revision(app_engine) == HEAD
+        original_rev = _current_revision(app_engine)
+        assert original_rev is not None
         _assert_cell_columns(app_engine, expected=True)
         created_ids = _verify_cell_limits_roundtrip(app_engine, "cred-cell-pg")
 
@@ -200,9 +201,13 @@ def test_postgres_roundtrip_and_cell_limits_persistence() -> None:
         _assert_cell_columns(app_engine, expected=False)
 
         with app_engine.begin() as conn:
-            command.upgrade(_config(conn), "head")
+            command.upgrade(_config(conn), HEAD)
         assert _current_revision(app_engine) == HEAD
         _assert_cell_columns(app_engine, expected=True)
+
+        with app_engine.begin() as conn:
+            command.upgrade(_config(conn), "head")
+        assert _current_revision(app_engine) == original_rev
     finally:
         try:
             with app_engine.begin() as conn:

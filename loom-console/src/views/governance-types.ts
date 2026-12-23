@@ -83,12 +83,33 @@ export interface SkillProposalRow {
   checksum: string;
 }
 
+export interface FallbackHop {
+  provider: string;
+  model: string;
+}
+
+export interface ProviderMetricRow {
+  provider: string;
+  latency_ms?: number | null;
+  avg_latency_ms?: number | null;
+  p95_latency_ms?: number | null;
+  latency_series?: number[] | null;
+  error_rate?: number | null;
+  error_series?: number[] | null;
+  requests?: number | null;
+  errors?: number | null;
+  tokens?: number | null;
+  cost_cents?: number | null;
+  circuit_state?: string | null;
+}
+
 export interface PresetRow {
   id: string;
   name: string;
   project_id?: string | null;
   role_id: string;
   model_route: Record<string, unknown>;
+  fallback_chain?: FallbackHop[] | null;
   token_budget: number;
   version: number;
   skill_ids: string[];

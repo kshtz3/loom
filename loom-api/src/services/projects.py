@@ -64,11 +64,14 @@ def create(db: Session, data: ProjectIn, actor: str = "operator") -> dict:
     names = isolation.defaults_for(data.id)
     if data.worktree_root:
         names["worktree_root"] = data.worktree_root
+    extra: dict[str, Any] = {}
+    if hasattr(Project, "daily_spend_cap_cents"):
+        extra["daily_spend_cap_cents"] = data.daily_spend_cap_cents
     row = Project(id=data.id, name=data.name, root_path=data.root_path,
                   mount_path=data.mount_path, description=data.description,
                   quality_rules=data.quality_rules, context_files=data.context_files,
                   env_vars=data.env_vars, board=data.board or isolation.DEFAULT_BOARD,
-                  budget_cents=data.budget_cents, **names)
+                  budget_cents=data.budget_cents, **extra, **names)
     db.add(row)
     db.flush()
     _set_agents(db, row.id, data.agent_ids)
@@ -82,6 +85,10 @@ def update(db: Session, project_id: str, patch: ProjectPatch, actor: str = "oper
     if row.archived_at is not None:
         raise ConflictError(f"project {project_id} is archived")
     changes = patch.model_dump(exclude_none=True)
+    if not hasattr(Project, "daily_spend_cap_cents"):
+        changes.pop("daily_spend_cap_cents", None)
+    elif "daily_spend_cap_cents" in patch.model_fields_set and patch.daily_spend_cap_cents is None:
+        changes["daily_spend_cap_cents"] = None
     for key, value in changes.items():
         setattr(row, key, value)
     if "autonomous" in changes:

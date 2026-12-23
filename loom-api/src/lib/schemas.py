@@ -36,6 +36,7 @@ class ProjectIn(BaseModel):
     env_vars: dict[str, str] = {}
     board: dict[str, Any] = {}
     budget_cents: int | None = Field(default=None, ge=0)
+    daily_spend_cap_cents: int | None = Field(default=None, ge=0, le=2_000_000_000)
 
     _env = field_validator("env_vars")(_check_env)
 
@@ -54,6 +55,7 @@ class ProjectPatch(BaseModel):
     env_vars: dict[str, str] | None = None
     board: dict[str, Any] | None = None
     budget_cents: int | None = Field(default=None, ge=0)
+    daily_spend_cap_cents: int | None = Field(default=None, ge=0, le=2_000_000_000)
 
     _env = field_validator("env_vars")(_check_env)
 

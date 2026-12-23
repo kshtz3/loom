@@ -1,10 +1,18 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { api } from "../core/api-client.ts";
 import { fmtNum, fmtUsd } from "../core/format.ts";
 import type { ProjectSummary } from "../core/store.ts";
 import { SearchableSelect } from "../ui/searchable-select.tsx";
 import { Badge, Card, EmptyState } from "../ui/shared.tsx";
-import type { CredentialRow, CredentialUsageRow, PoolRow } from "./governance-types.ts";
+import { FallbackChainEditor } from "./fallback-chain-editor.tsx";
+import type {
+  CredentialRow,
+  CredentialUsageRow,
+  PoolRow,
+  PresetRow,
+  ProviderMetricRow,
+} from "./governance-types.ts";
 
 interface GovernanceCellsTabProps {
   credentials: CredentialRow[];
@@ -17,6 +25,9 @@ interface GovernanceCellsTabProps {
   onDeleteCredential: (id: string) => Promise<void>;
   onCreatePool: (name: string) => Promise<void>;
   onBindCredential: (poolId: string, credentialId: string) => Promise<void>;
+  presets?: PresetRow[];
+  metrics?: ProviderMetricRow[];
+  onPresetSaved?: (preset?: PresetRow) => void | Promise<void>;
 }
 
 export function GovernanceCellsTab({
@@ -30,6 +41,9 @@ export function GovernanceCellsTab({
   onDeleteCredential,
   onCreatePool,
   onBindCredential,
+  presets: presetsProp,
+  metrics,
+  onPresetSaved,
 }: GovernanceCellsTabProps) {
   const [newProvider, setNewProvider] = useState("anthropic");
   const [newSecret, setNewSecret] = useState("");
@@ -37,6 +51,31 @@ export function GovernanceCellsTab({
   const [newPoolName, setNewPoolName] = useState("");
   const [bindPoolId, setBindPoolId] = useState("");
   const [bindCredId, setBindCredId] = useState("");
+  const [loadedPresets, setLoadedPresets] = useState<PresetRow[]>([]);
+
+  const loadPresets = useCallback(async () => {
+    const qs = activePoolProject ? `?project_id=${encodeURIComponent(activePoolProject)}` : "";
+    try {
+      const list = await api.get<PresetRow[]>(`/api/presets${qs}`);
+      setLoadedPresets(Array.isArray(list) ? list : []);
+    } catch {
+      setLoadedPresets([]);
+    }
+  }, [activePoolProject]);
+
+  useEffect(() => {
+    if (presetsProp !== undefined) return;
+    void loadPresets();
+  }, [presetsProp, loadPresets]);
+
+  const resolvedPresets = presetsProp !== undefined ? presetsProp : loadedPresets;
+
+  const handlePresetSaved = async (preset?: PresetRow) => {
+    if (presetsProp === undefined) {
+      await loadPresets();
+    }
+    await onPresetSaved?.(preset);
+  };
 
   const submitCredential = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -227,6 +266,13 @@ export function GovernanceCellsTab({
           </div>
         </div>
       </Card>
+
+      <FallbackChainEditor
+        projectId={activePoolProject}
+        presets={resolvedPresets}
+        metrics={metrics}
+        onSaved={handlePresetSaved}
+      />
     </div>
   );
 }

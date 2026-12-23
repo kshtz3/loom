@@ -34,6 +34,7 @@ class Project(Base):
     board: Mapped[dict] = mapped_column(JSON, default=dict, server_default="{}")
     budget_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
     budget_spent_cents: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    daily_spend_cap_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
     git_credential_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     clone_status: Mapped[str] = mapped_column(String(20), default="none", server_default="none")
     clone_error: Mapped[str] = mapped_column(String(500), default="", server_default="")
