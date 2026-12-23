@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { setApiToken, subscribeSse, type SseEvent } from "./api-client.ts";
+import { desktopClearSession, desktopRestoreSession, desktopSetSession, isDesktopApp } from "./desktop-bridge.ts";
 
 export type ThemeMode =
   | "dark"
@@ -25,20 +26,16 @@ export const THEME_OPTIONS: { id: ThemeMode; label: string; subtitle: string }[]
 ];
 
 const ALL_THEME_IDS = new Set<string>([
-  "dark",
-  "medium",
-  "light",
-  "emerald",
-  "sapphire",
-  "champagne",
-  "ruby",
-  "aqua",
-  "forest",
-  "plum",
-  "monochrome",
-  "slate",
-  "serenity",
+  "dark", "medium", "light", "emerald", "sapphire", "champagne",
+  "ruby", "aqua", "forest", "plum", "monochrome", "slate", "serenity",
 ]);
+
+export const STREAM_TOPICS = [
+  "mission", "trajectory", "logs", "chat", "thread", "approval",
+  "agent_message", "topology_flow", "file_changed", "reasoning", "done",
+] as const;
+
+export type StreamTopic = (typeof STREAM_TOPICS)[number];
 
 export interface ToastItem {
   id: string;
@@ -60,6 +57,7 @@ export interface LiveEventItem {
   id: string;
   event: string;
   kind: string;
+  topic?: StreamTopic;
   summary: string;
   message?: string;
   actor?: string;
@@ -71,6 +69,8 @@ export interface LiveEventItem {
 
 export interface ConsoleState {
   token: string;
+  desktopSessionActive: boolean;
+  serverUrl: string;
   needsLogin: boolean;
   theme: ThemeMode;
   projectId: string;
@@ -83,13 +83,25 @@ export interface ConsoleState {
   sidebarCollapsed: boolean;
   toasts: ToastItem[];
   liveEvents: LiveEventItem[];
+  streamTopics: Record<StreamTopic, LiveEventItem[]>;
   sseConnected: boolean;
 }
 
 const STORAGE_TOKEN = "loom_api_token";
+const STORAGE_SERVER_URL = "aide_server_url";
+const DEFAULT_DESKTOP_SERVER_URL = "http://127.0.0.1:7060";
 const STORAGE_THEME = "loom_theme";
 const STORAGE_PROJECT = "loom_project";
 const STORAGE_SIDEBAR_COLLAPSED = "loom_sidebar_collapsed";
+const MAX_LIVE_EVENTS = 100;
+const MAX_TOPIC_EVENTS = 40;
+
+function emptyStreamTopics(): Record<StreamTopic, LiveEventItem[]> {
+  return {
+    mission: [], trajectory: [], logs: [], chat: [], thread: [], approval: [],
+    agent_message: [], topology_flow: [], file_changed: [], reasoning: [], done: [],
+  };
+}
 
 function loadTheme(): ThemeMode {
   const saved = typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_THEME) : null;
@@ -102,18 +114,27 @@ function applyTheme(theme: ThemeMode): void {
   }
 }
 
-const initialToken = typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_TOKEN) || "" : "";
+function readInitialToken(): string {
+  if (isDesktopApp() || typeof localStorage === "undefined") return "";
+  return localStorage.getItem(STORAGE_TOKEN) || "";
+}
+
+const initialToken = readInitialToken();
 setApiToken(initialToken);
 const initialTheme = loadTheme();
 applyTheme(initialTheme);
 
 let state: ConsoleState = {
   token: initialToken,
+  desktopSessionActive: false,
+  serverUrl:
+    (typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_SERVER_URL) : null) ||
+    DEFAULT_DESKTOP_SERVER_URL,
   needsLogin: !initialToken,
   theme: initialTheme,
   projectId: typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_PROJECT) || "" : "",
   projects: [],
-  version: "v1.0.0",
+  version: "v2.0.0",
   estopActive: false,
   health: null,
   paletteOpen: false,
@@ -121,10 +142,12 @@ let state: ConsoleState = {
   sidebarCollapsed: typeof localStorage !== "undefined" ? localStorage.getItem(STORAGE_SIDEBAR_COLLAPSED) === "1" : false,
   toasts: [],
   liveEvents: [],
+  streamTopics: emptyStreamTopics(),
   sseConnected: false,
 };
 
 const listeners = new Set<() => void>();
+let closeEventStream: (() => void) | null = null;
 
 function emit(): void {
   listeners.forEach((fn) => fn());
@@ -134,21 +157,74 @@ export function getState(): ConsoleState {
   return state;
 }
 
+export function isAuthenticated(s: ConsoleState = state): boolean {
+  return Boolean(s.token) || s.desktopSessionActive;
+}
+
 export function setState(patch: Partial<ConsoleState>): void {
   state = { ...state, ...patch };
   emit();
 }
 
-export function setToken(token: string): void {
+export function setServerUrl(serverUrl: string): void {
+  const cleaned = serverUrl.trim() || DEFAULT_DESKTOP_SERVER_URL;
+  if (typeof localStorage !== "undefined") {
+    localStorage.setItem(STORAGE_SERVER_URL, cleaned);
+  }
+  setState({ serverUrl: cleaned });
+}
+
+export function setDesktopAuthenticated(authenticated: boolean, serverUrl?: string): void {
+  const nextUrl = serverUrl?.trim() || state.serverUrl || DEFAULT_DESKTOP_SERVER_URL;
+  if (typeof localStorage !== "undefined") {
+    localStorage.removeItem(STORAGE_TOKEN);
+    localStorage.setItem(STORAGE_SERVER_URL, nextUrl);
+  }
+  setApiToken("");
+  if (!authenticated) {
+    stopEventStream();
+  }
+  setState({
+    token: "",
+    desktopSessionActive: authenticated,
+    serverUrl: nextUrl,
+    needsLogin: !authenticated,
+  });
+}
+
+export async function restoreDesktopSession(): Promise<boolean> {
+  if (!isDesktopApp()) return false;
+  try {
+    const info = await desktopRestoreSession();
+    setDesktopAuthenticated(info.authenticated, info.server_url);
+    return info.authenticated;
+  } catch {
+    return false;
+  }
+}
+
+export function setToken(token: string, serverUrl?: string): void {
+  const desktop = isDesktopApp();
   setApiToken(token);
   if (typeof localStorage !== "undefined") {
-    if (token) localStorage.setItem(STORAGE_TOKEN, token);
-    else localStorage.removeItem(STORAGE_TOKEN);
+    if (desktop || !token) localStorage.removeItem(STORAGE_TOKEN);
+    else localStorage.setItem(STORAGE_TOKEN, token);
+  }
+  if (desktop) {
+    const targetUrl = serverUrl || state.serverUrl || DEFAULT_DESKTOP_SERVER_URL;
+    if (token) {
+      void desktopSetSession(targetUrl, token);
+    } else {
+      void desktopClearSession();
+      stopEventStream();
+    }
+    setDesktopAuthenticated(Boolean(token), targetUrl);
+    return;
   }
   if (!token) {
     stopEventStream();
   }
-  setState({ token, needsLogin: !token });
+  setState({ token, desktopSessionActive: false, needsLogin: !token });
 }
 
 export function setTheme(theme: ThemeMode): void {
@@ -183,8 +259,24 @@ export function pushToast(message: string, kind: "good" | "bad" | "info" = "info
   }, 4500);
 }
 
-const MAX_LIVE_EVENTS = 100;
-let closeEventStream: (() => void) | null = null;
+function classifyStreamTopic(eventName: string, kind: string): StreamTopic | undefined {
+  const e = eventName.toLowerCase();
+  const k = kind.toLowerCase();
+  if ((STREAM_TOPICS as readonly string[]).includes(e)) return e as StreamTopic;
+  if ((STREAM_TOPICS as readonly string[]).includes(k)) return k as StreamTopic;
+  if (k.startsWith("mission.") || e.startsWith("mission.")) return "mission";
+  if (k.startsWith("topology") || e.startsWith("topology")) return "topology_flow";
+  if (k.startsWith("trajectory") || k.startsWith("loop.") || k.startsWith("decision.")) return "trajectory";
+  if (k.startsWith("log") || k.startsWith("run.")) return "logs";
+  if (k.startsWith("chat")) return "chat";
+  if (k.startsWith("thread")) return "thread";
+  if (k.startsWith("approval")) return "approval";
+  if (k.startsWith("agent_message") || k.startsWith("agent.message") || k.includes("handoff")) return "agent_message";
+  if (k.startsWith("file.") || k.includes("file_changed") || k.startsWith("proof.ledger")) return "file_changed";
+  if (k.startsWith("reasoning") || k.includes("thinking")) return "reasoning";
+  if (k === "done" || k.endsWith(".done")) return "done";
+  return undefined;
+}
 
 function parseLiveEvent(evt: SseEvent): LiveEventItem {
   const fallbackTs = new Date().toISOString();
@@ -192,18 +284,18 @@ function parseLiveEvent(evt: SseEvent): LiveEventItem {
   let parsed: Record<string, unknown> | null = null;
   try {
     const raw: unknown = JSON.parse(evt.data);
-    if (raw && typeof raw === "object") {
-      parsed = raw as Record<string, unknown>;
-    }
+    if (raw && typeof raw === "object") parsed = raw as Record<string, unknown>;
   } catch {
     parsed = null;
   }
 
   if (!parsed) {
+    const rawEvent = evt.event || "message";
     return {
       id: fallbackId,
-      event: evt.event || "message",
-      kind: evt.event || "message",
+      event: rawEvent,
+      kind: rawEvent,
+      topic: classifyStreamTopic(rawEvent, rawEvent),
       summary: evt.data,
       message: evt.data,
       ts: fallbackTs,
@@ -221,6 +313,7 @@ function parseLiveEvent(evt: SseEvent): LiveEventItem {
 
   const id = String(src.id ?? parsed.event_id ?? fallbackId);
   const kind = String(src.kind ?? payload?.kind ?? parsed.type ?? evt.event ?? "message");
+  const eventName = evt.event || kind;
   const summary = String(src.summary ?? src.message ?? kind);
   const ts = String(src.ts ?? src.created_at ?? parsed.occurred_at ?? fallbackTs);
   const projectIdRaw = src.project_id ?? parsed.project_id;
@@ -230,12 +323,13 @@ function parseLiveEvent(evt: SseEvent): LiveEventItem {
     ? (src.data as Record<string, unknown>)
     : payload?.data && typeof payload.data === "object"
       ? (payload.data as Record<string, unknown>)
-      : undefined;
+      : (payload ?? undefined);
 
   return {
     id,
-    event: evt.event || kind,
+    event: eventName,
     kind,
+    topic: classifyStreamTopic(eventName, kind),
     summary,
     message: typeof src.message === "string" ? src.message : summary,
     actor,
@@ -248,11 +342,14 @@ function parseLiveEvent(evt: SseEvent): LiveEventItem {
 
 function handleLiveEvent(evt: SseEvent): void {
   const item = parseLiveEvent(evt);
-  const nextEvents = [item, ...state.liveEvents.filter((e) => e.id !== item.id)].slice(
-    0,
-    MAX_LIVE_EVENTS,
-  );
-  const patch: Partial<ConsoleState> = { liveEvents: nextEvents };
+  const nextEvents = [item, ...state.liveEvents.filter((e) => e.id !== item.id)].slice(0, MAX_LIVE_EVENTS);
+  const nextTopics = item.topic
+    ? {
+        ...state.streamTopics,
+        [item.topic]: [item, ...state.streamTopics[item.topic].filter((e) => e.id !== item.id)].slice(0, MAX_TOPIC_EVENTS),
+      }
+    : state.streamTopics;
+  const patch: Partial<ConsoleState> = { liveEvents: nextEvents, streamTopics: nextTopics };
   if (item.kind === "killswitch.activated" && item.data?.scope === "platform") {
     patch.estopActive = true;
   } else if (item.kind === "killswitch.released" && item.data?.scope === "platform") {
@@ -272,10 +369,10 @@ export function stopEventStream(): void {
   }
 }
 
-/** Subscribe to authenticated /api/v1/events SSE stream and populate liveEvents. */
+/** Subscribe to the single multiplexed /api/v1/events SSE stream. */
 export function startEventStream(projectId?: string): () => void {
   stopEventStream();
-  if (!state.token) {
+  if (!isAuthenticated(state)) {
     return stopEventStream;
   }
   const path = projectId
@@ -287,6 +384,10 @@ export function startEventStream(projectId?: string): () => void {
     onEvent: handleLiveEvent,
   });
   return stopEventStream;
+}
+
+export function resetStreamTopics(): void {
+  setState({ liveEvents: [], streamTopics: emptyStreamTopics() });
 }
 
 export function useConsoleStore(): ConsoleState {

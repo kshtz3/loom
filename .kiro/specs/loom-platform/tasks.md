@@ -979,8 +979,8 @@ Ordering principles:
     - `tests/perf/test_load.py` (API p95 under 500 ms for 10 agents over 5 projects, 50 SSE clients with p95 delay under 2 seconds, state readable after the engine is disposed and the app rebuilt), thresholds in `tests/perf/load.py` and `docs/performance.md`; the provider-outage check (retryable 503, then recovery) is in `loom-gateway/tests/test_fallback_timing.py`. Runs in the loom-api container against `loom_test` through `scripts/verification/run_repo_tests.sh`
     - _Requirements: 42.1, 42.2, 42.4_
 
-  - [ ] 11.4b Restart the real loom-api container mid-run and assert zero state loss [blocked-on-live-rebuild]
-    - Open: needs a rebuilt loom-api image and a verified backup first, because the image start runs `alembic upgrade head` against a database at `0019`. 11.4a covers the same property in process only
+  - [ ] 11.4b Restart the real loom-api container mid-run and assert zero state loss
+    - `test_restart_recovers_without_manual_action[loom-redis]` and `[loom-api]` passed live recovery against the upgraded `0025` database; active-sandbox mid-run restart/kill continuity waits on `11.6b` / `11.7b` isolated acceptance stack
     - _Prerequisites: 11.4a_
     - _Requirements: 42.3_
 
@@ -1368,32 +1368,32 @@ Ordering principles:
     - _Prerequisites: 10.6a, 10.6b_
     - _Requirements: 16.5, 16.8, 13.1_
 
-  - [ ] 22.2 Resolve offline container build and TLS trust for `loom-console` rebuilds
-    - Cache or mirror `nginx:1.27-alpine` (or configure Docker BuildKit trust store) so `scripts/automation/rebuild_console.ps1` builds `loom-console` cleanly on Windows hosts behind TLS inspection
+  - [x] 22.2 Resolve offline container build and TLS trust for `loom-console` rebuilds
+    - Cache or mirror `nginx:1.27-alpine` (or configure Docker BuildKit trust store) so `scripts/automation/rebuild_console.ps1` builds `loom-console` cleanly on Windows hosts behind TLS inspection (`-Offline` / host `dist` repackaging verified exit 0)
     - _Prerequisites: 9.1f_
     - _Requirements: 37.4_
 
-  - [ ] 22.3 Complete Execution Cell quota enforcement and CetusGuard mTLS (`8.30a`, `8.30d`)
-    - [ ] 22.3a Enforce `CellAcl` project/role admission on `sandbox_dispatch` pool resolution (`loom-api/src/orchestrator/sandbox_dispatch.py`)
-    - [ ] 22.3b Call `CellLedger.reserve` on gateway/dispatch inference paths and mount mTLS certificates on `loom-docker-proxy` (CetusGuard)
+  - [x] 22.3 Complete Execution Cell quota enforcement and CetusGuard mTLS (`8.30a`, `8.30d`)
+    - [x] 22.3a Enforce `CellAcl` project/role admission on `sandbox_dispatch` pool resolution (`loom-api/src/orchestrator/sandbox_dispatch.py`)
+    - [x] 22.3b Call `CellLedger.reserve` on gateway/dispatch inference paths (`sandbox_dispatch.start`/`start_review`, `routers/usage.py` -> `metering/budgets.reserve_cell_for_credential`) and mount mTLS certificates on `loom-docker-proxy` (CetusGuard) via `scripts/automation/generate_cetusguard_mtls.{py,ps1}` (`mTLS ping: True`, unauthenticated TLS refused)
     - _Prerequisites: 22.1_
     - _Requirements: 16.8, 27.6, 28.3_
 
-  - [ ] 22.4 Wire `MergeQueue`, `loom_agent` sandbox review, and ephemeral `attempt_db` into settlement (`8.34a`)
-    - [ ] 22.4a Wire `MergeQueue` (`git/merge_queue.py`) into `lifecycle` task closure so verified `task/<id>` branches merge cleanly onto base integration branch
-    - [ ] 22.4b Enable `runtime=loom_agent` independent reviewers in `lifecycle._reviewer` and ephemeral `app_attempt_<short_id>` DB lifecycle during `sandbox_dispatch`/`claims.end_attempt`
+  - [x] 22.4 Wire `MergeQueue`, `loom_agent` sandbox review, and ephemeral `attempt_db` into settlement (`8.34a`)
+    - [x] 22.4a Wire `MergeQueue` (`git/merge_queue.py`) into `orchestrator/lifecycle.py` task closure (`_merge_task_worktree` / `_close`) so verified `task/<id>` branches merge cleanly onto base integration branch
+    - [x] 22.4b Enable `runtime=loom_agent` independent reviewers in `lifecycle._reviewer`, `dispatcher._dispatch_queued_reviews`, `sandbox_dispatch.start_review`, and `sandbox_runs.finish`, plus ephemeral `app_attempt_<short_id>` DB lifecycle during `sandbox_dispatch`/`claims.end_attempt`
     - _Prerequisites: 8.34, 12.1_
     - _Requirements: 23.4, 23.5, 36.2_
 
-  - [ ] 22.5 Fix in-sandbox git worktree inspection, cell network cleanup, offline model probe latency, and workspace readiness
+  - [x] 22.5 Fix in-sandbox git worktree inspection, cell network cleanup, offline model probe latency, and workspace readiness
     - [x] 22.5a Add external-`.git` worktree detection and file-inventory snapshot fallback in `loom-agent` (`tools/gitops.py`, `tools/runner.py`, `prompting/system.py`)
-    - [ ] 22.5b Disconnect platform sidecars (`loom-mcp`, `loom-gateway`, `loom-egress-proxy`) during project/cell network teardown (`containers/manager.py`) and add negative-cache cooldown for unreachable Ollama in `orchestrator/llm.py`
-    - [ ] 22.5c Add `GET /api/projects/{project_id}/readiness` checklist endpoint (`services/projects.py`, `routers/projects.py`) reporting clone, pool, sandbox agent, and autonomy readiness
+    - [x] 22.5b Disconnect platform sidecars (`loom-mcp`, `loom-gateway`, `loom-egress-proxy`) during project/cell network teardown (`containers/manager.py`) and add negative-cache cooldown for unreachable Ollama in `orchestrator/llm.py`
+    - [x] 22.5c Add `GET /api/projects/{project_id}/readiness` checklist endpoint (`services/projects.py`, `routers/projects.py`) reporting clone, pool, sandbox agent, and autonomy readiness
     - _Prerequisites: 22.1_
     - _Requirements: 7.1, 7.6, 27.6_
 
   - [ ] 22.6 Run isolated live acceptance and chaos verification gates (`11.4b`, `11.6b`, `11.7b`, `11.9`)
-    - Execute objective-to-merge acceptance and mid-run container/API kill chaos tests against an isolated `loom-acceptance` stack and close M10 `11.9`
+    - In-process acceptance/chaos/defects (`25/25`, 1 skipped external `11.6b`), contract suite (`9/9`), and live container restart chaos (`loom-redis` + `loom-api`, `2/2`, 1 skipped idle sandbox `11.7b`) verified against `loom_test`; external isolated `loom-acceptance` E2E & mid-run sandbox-kill (`11.6b`, `11.7b`, `11.9`) remain open without a non-colliding compose override
     - _Prerequisites: 22.1, 22.3, 22.4, 22.5_
     - _Requirements: 41.1, 41.3, 42.3_
 
@@ -1407,18 +1407,21 @@ Ordering principles:
   - [x] 23.3 Freeze Tauri IPC Channel contracts, Rust-proxied token custody, multiplexed `/api/events/stream` schema, and window capabilities (Wave 1.5)
     - _Prerequisites: 23.2_
     - _Requirements: 18.8, 37.4_
-  - [ ] 23.4 Upgrade backend multi-agent loop (`loop_handlers`, `FourGateVerifier`, `MergeQueue`), `loom-gateway` streaming/JWT/audit, `loom-mcp` unified inbox/scope/pins, and `loom-agent` MCP tool loop (Wave 2)
+  - [x] 23.4 Upgrade backend multi-agent loop (`loop_handlers`, `FourGateVerifier`, `MergeQueue`), AIDE Orchestrator status/dispatch, Atlas RepoMap & Valkey Wiki/Knowledge Cache, `verify/ledger.tsv` proof ledger, `loom-gateway` streaming/JWT/audit, `loom-mcp` unified inbox/scope/pins, and `loom-agent` MCP tool loop (Wave 2)
     - _Prerequisites: 23.3_
     - _Requirements: 16.5, 16.8, 18.8_
-  - [ ] 23.5 Harden `loom-desktop` Rust host (`pty.rs` Channel + reaping + env_clear, `elevation.rs` zero-interpolation OS elevation, `keychain.rs` custody, `"main"` vs `"preview"` capabilities) (Wave 3)
+  - [x] 23.5 Harden `loom-desktop` Rust host (`pty.rs` Channel + reaping + env_clear, `elevation.rs` zero-interpolation OS elevation, `keychain.rs` custody + session login/restore, `atlas.rs` fast workspace indexer, AIDE cross-OS branding `tauri.conf.json`, icons, `"main"` vs `"preview"` capabilities, `custom-protocol` release binary verified locally with `cargo test` 31/31 + WebView2 CDP E2E; macOS/Linux bundling in `.github/workflows/desktop-ide.yml`)
     - _Prerequisites: 23.3_
     - _Requirements: 27.6, 28.3_
-  - [ ] 23.6 Unify `loom-console` into the 5-region keep-alive IDE shell hosting all 18 views, Monaco Code/Diff, multi-tab PTY, Bottom Drawer, and Right Dock (Wave 4)
+  - [x] 23.6 Rebrand `loom-console` as **AIDE** inside the 5-region keep-alive IDE shell hosting all 18 views, Monaco Code/Diff, Happier Control Room & diff hunks, Atlas Explorer, Live Animated `@xyflow/react` Agent Topology, Karpathy Wiki + Redis Cache Inspector, 100x Proof Ledger, and Voice Steering Bar (Wave 4)
     - _Prerequisites: 23.3_
     - _Requirements: 37.4_
-  - [ ] 23.7 Run Wave 5 adversarial isolation tests, cross-OS CI/Windows Rust checks, `hygiene.run_all`, and 4-gate closure (Wave 5)
+  - [ ] 23.7 Run Wave 5 adversarial isolation tests, cross-OS CI/Windows Rust checks, `hygiene.run_all`, live Orchestrator + Nemotron + MCP agent communication verification, and initiate self-development (Wave 5: `hygiene: 0 finding(s)` with root MCP helpers relocated, `hygiene/tests` 70/70, `loom-api` 841/841 Postgres tests, `loom-gateway` 129/129, `loom-mcp` 84/84, `loom-agent` 140/140, `tests/security` 83/83, `loom-console` 119/119, `loom-desktop` Cargo 31/31 + WebView2 CDP E2E + live Orchestrator/MCP/Nemotron loop verified; macOS/Linux CI runner matrix and optional Chrome CDP `--remote-debugging-port=9222` Instagram links 13-14 remain open)
     - _Prerequisites: 23.4, 23.5, 23.6_
     - _Requirements: 41.1, 41.3_
+  - [x] 23.8 Author `docs/BRD_AIDE.md` incorporating AIDE cross-OS rebranding, reuse strategy, curated Instagram architecture/repo patterns, and swarm distribution plan
+    - _Prerequisites: 23.1_
+    - _Requirements: 40.1, 40.3_
 
 ## Notes
 

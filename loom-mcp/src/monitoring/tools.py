@@ -7,6 +7,7 @@ and recent runs in real time - all project-scoped and authenticated via Layer-1 
 from typing import Any
 
 from lib import client as api_client
+from lib.errors import ValidationFailed
 from lib.spec import ToolSpec
 
 
@@ -37,6 +38,24 @@ def _runs_status(project_id: str | None = None) -> Any:
     if project_id:
         params["project_id"] = project_id
     return api_client.call("GET", "/api/runs", params=params or None)
+
+
+def _agent_status(project_id: str | None = None) -> Any:
+    """Query live status of all registered agents in the project."""
+    params: dict[str, Any] = {}
+    if project_id:
+        params["project_id"] = project_id
+    return api_client.call("GET", "/api/agents", params=params or None)
+
+
+def _agent_heartbeat(agent_id: str, project_id: str | None = None) -> Any:
+    """Send a live liveness heartbeat so an agent (e.g. external IDE orchestrator) stays online."""
+    if not isinstance(agent_id, str) or not agent_id.strip():
+        raise ValidationFailed("agent_id must be a non-empty string", field="agent_id")
+    cleaned = agent_id.strip()
+    if "/" in cleaned or "\\" in cleaned or ".." in cleaned:
+        raise ValidationFailed("Invalid agent_id", field="agent_id")
+    return api_client.call("POST", f"/api/agents/{cleaned}/heartbeat")
 
 
 MONITORING_TOOLS: tuple[ToolSpec, ...] = (
@@ -107,5 +126,44 @@ MONITORING_TOOLS: tuple[ToolSpec, ...] = (
         },
         risk_class="low",
         handler=_runs_status,
+    ),
+    ToolSpec(
+        name="monitoring.agent_status",
+        group="monitoring",
+        description="Query live status, state, role, model, and concurrency for all project agents.",
+        input_schema={
+            "type": "object",
+            "properties": {
+                "project_id": {
+                    "type": "string",
+                    "description": "Optional project scope identifier.",
+                },
+            },
+            "additionalProperties": False,
+        },
+        risk_class="low",
+        handler=_agent_status,
+    ),
+    ToolSpec(
+        name="monitoring.agent_heartbeat",
+        group="monitoring",
+        description="Send a live heartbeat for an agent so external IDE orchestrators remain online and assignable.",
+        input_schema={
+            "type": "object",
+            "properties": {
+                "agent_id": {
+                    "type": "string",
+                    "description": "Agent identifier to mark online.",
+                },
+                "project_id": {
+                    "type": "string",
+                    "description": "Optional project scope identifier.",
+                },
+            },
+            "required": ["agent_id"],
+            "additionalProperties": False,
+        },
+        risk_class="low",
+        handler=_agent_heartbeat,
     ),
 )

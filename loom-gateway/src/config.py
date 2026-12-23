@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     nvidia_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
     nvidia_vision_model: str = ""
     nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
+    # Optional OpenRouter model routing (e.g. baidu/ernie-5.5). Empty means not registered by default.
+    openrouter_model: str = ""
+    openrouter_vision_model: str = ""
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
     # Fallback: a local Ollama on the host. The vision fallback is used only when one is named.
     ollama_url: str = "http://ollama:11434"
     ollama_model: str = "qwen2.5:7b"

@@ -1,24 +1,57 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod atlas;
 mod elevation;
 mod keychain;
+mod proxy;
 mod pty;
 
+use proxy::{SessionState, SseState};
 use pty::PtyState;
+use serde::Serialize;
+use tauri::{Manager, RunEvent, WebviewWindow, WindowEvent};
 
-#[tauri::command]
-fn desktop_info() -> serde_json::Value {
-    serde_json::json!({
-        "runtime": "tauri-v2",
-        "os": std::env::consts::OS,
-        "arch": std::env::consts::ARCH,
-        "admin_elevation_supported": true
+pub(crate) fn require_main_window(window: &WebviewWindow) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("IPC command is forbidden outside the main operator window".to_string());
+    }
+    Ok(())
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct DesktopInfo {
+    pub product: &'static str,
+    pub runtime: &'static str,
+    pub os: &'static str,
+    pub arch: &'static str,
+    pub admin_elevation_supported: bool,
+}
+
+#[tauri::command(rename_all = "snake_case")]
+fn desktop_info(window: WebviewWindow) -> Result<DesktopInfo, String> {
+    require_main_window(&window)?;
+    Ok(DesktopInfo {
+        product: "AIDE",
+        runtime: "tauri-v2",
+        os: std::env::consts::OS,
+        arch: std::env::consts::ARCH,
+        admin_elevation_supported: true,
     })
 }
 
 fn main() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .manage(PtyState::default())
+        .manage(SessionState::default())
+        .manage(SseState::default())
+        .on_window_event(|window, event| {
+            if let WindowEvent::Destroyed = event {
+                if window.label() == "main" {
+                    window.state::<PtyState>().close_all();
+                    window.state::<SseState>().close_all();
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             desktop_info,
             pty::pty_spawn,
@@ -29,7 +62,23 @@ fn main() {
             keychain::keychain_set,
             keychain::keychain_get,
             keychain::keychain_delete,
+            proxy::session_login,
+            proxy::session_restore,
+            proxy::session_set,
+            proxy::session_clear,
+            proxy::api_fetch,
+            proxy::api_sse_subscribe,
+            proxy::api_sse_close,
+            proxy::workspace_trust,
+            atlas::atlas_scan_workspace,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Loom Desktop IDE");
+        .build(tauri::generate_context!())
+        .expect("error while building AIDE Desktop IDE");
+
+    app.run(|app_handle, event| {
+        if let RunEvent::Exit = event {
+            app_handle.state::<PtyState>().close_all();
+            app_handle.state::<SseState>().close_all();
+        }
+    });
 }

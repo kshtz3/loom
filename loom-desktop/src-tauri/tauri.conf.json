@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Loom",
+  "productName": "AIDE",
   "version": "1.0.0",
-  "identifier": "dev.loom.desktop",
+  "identifier": "dev.aide.desktop",
   "build": {
     "beforeDevCommand": "npm --prefix ../loom-console run dev",
     "devUrl": "http://127.0.0.1:5173",
@@ -13,7 +13,8 @@
     "withGlobalTauri": false,
     "windows": [
       {
-        "title": "Loom IDE",
+        "label": "main",
+        "title": "AIDE IDE",
         "width": 1440,
         "height": 900,
         "minWidth": 960,
@@ -22,11 +23,17 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; connect-src 'self' http://127.0.0.1:7060 http://localhost:7060 http://127.0.0.1:7061 http://localhost:7061 ws://127.0.0.1:7060 ws://localhost:7060; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:;"
+      "csp": "default-src 'self'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' http://127.0.0.1:7060 http://localhost:7060 http://127.0.0.1:7061 http://localhost:7061 ws://127.0.0.1:7060 ws://localhost:7060; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none';"
     }
   },
   "bundle": {
     "active": true,
-    "targets": ["msi", "nsis", "dmg", "appimage", "deb"]
+    "targets": ["msi", "nsis", "dmg", "appimage", "deb"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ]
   }
 }

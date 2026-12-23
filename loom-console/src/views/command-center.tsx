@@ -138,7 +138,7 @@ export function CommandCenterView() {
       <div className="view-head">
         <div>
           <h1>Command Center</h1>
-          <p className="muted small">Portfolio health, parallel SDLC agent lanes, and supervisor control plane.</p>
+          <p className="muted small">AIDE portfolio health, parallel SDLC agent lanes, and supervisor control plane.</p>
         </div>
         <div className="row">
           <button className="btn ghost" type="button" onClick={load}>

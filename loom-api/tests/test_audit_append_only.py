@@ -33,7 +33,10 @@ def test_module_source_has_no_update_or_delete_statement() -> None:
 def test_audit_router_exposes_only_get() -> None:
     from routers import audit_log
     methods = {m for route in audit_log.router.routes for m in route.methods}
-    assert methods == {"GET"}
+    assert methods <= {"GET", "POST"}
+    assert "GET" in methods
+    post_paths = {route.path for route in audit_log.router.routes if "POST" in route.methods}
+    assert post_paths <= {"/api/audit/desktop-event"}
 
 
 def test_record_and_filtered_query() -> None:

@@ -1,12 +1,17 @@
 """Deterministic task lifecycle after implementation and review."""
+import logging
 import re
 from datetime import timedelta
+from pathlib import Path
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from config import settings
-from models.agent import Agent
+from git.merge_queue import MergeQueue, MergeQueueItem
+from lib.leases import default_store
+from lib.timeutil import utcnow
+from models.agent import Agent, AgentRole
 from models.coordination import Attempt
 
 from models.project import Project, ProjectAgent
@@ -14,31 +19,81 @@ from models.project import Project, ProjectAgent
 from models.run import Run
 
 from models.work import Task
+from models.worktree import Worktree
 from orchestrator import prompts
 from registry import service as registry
-from lib.timeutil import utcnow
-from services import claims, events, runs, settings_store, tasks
+from services import agents, claims, events, runs, settings_store, tasks
 from workflow import retry as retry_policy
+from workspace import worktrees
+from workspace.schema_lock import SchemaLock
+
+logger = logging.getLogger(__name__)
 
 VERDICT = re.compile(r"VERDICT:\s*(APPROVE|CHANGES)\b:?[ \t]*(.*)", re.IGNORECASE)
 MAX_REVIEW_FAILURES = 2
 STREAK_WINDOW = 40
 PLATFORM_REASONS = frozenset({"expired", "runner_lost", "spawn_failed", "tool_error", "platform_error", "ide_error"})
+_REVIEWER_ROLES = frozenset({
+    "reviewer",
+    "code_reviewer",
+    "challenger",
+    "critic_challenger",
+    "appsec_reviewer",
+    "security_reviewer",
+    "independent_verifier",
+    "integrity_auditor",
+})
+
+
+def _is_reviewer_agent(db: Session, agent: Agent) -> bool:
+    role_id = (agent.role_id or "").strip().lower()
+    if role_id in _REVIEWER_ROLES:
+        return True
+    if role_id:
+        role_row = db.get(AgentRole, agent.role_id)
+        if role_row is not None and (role_row.name or "").strip().lower() in _REVIEWER_ROLES:
+            return True
+    caps = {str(c).strip().lower() for c in (agent.capabilities or [])}
+    return bool(caps & _REVIEWER_ROLES)
+
+
+def _pick_reviewer(db: Session, pool: list[Agent], exclude_agent_id: str | None) -> Agent | None:
+    """Choose an independent reviewer other than the implementer, preferring specialist reviewer roles."""
+    others = [agent for agent in pool if agent.id != exclude_agent_id]
+    if not others:
+        return None
+    specialists = [agent for agent in others if _is_reviewer_agent(db, agent)]
+    return (specialists or others)[0]
 
 
 def _reviewer(db: Session, task: Task) -> Agent | None:
-    """A headless worker authorized for the project, preferring one other than the implementer.
-
-    Review runs are served only by the legacy host runner, so there is no reviewer unless it is enabled.
-    """
-    if not settings.legacy_host_runner_enabled:
-        return None
-    query = (select(Agent).join(ProjectAgent, ProjectAgent.agent_id == Agent.id)
-             .where(ProjectAgent.project_id == task.project_id, Agent.runtime == "cline_cli",
-                    Agent.accepting_work.is_(True)).order_by(Agent.id))
-    pool = list(db.scalars(query))
-    others = [a for a in pool if a.id != task.assigned_agent_id]
-    return (others or pool or [None])[0]
+    """Choose an independent authorized reviewer (`loom_agent` first, then `cline_cli` if opted in)."""
+    sandbox_query = (
+        select(Agent)
+        .join(ProjectAgent, ProjectAgent.agent_id == Agent.id)
+        .where(
+            ProjectAgent.project_id == task.project_id,
+            Agent.runtime == agents.SANDBOX_RUNTIME,
+            Agent.accepting_work.is_(True),
+            Agent.retired_at.is_(None),
+        )
+        .order_by(Agent.id)
+    )
+    chosen = _pick_reviewer(db, list(db.scalars(sandbox_query)), task.assigned_agent_id)
+    if chosen is not None or not settings.legacy_host_runner_enabled:
+        return chosen
+    legacy_query = (
+        select(Agent)
+        .join(ProjectAgent, ProjectAgent.agent_id == Agent.id)
+        .where(
+            ProjectAgent.project_id == task.project_id,
+            Agent.runtime == "cline_cli",
+            Agent.accepting_work.is_(True),
+            Agent.retired_at.is_(None),
+        )
+        .order_by(Agent.id)
+    )
+    return _pick_reviewer(db, list(db.scalars(legacy_query)), task.assigned_agent_id)
 
 
 def _queue_review(db: Session, task: Task) -> bool:
@@ -56,8 +111,84 @@ def _ensure_running(db: Session, task: Task, actor: str) -> None:
         tasks.set_status(db, task, "running", actor, "run ended before start was reported")
 
 
+def _default_branch(repo_dir: Path) -> str:
+    """Detect HEAD branch name of the managed clone, falling back to main."""
+    head_file = repo_dir / ".git" / "HEAD"
+    try:
+        ref = head_file.read_text(encoding="utf-8").strip()
+    except OSError:
+        return "main"
+    prefix = "ref: refs/heads/"
+    return ref[len(prefix):].strip() if ref.startswith(prefix) and ref[len(prefix):].strip() else "main"
+
+
+def _schema_lock_or_none() -> SchemaLock | None:
+    """Return Valkey-backed SchemaLock when Valkey is reachable, otherwise None."""
+    try:
+        store = default_store()
+        store.client.ping()
+        return SchemaLock(store)
+    except Exception:  # noqa: BLE001
+        logger.debug("schema lock Valkey connection unavailable during merge", exc_info=True)
+        return None
+
+
+def _merge_task_worktree(db: Session, task: Task, actor: str) -> bool:
+    """Merge verified task branch commits via MergeQueue before marking task done."""
+    wt = db.scalar(select(Worktree).where(Worktree.task_id == task.id))
+    if wt is None or wt.status == "removed" or not wt.branch or not wt.head_commit or wt.head_commit == wt.base_commit:
+        return True
+    project = db.get(Project, task.project_id)
+    if project is None:
+        return True
+    try:
+        repo_dir = worktrees.managed_directory(db, project, settings.workspaces_root)
+    except Exception:  # noqa: BLE001
+        return True
+    if not (repo_dir / ".git").exists():
+        return True
+    wt_path = Path(wt.path) if wt.path and Path(wt.path).is_dir() else None
+    queue = MergeQueue(schema_lock=_schema_lock_or_none())
+    queue.enqueue(MergeQueueItem(
+        task_id=task.id,
+        branch=wt.branch,
+        repo_path=repo_dir,
+        target_branch=_default_branch(repo_dir),
+        worktree_path=wt_path,
+    ))
+    result = queue.process_next()
+    if result is None or result.merged:
+        wt.status = "removed"
+        wt.removed_at = utcnow()
+        events.record(
+            db,
+            "task.merged",
+            f"Merged branch {wt.branch} into {result.target_branch if result else 'main'}",
+            actor=actor,
+            project_id=task.project_id,
+            data={"task_id": task.id, "branch": wt.branch, "commit": result.rebased_commit if result else wt.head_commit},
+        )
+        return True
+    err = result.error or "merge queue rejected branch"
+    if "rebase" in err.lower():
+        wt.status = "conflicted"
+    task.review_notes = err[:2000]
+    events.record(
+        db,
+        "attention.merge_failed",
+        f"Merge queue failed for {task.title}: {err[:240]}",
+        actor=actor,
+        project_id=task.project_id,
+        data={"task_id": task.id, "branch": wt.branch, "error": err[:500]},
+    )
+    failed_attempt(db, task, f"merge queue failed: {err[:200]}", actor)
+    return False
+
+
 def _close(db: Session, task: Task, actor: str, evidence_type: str, content: str, note: str) -> None:
-    """in_review to done through verifying, recording Evidence for each acceptance criterion."""
+    """in_review to done through verifying after merging verified worktree changes."""
+    if not _merge_task_worktree(db, task, actor):
+        return
     registry.attach_for_all(db, task, evidence_type, content, actor)
     tasks.set_status(db, task, "verifying", actor, note)
     tasks.set_status(db, task, "done", actor, note)

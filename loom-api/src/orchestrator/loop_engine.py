@@ -305,6 +305,83 @@ def loop_view(db: Session, project_id: str, loop_id: str | None = None) -> dict[
     return {**state, "phases": list(LOOP_PHASES), "started": bool(recorded), "checkpoints": recorded}
 
 
+_PHASE_EDGES: dict[str, tuple[str, str]] = {
+    "understand": ("incoming", "orchestrator:aide"),
+    "research": ("incoming", "orchestrator:aide"),
+    "requirements": ("incoming", "orchestrator:aide"),
+    "plan": ("orchestrator:aide", "orchestrator:aide"),
+    "execute": ("orchestrator:aide", "specialists"),
+    "verify": ("orchestrator:aide", "checkers_gates"),
+    "repair": ("checkers_gates", "specialists"),
+    "integrate": ("checkers_gates", "orchestrator:aide"),
+    "evaluate": ("orchestrator:aide", "checkers_gates"),
+    "continue": ("orchestrator:aide", "incoming"),
+}
+
+
+def _emit_step_trace(
+    db: Session,
+    project: Project,
+    loop_key: str,
+    state: dict[str, Any],
+    phase: str,
+    operation: str,
+    risk_class: str,
+) -> None:
+    source, target = _PHASE_EDGES.get(phase, ("orchestrator:aide", "orchestrator:aide"))
+    events.emit(
+        db,
+        "reasoning",
+        {
+            "project_id": project.id,
+            "loop_id": loop_key,
+            "iteration": state.get("iteration", 0),
+            "phase": phase,
+            "operation": operation,
+            "risk_class": risk_class,
+            "mode": state.get("mode"),
+        },
+        event_type=f"reasoning.loop_{phase}",
+        project_id=project.id,
+    )
+    events.emit(
+        db,
+        "topology_flow",
+        {
+            "project_id": project.id,
+            "source": source,
+            "target": target,
+            "phase": phase,
+            "status": "active",
+        },
+        event_type=f"topology_flow.loop_{phase}",
+        project_id=project.id,
+    )
+
+
+def _apply_approval_gate(
+    db: Session,
+    project: Project,
+    key: str,
+    state: dict[str, Any],
+    phase: str,
+    operation: str,
+    risk_class: str,
+    in_policy: bool,
+    operator_action: bool,
+    actor: str,
+) -> dict[str, Any] | None:
+    step_tag = f"{state.get('iteration', 0)}:{phase}"
+    if state.get("granted_step") == step_tag:
+        return None
+    should_pause, pause_reason = requires_pause(state["mode"], risk_class, in_policy, operator_action)
+    if not should_pause:
+        return None
+    if pause_reason == "manual_mode":
+        return _pause_for_operator(db, key, state, phase, pause_reason)
+    return _pause_for_approval(db, project, key, state, phase, operation, actor)
+
+
 def step(
     db: Session,
     project_id: str,
@@ -342,15 +419,14 @@ def step(
     operation = str(meta.get("operation") or DEFAULT_PHASE_OPERATIONS[phase])
     risk_class = str(meta.get("risk_class") or risk_policy.classify(db, operation))
     in_policy = bool(meta.get("in_policy", True))
-    step_tag = f"{state.get('iteration', 0)}:{phase}"
 
-    if state.get("granted_step") != step_tag:
-        should_pause, pause_reason = requires_pause(state["mode"], risk_class, in_policy, operator_action)
-        if should_pause:
-            if pause_reason == "manual_mode":
-                return _pause_for_operator(db, key, state, phase, pause_reason)
-            return _pause_for_approval(db, project, key, state, phase, operation, cfg.actor)
+    paused = _apply_approval_gate(
+        db, project, key, state, phase, operation, risk_class, in_policy, operator_action, cfg.actor
+    )
+    if paused is not None:
+        return paused
 
+    _emit_step_trace(db, project, key, state, phase, operation, risk_class)
     handler = (handlers or {}).get(phase) or _default_phase_handler(phase)
     outcome = handler(db, project, state)
     return _apply_phase_outcome(db, project, key, state, phase, outcome, cfg)

@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from dataclasses import dataclass
 from typing import Any
 
 from config import HARD_TURN_CAP, QUARANTINED_EXPLORER_MODE, Settings
-from gateway_client import GatewayClient, GatewayError
+from gateway_client import Completion, GatewayClient, GatewayError
 from mcp_client import McpClient, McpError
 from prompting.actions import Action, ActionError, parse_action
 from prompting.skills_loader import format_activations
@@ -25,6 +26,16 @@ log = logging.getLogger("loom_agent.loop")
 KEEP_RECENT_MESSAGES = 30
 UNKNOWN_TOOL = "unknown tool"
 ATTRIBUTION_FIELDS = ("project_id", "mission_id", "task_id", "attempt_id", "agent_id")
+_THINK_BLOCK = re.compile(r"<think>(.*?)</think>", re.DOTALL)
+
+
+def _extract_thinking(completion: Completion) -> tuple[str, str]:
+    """Extract structured/inline reasoning text and strip <think> blocks from action JSON."""
+    raw_content = completion.content
+    inline_parts = [part.strip() for part in _THINK_BLOCK.findall(raw_content) if part.strip()]
+    cleaned_reply = _THINK_BLOCK.sub("", raw_content).strip() if inline_parts else raw_content
+    thinking = completion.reasoning.strip() or "\n".join(inline_parts)
+    return thinking, cleaned_reply
 
 
 def _is_platform_fault(err: GatewayError | McpError) -> bool:
@@ -80,6 +91,8 @@ class AgentLoop:
     def _is_quarantined(self, identity: dict[str, Any]) -> bool:
         return (self._settings.quarantined_explorer
                 or identity.get("mode") == QUARANTINED_EXPLORER_MODE
+                or identity.get("agent_mode") == QUARANTINED_EXPLORER_MODE
+                or identity.get("role") == QUARANTINED_EXPLORER_MODE
                 or identity.get("quarantined_explorer") is True)
 
     def _sync_traceparent(self, identity: dict[str, Any]) -> None:
@@ -143,13 +156,22 @@ class AgentLoop:
         return msgs
 
     def _turn(self, messages: list[dict[str, str]], runner: ToolRunner) -> Outcome | None:
-        reply = self._gateway.complete(messages).content
-        messages.append({"role": "assistant", "content": clip(reply, self._settings.output_limit)})
+        completion = self._gateway.complete(messages)
+        thinking, cleaned_reply = _extract_thinking(completion)
+        messages.append({"role": "assistant", "content": clip(completion.content, self._settings.output_limit)})
         try:
-            action = parse_action(reply)
+            action = parse_action(cleaned_reply)
         except ActionError as err:
+            if thinking:
+                self._emit_thinking(thinking, completion, action_name="invalid")
             messages.append(untrusted_message("harness", f"invalid reply: {err}"))
             return None
+        if not thinking:
+            raw_thought = action.args.get("thought") or action.args.get("reasoning")
+            if isinstance(raw_thought, str) and raw_thought.strip():
+                thinking = raw_thought.strip()
+        if thinking:
+            self._emit_thinking(thinking, completion, action_name=action.name)
         if action.name == "finish":
             success = action.args.get("success", True) is not False
             return Outcome(success, str(action.args.get("summary", "")),
@@ -172,12 +194,34 @@ class AgentLoop:
         if result.get("stop") is True:
             raise StopRequested("stop requested by the platform")
 
-    def _evidence(self, action: Action, ok: bool, text: str) -> None:
-        if action.name not in ("shell", "git", "file_write"):
-            return
-        target = action.args.get("command") or " ".join(action.args.get("args", [])) or action.args.get("path", "")
+    def _emit_thinking(self, thinking: str, completion: Completion, *, action_name: str) -> None:
         self._best_effort(lambda: self._mcp.report_evidence(
-            action.name, clip(str(target), 300), {"ok": ok, "output": clip(text, 2000), "step": self._step}))
+            "thinking",
+            clip(thinking, 300),
+            {
+                "step": self._step,
+                "model": completion.model,
+                "action": action_name,
+                "reasoning": clip(thinking, 4000),
+                "usage": completion.usage or {},
+                "latency_ms": completion.latency_ms,
+            },
+        ))
+
+    def _evidence(self, action: Action, ok: bool, text: str) -> None:
+        target = action.args.get("command") or " ".join(action.args.get("args", [])) or action.args.get("path", "")
+        summary = f"{action.name}: {target}" if target else action.name
+        self._best_effort(lambda: self._mcp.report_evidence(
+            "tool_call",
+            clip(summary, 300),
+            {
+                "tool": action.name,
+                "target": clip(str(target), 300),
+                "ok": ok,
+                "output": clip(text, 2000),
+                "step": self._step,
+            },
+        ))
 
     def _finish(self, outcome: Outcome) -> int:
         self.last_outcome = outcome

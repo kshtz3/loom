@@ -237,17 +237,19 @@ def report_attempt(
         return {"ok": True, "stop": False}
     if kind == "complete":
         text = (summary or "work finished")[:20000]
-        task.result = text
         sandbox_run = db.scalar(select(Run).where(
             Run.task_id == task.id, Run.status.in_(agents.ACTIVE_RUN),
             Run.runner_id.like(f"{agents.SANDBOX_RUN_PREFIX}%"),
         ))
         if sandbox_run is not None:
+            if sandbox_run.kind == "implement":
+                task.result = text
             sandbox_run.result_text = text
             events.record(db, "agent.completion_reported", f"{task.title}: {text[:220]}", actor=actor,
                           project_id=task.project_id, data={"task_id": task.id, "attempt_id": attempt_id})
             db.commit()
         else:
+            task.result = text
             complete(db, task.id, actor, text, True)
         return {"ok": True, "stop": False}
     if kind == "fail":

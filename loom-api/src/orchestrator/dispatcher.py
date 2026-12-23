@@ -7,7 +7,7 @@ the project budget is spent. Tasks that find no free slot stay `ready`, which is
 """
 import logging
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from config import settings
@@ -17,6 +17,7 @@ from lib.timeutil import utcnow
 from models.agent import Agent
 
 from models.project import Project, ProjectAgent
+from models.run import Run
 
 from models.work import Task
 from orchestrator import capacity, prompts, sandbox_dispatch
@@ -34,9 +35,11 @@ def _candidates(db: Session, project: Project) -> list[Task]:
 
 
 def _team(db: Session, project: Project, switches: killswitch.Snapshot | None = None) -> list[Agent]:
-    """Agents that accept work in the project and are not covered by a kill switch."""
+    """Agents that accept work in the project, are not retired, and are not covered by a kill switch."""
     query = (select(Agent).join(ProjectAgent, ProjectAgent.agent_id == Agent.id)
-             .where(ProjectAgent.project_id == project.id, Agent.accepting_work.is_(True)))
+             .where(ProjectAgent.project_id == project.id,
+                    Agent.accepting_work.is_(True),
+                    Agent.retired_at.is_(None)))
     team = list(db.scalars(query))
     if switches is None:
         return team
@@ -83,14 +86,60 @@ def _pick(
     return min(pool, key=lambda a: agents.active_count(db, a)) if pool else None
 
 
+def _busy_running_count(db: Session, agent: Agent) -> int:
+    """Count actively running or claimed runs for `agent`, ignoring queued review runs awaiting dispatch."""
+    return int(
+        db.scalar(
+            select(func.count())
+            .select_from(Run)
+            .where(Run.agent_id == agent.id, Run.status.in_(("claimed", "running")))
+        )
+        or 0
+    )
+
+
+def _dispatch_queued_reviews(
+    db: Session,
+    project: Project,
+    team: list[Agent],
+    room: int,
+) -> int:
+    """Launch queued sandbox review runs for tasks waiting in `in_review`."""
+    if room <= 0:
+        return 0
+    by_id = {agent.id: agent for agent in team if agent.runtime == agents.SANDBOX_RUNTIME}
+    queued_reviews = list(
+        db.scalars(
+            select(Run)
+            .where(Run.project_id == project.id, Run.kind == "review", Run.status == "queued")
+            .order_by(Run.created_at)
+        )
+    )
+    started = 0
+    for run in queued_reviews:
+        if started >= room:
+            break
+        reviewer = by_id.get(run.agent_id or "")
+        if reviewer is None or _busy_running_count(db, reviewer) >= reviewer.max_concurrency:
+            continue
+        task = db.get(Task, run.task_id)
+        if task is None or task.status != "in_review":
+            continue
+        if sandbox_dispatch.start_review(db, project, task, run, reviewer):
+            started += 1
+        db.flush()
+    return started
+
+
 def dispatch_project(db: Session, project: Project, headless_free: int,
                      switches: killswitch.Snapshot | None = None,
                      sandbox_free: int = 0) -> tuple[int, int, int]:
     """Returns (headless runs started, IDE assignments, sandbox attempts started)."""
     team = _team(db, project, switches)
     chosen: list[list[str]] = []
-    started = assigned = boxed = 0
-    room = sandbox_dispatch.allowance(db, project, sandbox_free)
+    started = assigned = 0
+    room = sandbox_dispatch.allowance(db, project, max(0, sandbox_free))
+    boxed = _dispatch_queued_reviews(db, project, team, room)
     graph = scope_plan.plan(db, project.id)
     if graph is not None:
         scope_plan.announce(db, graph, project.id)
@@ -115,7 +164,7 @@ def dispatch_project(db: Session, project: Project, headless_free: int,
         else:
             ide = _pick(db, team, "ide_panel", project_id=project.id, task_id=task.id)
             if ide is None:
-                break
+                continue
             _assign_ide(db, project, task, ide)
             assigned += 1
         chosen.append(mine)
@@ -145,6 +194,13 @@ def dispatch_all(db: Session) -> str:
     if total_runs or total_ide or total_boxed:
         events.record(db, "orchestrator.dispatch",
                       f"Dispatched {total_runs} headless runs, {total_ide} IDE assignments and "
-                      f"{total_boxed} sandbox attempts", actor="orchestrator")
+                      f"{total_boxed} sandbox attempts", actor="orchestrator", stream="topology_flow")
+        events.emit(db, "topology_flow", {
+            "source": "orchestrator:aide",
+            "target": "specialists",
+            "headless": total_runs,
+            "ide": total_ide,
+            "sandbox": total_boxed,
+        }, event_type="topology_flow.dispatch")
     db.commit()
     return f"runs={total_runs} ide={total_ide} sandbox={total_boxed} free_before={free} sandbox_free={boxes}"

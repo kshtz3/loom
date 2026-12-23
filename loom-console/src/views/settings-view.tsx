@@ -118,7 +118,7 @@ export function SettingsView({ embedded = false }: { embedded?: boolean }) {
         <div className="view-head">
           <div>
             <h1>Settings</h1>
-            <p className="muted small">Curated color themes and runtime platform configuration.</p>
+            <p className="muted small">AIDE curated color themes and runtime platform configuration.</p>
           </div>
         </div>
       ) : null}

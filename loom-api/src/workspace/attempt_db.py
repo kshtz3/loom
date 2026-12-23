@@ -37,6 +37,32 @@ def database_name(attempt_id: str) -> str:
     return f"{PREFIX}{short_id(attempt_id)}"
 
 
+def is_postgresql_session(db: object) -> bool:
+    """True when both configured database_url and active Session bind target PostgreSQL."""
+    if not settings.database_url.startswith("postgresql") or db is None:
+        return False
+    get_bind = getattr(db, "get_bind", None)
+    try:
+        bind = get_bind() if callable(get_bind) else getattr(db, "bind", None)
+    except Exception:  # noqa: BLE001
+        return False
+    dialect = getattr(bind, "dialect", None)
+    return getattr(dialect, "name", "") == "postgresql"
+
+
+def provision_for_session(db: object, attempt_id: str) -> str:
+    """Create the attempt DB when db targets PostgreSQL; returns its DB name or ''."""
+    if not is_postgresql_session(db):
+        return ""
+    try:
+        return create_attempt_database(attempt_id)
+    except ConflictError:
+        return database_name(attempt_id)
+    except Exception:  # noqa: BLE001
+        logger.warning("ephemeral attempt db provisioning skipped for %s", attempt_id, exc_info=True)
+        return ""
+
+
 def _base_url() -> URL:
     url = make_url(settings.database_url)
     if not url.get_backend_name().startswith("postgresql"):

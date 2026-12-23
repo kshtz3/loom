@@ -60,6 +60,16 @@ def record_usage(body: UsageIn, db: Session = Depends(get_db)) -> dict:
              summary="Check whether a new model call may start under every budget")
 def check_usage(body: CheckIn, db: Session = Depends(get_db)) -> dict:
     decision = budgets.check_call(db, **body.model_dump())
+    if decision.allowed and body.credential_id:
+        cell_allowed, dimension = budgets.reserve_cell_for_credential(
+            db, body.project_id, body.credential_id
+        )
+        if not cell_allowed:
+            return {
+                "allowed": False,
+                "blocked_by": {"scope": "cell", "scope_id": dimension or "rpm"},
+                "scopes": decision.scopes,
+            }
     return {"allowed": decision.allowed, "blocked_by": decision.blocked_by, "scopes": decision.scopes}
 
 

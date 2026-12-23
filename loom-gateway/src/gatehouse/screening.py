@@ -88,6 +88,66 @@ def _mask_base64_keys(text: str, reasons: list[str]) -> str:
     return _BASE64_CANDIDATE.sub(replace_match, text)
 
 
+_TOKEN_CHAR = re.compile(r"[A-Za-z0-9+/=_-]$")
+_DEFAULT_TAIL_CHARS = 128
+
+
+def _trailing_token_len(text: str, limit: int) -> int:
+    """Count trailing token characters that could be the prefix of a split secret or base64 key."""
+    count = 0
+    for ch in reversed(text):
+        if count >= limit or not _TOKEN_CHAR.match(ch):
+            break
+        count += 1
+    return count
+
+
+class StreamScreener:
+    """Incremental secret-echo screener for SSE/text streams across chunk boundaries."""
+
+    def __init__(
+        self,
+        *,
+        secrets: Iterable[str] = (),
+        mode: str = "mask",
+        tail_chars: int = _DEFAULT_TAIL_CHARS,
+    ) -> None:
+        if mode not in ("mask", "block"):
+            raise ValueError("mode must be 'mask' or 'block'")
+        self._secrets = tuple(s for s in secrets if s)
+        self._mode = mode
+        self._tail_chars = max(32, tail_chars)
+        self._buffer = ""
+
+    def push(self, chunk: str) -> str:
+        """Append a stream delta and return the safely screenable prefix."""
+        if not chunk:
+            return ""
+        self._buffer += chunk
+        # Check the whole buffer first in block mode or when a full secret is already present.
+        checked = screen_response_body(self._buffer, secrets=self._secrets, mode=self._mode)
+        if checked.detected:
+            self._buffer = checked.text
+        hold = _trailing_token_len(self._buffer, self._tail_chars)
+        if hold == 0:
+            out = self._buffer
+            self._buffer = ""
+            return out
+        split_at = len(self._buffer) - hold
+        if split_at <= 0:
+            return ""
+        head, self._buffer = self._buffer[:split_at], self._buffer[split_at:]
+        return screen_response_body(head, secrets=self._secrets, mode=self._mode).text
+
+    def flush(self) -> str:
+        """Screen and emit any remaining buffered tail at stream completion."""
+        if not self._buffer:
+            return ""
+        tail = self._buffer
+        self._buffer = ""
+        return screen_response_body(tail, secrets=self._secrets, mode=self._mode).text
+
+
 def screen_response_body(
     text: str,
     *,

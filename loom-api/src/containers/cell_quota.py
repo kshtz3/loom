@@ -5,10 +5,17 @@ and an ACL miss is a denial: there is no fallback to another project's cell.
 """
 from __future__ import annotations
 
+import logging
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from typing import Any
+
+import redis
 
 from lib.exceptions import ValidationFailed
+
+logger = logging.getLogger(__name__)
 
 KEY_PREFIX = "loom:cell:"
 MINUTE = 60
@@ -87,3 +94,52 @@ class CellLedger:
         now = int(self._clock())
         buckets = {"rpm": now // MINUTE, "tpm": now // MINUTE, "cost": now // DAY}
         return {name: int(self._client.get(cell_key(cell, name, bucket)) or 0) for name, bucket in buckets.items()}
+
+
+def sanitize_cell_id(project_id: str, credential_key_id: str | None) -> str:
+    """Return a colon-free execution cell identifier scoped to one project and credential/pool."""
+    clean_proj = (project_id or "default").strip().replace(":", "_") or "default"
+    clean_key = (credential_key_id or "default").strip().replace(":", "_") or "default"
+    return f"{clean_proj}_{clean_key}"
+
+
+def limits_from_credential(cred: Mapping[str, Any] | None) -> CellLimits:
+    """Build Valkey CellLimits from credential metadata or Credential model attributes."""
+    if not isinstance(cred, Mapping):
+        return CellLimits()
+    rpm = int(cred.get("rpm") or cred.get("request_limit") or 0)
+    tpm = int(cred.get("tpm") or cred.get("token_limit") or 0)
+    cost_micro = int(cred.get("daily_cost_micro") or 0)
+    if cost_micro == 0 and cred.get("budget_cents") is not None:
+        cost_micro = int(cred["budget_cents"]) * 10_000
+    return CellLimits(rpm=max(0, rpm), tpm=max(0, tpm), daily_cost_micro=max(0, cost_micro))
+
+
+def _has_active_limits(limits: CellLimits) -> bool:
+    return limits.rpm > 0 or limits.tpm > 0 or limits.daily_cost_micro > 0
+
+
+def reserve_for_cell(
+    project_id: str,
+    credential_key_id: str | None,
+    limits: CellLimits,
+    *,
+    ledger: CellLedger | None = None,
+    tokens: int = 0,
+    cost_micro: int = 0,
+) -> tuple[bool, str | None]:
+    """Reserve one admission unit in the execution cell ledger; fails closed when capped and unreachable."""
+    cell = sanitize_cell_id(project_id, credential_key_id)
+    try:
+        active = ledger
+        if active is None:
+            from lib.leases import default_store
+
+            active = CellLedger(default_store().client)
+        return active.reserve(cell, limits, tokens=tokens, cost_micro=cost_micro)
+    except redis.RedisError:
+        if _has_active_limits(limits):
+            logger.warning("cell quota store unreachable while enforcing limits for %s", cell, exc_info=True)
+            return False, "quota_store_unavailable"
+        logger.debug("cell quota counter skipped without active caps for %s", cell, exc_info=True)
+        return True, None

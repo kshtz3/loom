@@ -76,3 +76,6 @@ Every direct dependency of every Loom service and the console has one row here. 
 | serde | 1.0 | MIT | Serialization framework for loom-desktop Tauri IPC payloads (dual MIT/Apache-2.0, ADR-013) | adopt |
 | serde_json | 1.0 | MIT | JSON serialization for loom-desktop Tauri IPC payloads (dual MIT/Apache-2.0, ADR-013) | adopt |
 | tokio | 1.0 | MIT | Async runtime and sync primitives for loom-desktop Tauri host (ADR-013) | adopt |
+| @xyflow/react | 12.10.1 | MIT | Interactive node-graph canvas for live animated AIDE agent topology dashboard | adopt |
+| ignore | 0.4.23 | MIT | Gitignore-aware parallel Rust workspace walker for Atlas fast explorer in loom-desktop | adopt |
+| reqwest | 0.12.15 | MIT | Async HTTP/TLS client with rustls for loom-desktop API proxy and SSE streaming (dual MIT/Apache-2.0, ADR-013) | adopt |

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Iterator
 from typing import Any
 
@@ -91,8 +92,17 @@ def complete(body: CompleteBody, request: Request) -> dict:
     routed = _router(request).complete(body.role, _completion_request(body), _preference(body.preference),
                                      _context(body))
     result = routed.result
-    return {"content": result.content, "model": result.model, "finish_reason": result.finish_reason,
-            "usage": _usage(result.usage), "route": _route_json(routed.route, routed.fallback, routed.attempts)}
+    payload: dict[str, Any] = {
+        "content": result.content,
+        "model": result.model,
+        "finish_reason": result.finish_reason,
+        "usage": _usage(result.usage),
+        "latency_ms": routed.latency_ms,
+        "route": _route_json(routed.route, routed.fallback, routed.attempts),
+    }
+    if result.reasoning:
+        payload["reasoning"] = result.reasoning
+    return payload
 
 
 def _sse(payload: dict) -> str:
@@ -100,19 +110,40 @@ def _sse(payload: dict) -> str:
 
 
 def _chunk_json(chunk: CompletionChunk) -> dict:
-    return {"type": "chunk", "delta": chunk.delta, "finish_reason": chunk.finish_reason,
-            "usage": _usage(chunk.usage)}
+    payload: dict[str, Any] = {
+        "type": "chunk",
+        "delta": chunk.delta,
+        "finish_reason": chunk.finish_reason,
+        "usage": _usage(chunk.usage),
+    }
+    if chunk.reasoning_delta:
+        payload["reasoning_delta"] = chunk.reasoning_delta
+    return payload
 
 
 def _events(stream: RoutedStream) -> Iterator[str]:
     yield _sse({"type": "route", **_route_json(stream.route, stream.fallback, stream.attempts)})
+    final_usage: Usage | None = None
+    reasoning_parts: list[str] = []
     try:
         for chunk in stream:
-            yield _sse(_chunk_json(chunk))
+            if chunk.usage is not None:
+                final_usage = chunk.usage
+            if chunk.reasoning_delta:
+                reasoning_parts.append(chunk.reasoning_delta)
+            if chunk.delta or chunk.reasoning_delta or chunk.finish_reason is not None or chunk.usage is not None:
+                yield _sse(_chunk_json(chunk))
     except LoomError as exc:
         yield _sse({"type": "error", **error_envelope(exc.code, exc.message, None, exc.retryable)["error"]})
         return
-    yield _sse({"type": "done"})
+    done_payload: dict[str, Any] = {
+        "type": "done",
+        "usage": _usage(final_usage),
+        "latency_ms": round((time.monotonic() - stream.started_at) * 1000, 2),
+    }
+    if reasoning_parts:
+        done_payload["reasoning"] = "".join(reasoning_parts)
+    yield _sse(done_payload)
 
 
 @router.post("/stream", summary="Stream a chat as server-sent events through the model router",
@@ -120,7 +151,11 @@ def _events(stream: RoutedStream) -> Iterator[str]:
 def stream(body: CompleteBody, request: Request) -> StreamingResponse:
     started = _router(request).stream(body.role, _completion_request(body), _preference(body.preference),
                                       _context(body))
-    return StreamingResponse(_events(started), media_type="text/event-stream")
+    return StreamingResponse(
+        _events(started),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.post("/embed", summary="Create embeddings through the model router", response_model=dict)

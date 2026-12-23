@@ -5,6 +5,7 @@ Every section below is owned by a milestone. A page is complete only when its li
 | Section | Page | Owning milestone |
 |---|---|---|
 | Product vision | [vision.md](vision.md) | M1 |
+| AIDE Business Requirements (BRD) | [BRD_AIDE.md](BRD_AIDE.md) | M22 |
 | Existing-system audit | [audit.md](audit.md) | M1 |
 | Research | [research.md](research.md) | M1 |
 | Full-SDLC Blueprint | [LOOM_AUTONOMOUS_SDLC_BLUEPRINT.md](research/LOOM_AUTONOMOUS_SDLC_BLUEPRINT.md) | M8 |

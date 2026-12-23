@@ -145,6 +145,15 @@ def _complete_task(agent_id: str, task_id: str, result: str, success: bool = Tru
     )
 
 
+def _dispatch_cycle(project_id: str | None = None) -> Any:
+    """Trigger an immediate orchestrator and task dispatch cycle."""
+    body: dict[str, Any] = {"project_id": project_id} if project_id else {}
+    reply = api_client.call("POST", "/api/orchestrator/dispatch", body)
+    if isinstance(reply, dict) and reply.get("error") == 404:
+        return api_client.call("POST", "/api/orchestrator/cycle")
+    return reply
+
+
 GROUP_TOOLS: tuple[ToolSpec, ...] = (
     ToolSpec(
         name="my_tasks",
@@ -339,5 +348,22 @@ GROUP_TOOLS: tuple[ToolSpec, ...] = (
         },
         risk_class="medium",
         handler=_complete_task,
+    ),
+    ToolSpec(
+        name="tasks.dispatch_cycle",
+        group="tasks",
+        description="Trigger an immediate orchestrator and task dispatch cycle across ready tasks and online agents.",
+        input_schema={
+            "type": "object",
+            "properties": {
+                "project_id": {
+                    "type": "string",
+                    "description": "Optional project scope identifier.",
+                },
+            },
+            "additionalProperties": False,
+        },
+        risk_class="medium",
+        handler=_dispatch_cycle,
     ),
 ) + REPORTING_TOOLS

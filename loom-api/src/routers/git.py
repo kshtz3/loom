@@ -1,14 +1,14 @@
 """Git repository and worktree endpoints (Task 9.2, Task 12.2)."""
-from typing import Literal
+from typing import Any, Literal
 
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from git import conflicts
 from lib.db import get_db
 from models.work import Task
-from workspace import git_service, worktrees
+from workspace import clone, git_service, worktrees
 
 router = APIRouter(prefix="/api/projects/{project_id}/git", tags=["git"])
 
@@ -38,6 +38,24 @@ class MergeIn(BaseModel):
 class RevertIn(BaseModel):
     commit_sha: str
     approval_id: str | None = None
+
+
+class GitCloneIn(BaseModel):
+    """Request body to clone an external git repository into the project workspace."""
+
+    repo_url: str = Field(min_length=1, max_length=1000)
+    credential_id: str | None = Field(default=None, max_length=64)
+
+
+class GitCloneOut(BaseModel):
+    """Clone state returned after cloning into the project's managed repository directory."""
+
+    project_id: str
+    repo_url: str
+    clone_status: str
+    clone_error: str
+    git_credential_id: str | None = None
+    cloned_at: str | None = None
 
 
 class ConflictHunkOut(BaseModel):
@@ -152,6 +170,38 @@ def git_merge(project_id: str, body: MergeIn, db: Session = Depends(get_db)) -> 
 @router.post("/revert", summary="Revert a commit in a project")
 def git_revert(project_id: str, body: RevertIn, db: Session = Depends(get_db)) -> dict:
     return git_service.revert(db, project_id, commit_sha=body.commit_sha, approval_id=body.approval_id)
+
+
+def _invalidate_wiki_cache(project_id: str) -> None:
+    try:
+        from services import wiki_cache
+    except ImportError:
+        return
+    wiki_cache.invalidate_project_cache(project_id)
+
+
+@router.post(
+    "/clone",
+    response_model=GitCloneOut,
+    summary="Clone a git repository into the project's managed directory",
+)
+def git_clone(
+    project_id: str,
+    body: GitCloneIn,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Validate URL with SSRF guard, decrypt bound git credential if any, and clone."""
+    actor = getattr(request.state, "user_id", None)
+    result = clone.connect_repository(
+        db,
+        project_id,
+        body.repo_url,
+        body.credential_id,
+        actor=actor,
+    )
+    _invalidate_wiki_cache(project_id)
+    return result
 
 
 @router.get(

@@ -87,6 +87,7 @@ class CompletionResult:
     content: str
     usage: Usage = field(default_factory=Usage)
     finish_reason: str = ""
+    reasoning: str = ""
 
 
 @dataclass(frozen=True)
@@ -94,6 +95,7 @@ class CompletionChunk:
     delta: str
     finish_reason: str | None = None
     usage: Usage | None = None
+    reasoning_delta: str = ""
 
 
 @dataclass(frozen=True)

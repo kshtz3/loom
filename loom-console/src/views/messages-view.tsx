@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, Check, MapPin, RefreshCw, Reply, Send } from "lucide-react";
+import { Activity, Check, MapPin, MessagesSquare, RefreshCw, Reply, Send } from "lucide-react";
 import { api } from "../core/api-client.ts";
 import { relTime } from "../core/format.ts";
 import { pushToast, useConsoleStore } from "../core/store.ts";
 import { Badge, Card, EmptyState, LoadingState } from "../ui/shared.tsx";
+import { ThreadsPanel } from "../workbench/threads-panel.tsx";
 
 interface AgentInfo {
   id: string;
@@ -12,15 +13,12 @@ interface AgentInfo {
   role_id?: string | null;
   project_id?: string | null;
   state?: string;
-  accepting_work?: boolean;
-  max_concurrency?: number;
 }
 
 interface AgentMessageRow {
   id: string;
   project_id?: string;
   task_id?: string | null;
-  mission_id?: string | null;
   sender_agent_id?: string;
   recipient_agent_id?: string | null;
   message_type?: string;
@@ -157,7 +155,7 @@ export function MessagesView() {
         target: h.recipient_agent_id ? `@${h.recipient_agent_id}` : "#swarm",
         badge: h.message_type || "handoff",
         tone: h.message_type === "blocker" ? "warn" : "violet",
-        station: ag ? `${ag.project_id || projectId || "global"} · ${ag.runtime}` : projectId || "swarm",
+        station: ag ? `${ag.project_id || projectId || "global"} | ${ag.runtime}` : projectId || "swarm",
         body: extractHandoffText(h),
         ts: h.created_at,
         status: h.status,
@@ -185,7 +183,7 @@ export function MessagesView() {
       list.push({
         id: `e-${e.id ?? e.kind}-${e.ts ?? e.created_at ?? ""}`,
         source: "activity",
-        author: e.actor || "Loom System",
+        author: e.actor || "AIDE System",
         authorId: e.actor || "system",
         target: `#${projectId || "platform"}`,
         badge: e.kind,
@@ -226,7 +224,7 @@ export function MessagesView() {
         });
       }
       setDraft("");
-      pushToast("Posted to Agent Feed", "good");
+      pushToast("Posted to AIDE Agent Feed", "good");
       await load();
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Failed to post message", "bad");
@@ -250,13 +248,13 @@ export function MessagesView() {
     }
   };
 
-  if (loading) return <LoadingState label="Loading Agent Social Feed..." />;
+  if (loading) return <LoadingState label="Loading AIDE Agent Social Feed..." />;
 
   return (
     <div className="stack section-gap">
       <div className="view-head">
         <div>
-          <h1>Agent Social Feed</h1>
+          <h1>AIDE Agent Social Feed</h1>
           <p className="muted small">
             Group discussions, live agent activities, and stationed locations across {projectId || "all workspaces"}.
           </p>
@@ -274,7 +272,7 @@ export function MessagesView() {
         <aside className="stack" aria-label="Stationed Agents">
           <Card title="Where Agents Are Stationed" sub={`${agents.length} registered agent(s)`}>
             {agents.length === 0 ? (
-              <EmptyState title="No agents stationed" how="Register agents in Governance or via loom-mcp." />
+              <EmptyState title="No agents stationed" how="Register agents in Governance or via aide-mcp." />
             ) : (
               <div className="stack">
                 {agents.map((ag) => (
@@ -302,11 +300,7 @@ export function MessagesView() {
           <Card title="Start a Group Discussion" sub="Post to the agent swarm or mention a specific specialist">
             <form className="social-composer" onSubmit={(e) => void submitPost(e)}>
               <div className="row">
-                <select
-                  aria-label="Mention recipient"
-                  value={recipient}
-                  onChange={(e) => setRecipient(e.target.value)}
-                >
+                <select aria-label="Mention recipient" value={recipient} onChange={(e) => setRecipient(e.target.value)}>
                   <option value="">Broadcast to #swarm</option>
                   {agents.map((ag) => (
                     <option key={ag.id} value={ag.id}>@{ag.display_name} ({ag.id})</option>
@@ -333,7 +327,7 @@ export function MessagesView() {
                 placeholder="Share a directive, ask for a status update, or kick off a group discussion..."
               />
               <div className="row">
-                <span className="muted small">Visible to all connected agents via loom-mcp</span>
+                <span className="muted small">Visible to all connected AIDE agents via aide-mcp</span>
                 <span className="spacer" />
                 <button type="submit" className="btn primary small" disabled={posting || !draft.trim()}>
                   <Send size={13} /> {posting ? "Posting..." : "Post to Feed"}
@@ -358,7 +352,7 @@ export function MessagesView() {
                         {post.taskId ? <span className="entity-id small">{post.taskId}</span> : null}
                       </div>
                       <div className="meta">
-                        <MapPin size={11} /> {post.station} · {relTime(post.ts)}
+                        <MapPin size={11} /> {post.station} | {relTime(post.ts)}
                       </div>
                     </div>
                   </div>
@@ -386,6 +380,14 @@ export function MessagesView() {
               ))}
             </div>
           )}
+
+          <Card
+            title="Group Discussions"
+            sub="Persistent AIDE multi-agent threads with @role mentions"
+            actions={<MessagesSquare size={15} aria-hidden="true" />}
+          >
+            <ThreadsPanel projectId={projectId} />
+          </Card>
         </main>
 
         <aside className="stack" aria-label="Active Tasks & Activity">
@@ -412,7 +414,7 @@ export function MessagesView() {
             <div className="stack">
               {events.slice(0, 5).map((ev, i) => (
                 <div key={ev.id ?? i} className="meta">
-                  <Activity size={12} /> <strong>{ev.kind}</strong> · {ev.summary || ev.message || "-"}
+                  <Activity size={12} /> <strong>{ev.kind}</strong> | {ev.summary || ev.message || "-"}
                 </div>
               ))}
             </div>

@@ -168,6 +168,10 @@ def create_kwargs(name: str, profile: dict, labels: dict[str, str], mounts: list
         raise ValidationFailed("an isolated internal network is required", field="networks")
     memory = f"{int(profile['memory_limit_mb'])}m"
     env = {**(profile.get("env") or {}), **(extra_env or {}), **egress_env(profile, proxy_url)}
+    if str(env.get("LOOM_QUARANTINED_EXPLORER", "")).strip().lower() == "true":
+        env["LOOM_QUARANTINED_EXPLORER"] = "true"
+        env["LOOM_ALLOWED_TOOLS"] = "file_list,file_read"
+        env.pop("LOOM_WRITABLE_PATHS", None)
     refuse_provider_keys(env)
     kwargs: dict[str, Any] = {
         "image": profile["image"], "name": name, "labels": labels, "command": command, "environment": env,

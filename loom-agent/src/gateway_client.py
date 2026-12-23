@@ -25,6 +25,10 @@ class Completion:
     content: str
     model: str
     finish_reason: str | None
+    reasoning: str = ""
+    usage: dict[str, Any] | None = None
+    latency_ms: float | None = None
+    route: dict[str, Any] | None = None
 
 
 class GatewayClient:
@@ -58,4 +62,16 @@ class GatewayClient:
         if reply.status >= 400 or not isinstance(data, dict) or "content" not in data:
             message = str(error.get("message") or f"http {reply.status}")
             raise GatewayError(message, bool(error.get("retryable")) or reply.status >= 500)
-        return Completion(str(data["content"]), str(data.get("model", "")), data.get("finish_reason"))
+        usage = data.get("usage") if isinstance(data.get("usage"), dict) else None
+        raw_latency = data.get("latency_ms")
+        latency_ms = float(raw_latency) if isinstance(raw_latency, (int, float)) else None
+        route = data.get("route") if isinstance(data.get("route"), dict) else None
+        return Completion(
+            str(data["content"]),
+            str(data.get("model", "")),
+            data.get("finish_reason"),
+            reasoning=str(data.get("reasoning") or ""),
+            usage=usage,
+            latency_ms=latency_ms,
+            route=route,
+        )

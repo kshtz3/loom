@@ -64,21 +64,15 @@ interface ConflictEntry {
 }
 
 function normalizeConflicts(raw: unknown): ConflictEntry[] {
-  const list = Array.isArray(raw)
-    ? raw
-    : (raw as { conflicts?: unknown[]; files?: unknown[] } | null)?.conflicts
-      ?? (raw as { files?: unknown[] } | null)?.files
-      ?? [];
+  const obj = raw as { conflicts?: unknown[]; files?: unknown[] } | null;
+  const list = Array.isArray(raw) ? raw : obj?.conflicts ?? obj?.files ?? [];
   if (!Array.isArray(list)) return [];
   return list
-    .map((item) => {
+    .map((item): ConflictEntry | null => {
       if (typeof item === "string") return { path: item };
       if (item && typeof item === "object" && "path" in item) {
         const entry = item as { path: unknown; status?: unknown };
-        return {
-          path: String(entry.path),
-          status: typeof entry.status === "string" ? entry.status : undefined,
-        };
+        return { path: String(entry.path), status: typeof entry.status === "string" ? entry.status : undefined };
       }
       return null;
     })
@@ -314,34 +308,18 @@ export function ProjectAutopilotView({ projectId }: { projectId: string }) {
           <div className="stack">
             <div className="row">
               <div className="tabs">
-                <button
-                  type="button"
-                  className={inspectorTab === "diff" ? "active" : ""}
-                  onClick={() => setInspectorTab("diff")}
-                >
-                  <GitCompare size={13} /> Diff View
-                </button>
-                <button
-                  type="button"
-                  className={inspectorTab === "files" ? "active" : ""}
-                  onClick={() => setInspectorTab("files")}
-                >
-                  <FileCode2 size={13} /> Files
-                </button>
-                <button
-                  type="button"
-                  className={inspectorTab === "specs" ? "active" : ""}
-                  onClick={() => setInspectorTab("specs")}
-                >
-                  <ClipboardList size={13} /> Specs (BRD / SRS / SVS)
-                </button>
-                <button
-                  type="button"
-                  className={inspectorTab === "conflicts" ? "active" : ""}
-                  onClick={() => setInspectorTab("conflicts")}
-                >
-                  <AlertTriangle size={13} /> Conflicts ({conflicts.length})
-                </button>
+              <button type="button" className={inspectorTab === "diff" ? "active" : ""} onClick={() => setInspectorTab("diff")}>
+                <GitCompare size={13} /> Diff View
+              </button>
+              <button type="button" className={inspectorTab === "files" ? "active" : ""} onClick={() => setInspectorTab("files")}>
+                <FileCode2 size={13} /> Files
+              </button>
+              <button type="button" className={inspectorTab === "specs" ? "active" : ""} onClick={() => setInspectorTab("specs")}>
+                <ClipboardList size={13} /> Specs (BRD / SRS / SVS)
+              </button>
+              <button type="button" className={inspectorTab === "conflicts" ? "active" : ""} onClick={() => setInspectorTab("conflicts")}>
+                <AlertTriangle size={13} /> Conflicts ({conflicts.length})
+              </button>
               </div>
               <span className="spacer" />
               <Badge tone="muted">Read-only</Badge>
@@ -411,32 +389,19 @@ export function ProjectAutopilotView({ projectId }: { projectId: string }) {
                           <div className="title path">{conflict.path}</div>
                           {conflict.status ? <div className="meta">{conflict.status}</div> : null}
                         </div>
-                        <div className="row">
+                      <div className="row">
+                        {(["ours", "theirs", "both"] as const).map((strategy) => (
                           <button
-                            className="btn small"
+                            key={strategy}
+                            className={`btn small${strategy === "both" ? " primary" : ""}`}
                             type="button"
                             disabled={busy}
-                            onClick={() => void resolveConflict(conflict.path, "ours")}
+                            onClick={() => void resolveConflict(conflict.path, strategy)}
                           >
-                            Accept Ours
+                            {strategy === "ours" ? "Accept Ours" : strategy === "theirs" ? "Accept Theirs" : "Accept Both"}
                           </button>
-                          <button
-                            className="btn small"
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void resolveConflict(conflict.path, "theirs")}
-                          >
-                            Accept Theirs
-                          </button>
-                          <button
-                            className="btn small primary"
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void resolveConflict(conflict.path, "both")}
-                          >
-                            Accept Both
-                          </button>
-                        </div>
+                        ))}
+                      </div>
                       </div>
                     );
                   })

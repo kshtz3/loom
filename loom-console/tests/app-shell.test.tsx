@@ -39,7 +39,7 @@ describe("AppShell sign-in", () => {
     renderShell();
     expect(screen.getByText("child view")).toBeTruthy();
     signIn("operator-password");
-    await waitFor(() => expect(lastToast()).toBe("Signed in to Loom"));
+    await waitFor(() => expect(lastToast()).toBe("Signed in to AIDE"));
     expect(getState().token).toBe("issued-session-token");
     expect(calls).toContain("POST /api/auth/login");
   });
@@ -52,7 +52,7 @@ describe("AppShell sign-in", () => {
     });
     renderShell();
     signIn("eyJfake.token.value");
-    await waitFor(() => expect(lastToast()).toBe("Signed in to Loom"));
+    await waitFor(() => expect(lastToast()).toBe("Signed in to AIDE"));
     expect(getState().token).toBe("eyJfake.token.value");
   });
 

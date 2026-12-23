@@ -92,17 +92,25 @@ def _close_run(run: Run, success: bool, reason: str, exit_code: int | None, text
 def finish(db: Session, manager: ContainerManager, run: Run, view: dict | None, *, success: bool,
            reason: str) -> None:
     """Close one sandbox Run and settle its Task. `view` is None when the container is gone."""
+    is_impl = run.kind == "implement"
     task = db.get(Task, run.task_id)
-    sha = _commit(db, run.task_id, task.title) if task is not None and success else ""
+    sha = _commit(db, run.task_id, task.title) if task is not None and success and is_impl else ""
     task = db.get(Task, run.task_id, with_for_update=True)
     code = view["exit_code"] if view else None
     name = view["name"] if view else "(removed)"
+    reported = (run.result_text or "").strip()
     summary = f"loom-agent {reason}; exit {code}; branch task/{run.task_id}; commit {sha or 'none'}; container {name}"
     tail = _logs(manager, view) if view else ""
-    _close_run(run, success, reason, code, f"{summary}\n\n{tail}".strip())
+    combined = "\n\n".join(part for part in (summary, tail, reported) if part)
+    _close_run(run, success, reason, code, combined)
     events.record(db, f"run.{run.status}", f"sandbox run {run.status}: {summary[:160]}", actor=ACTOR,
                   project_id=run.project_id, data={"run_id": run.id, "container_id": view["id"] if view else None})
-    if task is not None and task.status in ("claimed", "running"):
+    if task is not None and run.kind == "review":
+        claims.end_attempt(db, task, "reviewed" if success else "review_failed", counted=True)
+    if task is not None and (
+        (is_impl and task.status in ("claimed", "running"))
+        or (run.kind == "review" and task.status == "in_review")
+    ):
         lifecycle.on_run_finished(db, run)
     agents.touch(db, run.agent_id, "idle", "")
     db.commit()

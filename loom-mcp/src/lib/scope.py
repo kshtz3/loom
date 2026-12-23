@@ -37,10 +37,11 @@ def resolve_scoped_args(
                 retryable=False,
             )
 
-    if "agent_id" in scoped:
-        scoped["agent_id"] = identity.agent_id
-    if "attempt_id" in scoped:
-        scoped["attempt_id"] = identity.attempt_id
+    if identity.auth_type != "api_key":
+        if "agent_id" in scoped:
+            scoped["agent_id"] = identity.agent_id
+        if "attempt_id" in scoped:
+            scoped["attempt_id"] = identity.attempt_id
 
     return scoped
 
@@ -54,7 +55,11 @@ def bind_execution_context(
     params = inspect.signature(handler).parameters
     bound = dict(scoped_args)
     if "agent_id" in params:
-        bound["agent_id"] = identity.agent_id
+        if identity.auth_type == "api_key":
+            if not (isinstance(bound.get("agent_id"), str) and bound["agent_id"].strip()):
+                bound["agent_id"] = identity.agent_id
+        else:
+            bound["agent_id"] = identity.agent_id
     if "attempt_id" in params:
         bound["attempt_id"] = identity.attempt_id
     if "project_id" in params:

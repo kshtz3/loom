@@ -7,6 +7,7 @@ COPY loom-mcp/docker/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt
 COPY loom-common/src /app/src
 COPY loom-mcp/src /app/src
+COPY config/mcp_tool_pins.json /app/config/mcp_tool_pins.json
 
 FROM base AS test
 # Test-only tools, pinned to the versions in .agents/DEPENDENCY_REGISTER.md. The suite itself is mounted

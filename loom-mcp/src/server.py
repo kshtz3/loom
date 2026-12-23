@@ -33,7 +33,8 @@ def verify_startup_pins(
 ) -> dict[str, str]:
     """Verify every registered tool schema and description matches its SHA-256 pin hash."""
     target_registry = TOOLS if registry is None else registry
-    pinned = expected_pins if expected_pins is not None else (config.expected_tool_pins() or STARTUP_TOOL_PINS)
+    configured = config.expected_tool_pins() if expected_pins is None else expected_pins
+    pinned = configured if configured is not None else STARTUP_TOOL_PINS
     assert_registry_pins(target_registry, pinned)
     return dict(pinned)
 

@@ -3,6 +3,7 @@ import hashlib
 import json
 import logging
 import os
+from pathlib import Path
 import sys
 
 logger = logging.getLogger(__name__)
@@ -10,6 +11,7 @@ logger = logging.getLogger(__name__)
 MIN_TOKEN_LENGTH = 16
 PLACEHOLDER_MARKER = "change-me"
 EXIT_CONFIG_INVALID = 78
+DEFAULT_TOOL_PINS_PATH = Path("/app/config/mcp_tool_pins.json")
 
 
 def _warn_deprecated() -> None:
@@ -56,18 +58,47 @@ def session_signing_key() -> str:
 TOOL_PINS_JSON = os.environ.get("LOOM_MCP_TOOL_PINS", "").strip()
 
 
-def expected_tool_pins() -> dict[str, str] | None:
-    """Return configured SHA-256 tool pin expectations from LOOM_MCP_TOOL_PINS, if set."""
-    if not TOOL_PINS_JSON:
-        return None
+def _parse_pins_payload(raw_text: str, source_label: str) -> dict[str, str]:
     try:
-        parsed = json.loads(TOOL_PINS_JSON)
+        parsed = json.loads(raw_text)
     except json.JSONDecodeError as exc:
-        sys.stderr.write(f"Loom MCP refuses to start: invalid LOOM_MCP_TOOL_PINS JSON: {exc}\n")
+        sys.stderr.write(f"Loom MCP refuses to start: invalid {source_label} JSON: {exc}\n")
         raise SystemExit(EXIT_CONFIG_INVALID) from exc
     if not isinstance(parsed, dict) or not all(
-        isinstance(k, str) and isinstance(v, str) for k, v in parsed.items()
+        isinstance(k, str) and k.strip() and isinstance(v, str) and v.strip()
+        for k, v in parsed.items()
     ):
-        sys.stderr.write("Loom MCP refuses to start: LOOM_MCP_TOOL_PINS must be a string-to-string JSON object\n")
+        sys.stderr.write(
+            f"Loom MCP refuses to start: {source_label} must be a non-empty string-to-string JSON object\n"
+        )
         raise SystemExit(EXIT_CONFIG_INVALID)
     return dict(parsed)
+
+
+def expected_tool_pins(
+    default_path: Path = DEFAULT_TOOL_PINS_PATH,
+) -> dict[str, str] | None:
+    """Return configured SHA-256 tool pin expectations from LOOM_MCP_TOOL_PINS or default manifest."""
+    setting = TOOL_PINS_JSON.strip()
+    if setting:
+        if setting.startswith("{"):
+            return _parse_pins_payload(setting, "LOOM_MCP_TOOL_PINS")
+        manifest_path = Path(setting)
+        if not manifest_path.is_file():
+            sys.stderr.write(f"Loom MCP refuses to start: LOOM_MCP_TOOL_PINS file not found: {manifest_path}\n")
+            raise SystemExit(EXIT_CONFIG_INVALID)
+        try:
+            raw_text = manifest_path.read_text(encoding="utf-8")
+        except OSError as exc:
+            sys.stderr.write(f"Loom MCP refuses to start: cannot read LOOM_MCP_TOOL_PINS file: {exc}\n")
+            raise SystemExit(EXIT_CONFIG_INVALID) from exc
+        return _parse_pins_payload(raw_text, f"LOOM_MCP_TOOL_PINS ({manifest_path})")
+
+    if default_path.is_file():
+        try:
+            raw_text = default_path.read_text(encoding="utf-8")
+        except OSError as exc:
+            sys.stderr.write(f"Loom MCP refuses to start: cannot read {default_path}: {exc}\n")
+            raise SystemExit(EXIT_CONFIG_INVALID) from exc
+        return _parse_pins_payload(raw_text, str(default_path))
+    return None

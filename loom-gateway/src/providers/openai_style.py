@@ -42,6 +42,23 @@ def _usage(raw: Mapping[str, Any] | None) -> Usage:
     return Usage(int(raw.get("prompt_tokens") or 0), int(raw.get("completion_tokens") or 0))
 
 
+def _extract_reasoning(obj: Mapping[str, Any] | None) -> str:
+    """Extract reasoning text from NVIDIA NIM (`reasoning_content`) or OpenRouter (`reasoning`) payloads."""
+    if not isinstance(obj, Mapping):
+        return ""
+    for key in ("reasoning_content", "reasoning"):
+        raw = obj.get(key)
+        if isinstance(raw, str) and raw:
+            return raw
+        if isinstance(raw, list):
+            parts = [str(item.get("text") or item.get("content") or "")
+                     for item in raw if isinstance(item, Mapping)]
+            joined = "".join(parts)
+            if joined:
+                return joined
+    return ""
+
+
 class OpenAIStyleProvider:
     """Provider protocol implementation for `/chat/completions` and `/embeddings` style endpoints."""
 
@@ -67,7 +84,8 @@ class OpenAIStyleProvider:
         message = choice.get("message") or {}
         return CompletionResult(model=str(data.get("model") or request.model),
                                 content=message.get("content") or "", usage=_usage(data.get("usage")),
-                                finish_reason=choice.get("finish_reason") or "")
+                                finish_reason=choice.get("finish_reason") or "",
+                                reasoning=_extract_reasoning(message))
 
     def embed(self, request: EmbeddingRequest) -> EmbeddingResult:
         data = self._post_json("/embeddings", {"model": request.model, "input": list(request.inputs)})
@@ -78,7 +96,7 @@ class OpenAIStyleProvider:
 
     def stream(self, request: CompletionRequest) -> Iterator[CompletionChunk]:
         body = self._chat_body(request, stream=True)
-        target, headers = self._prepare("/chat/completions")
+        target, headers = self._prepare("/chat/completions", accept="text/event-stream")
         try:
             with self._client() as client:
                 send = self._build(client, target, headers, body)
@@ -118,12 +136,14 @@ class OpenAIStyleProvider:
             raise WireError(self.name, "server_error", "malformed stream event") from None
         choices = data.get("choices") or []
         choice = choices[0] if choices else {}
-        delta = (choice.get("delta") or {}).get("content") or ""
+        delta_obj = choice.get("delta") or {}
+        delta = delta_obj.get("content") or ""
+        reasoning_delta = _extract_reasoning(delta_obj)
         finish = choice.get("finish_reason")
         usage = _usage(data["usage"]) if data.get("usage") else None
-        if not delta and finish is None and usage is None:
+        if not delta and not reasoning_delta and finish is None and usage is None:
             return None
-        return CompletionChunk(delta=delta, finish_reason=finish, usage=usage)
+        return CompletionChunk(delta=delta, finish_reason=finish, usage=usage, reasoning_delta=reasoning_delta)
 
     def _chat_body(self, request: CompletionRequest, stream: bool) -> dict[str, Any]:
         body: dict[str, Any] = {
@@ -143,13 +163,13 @@ class OpenAIStyleProvider:
             body["tools"] = list(request.tools)
         return body
 
-    def _prepare(self, path: str) -> tuple[Target, dict[str, str]]:
+    def _prepare(self, path: str, *, accept: str = "application/json") -> tuple[Target, dict[str, str]]:
         try:
             target = _resolve(self.base_url + path, self._policy)
         except LoomError as exc:
             kind = "unavailable" if exc.retryable else "bad_request"
             raise WireError(self.name, kind, exc.message) from None
-        headers = {"Content-Type": "application/json", "Accept": "application/json", **self._extra_headers}
+        headers = {"Content-Type": "application/json", "Accept": accept, **self._extra_headers}
         if self._api_key:
             headers["Authorization"] = f"Bearer {self._api_key}"
         return target, headers

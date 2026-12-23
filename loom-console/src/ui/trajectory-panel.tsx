@@ -22,7 +22,7 @@ import {
   Terminal,
   Wrench,
 } from "lucide-react";
-import { api, subscribeSse } from "../core/api-client.ts";
+import { api } from "../core/api-client.ts";
 import { relTime, shortId } from "../core/format.ts";
 import { pushToast, useConsoleStore } from "../core/store.ts";
 import { Badge, EmptyState, LoadingState } from "./shared.tsx";
@@ -332,7 +332,7 @@ export interface TrajectoryPanelProps {
 }
 
 export function TrajectoryPanel({ projectId, compact = false, onSteerPrompt }: TrajectoryPanelProps) {
-  const { token } = useConsoleStore();
+  const { liveEvents, sseConnected } = useConsoleStore();
   const [tab, setTab] = useState<"steps" | "swarm" | "timeline">("steps");
   const [loopStatus, setLoopStatus] = useState<LoopStatusPayload | null>(null);
   const [decisions, setDecisions] = useState<DecisionRow[]>([]);
@@ -343,7 +343,7 @@ export function TrajectoryPanel({ projectId, compact = false, onSteerPrompt }: T
   const [events, setEvents] = useState<EventRow[]>([]);
   const [runLogsMap, setRunLogsMap] = useState<Record<string, RunLogRow[]>>({});
   const [scrubIndex, setScrubIndex] = useState<number | null>(null);
-  const [sseLive, setSseLive] = useState(false);
+  const sseLive = sseConnected;
   const [loading, setLoading] = useState(true);
   const [busyLoop, setBusyLoop] = useState(false);
 
@@ -388,24 +388,11 @@ export function TrajectoryPanel({ projectId, compact = false, onSteerPrompt }: T
     return () => clearInterval(timer);
   }, [load]);
 
+  const latestEventId = liveEvents[0]?.id || "";
   useEffect(() => {
-    if (!token) {
-      setSseLive(false);
-      return;
-    }
-    const qs = projectId ? `?project_id=${encodeURIComponent(projectId)}` : "";
-    const close = subscribeSse(`/api/v1/events${qs}`, {
-      onOpen: () => setSseLive(true),
-      onError: () => setSseLive(false),
-      onEvent: () => {
-        void load();
-      },
-    });
-    return () => {
-      setSseLive(false);
-      close();
-    };
-  }, [token, projectId, load]);
+    if (!latestEventId) return;
+    void load();
+  }, [latestEventId, load]);
 
   const fetchRunLogs = useCallback(async (step: ReasoningStep) => {
     if (!step.runId || runLogsMap[step.runId]) return;

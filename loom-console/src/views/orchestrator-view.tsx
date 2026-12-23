@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bot, Compass, Send, Sparkles, User } from "lucide-react";
+import { Bot, Compass, Network, Play, Send, Sparkles, User } from "lucide-react";
 import { api } from "../core/api-client.ts";
 import { relTime } from "../core/format.ts";
 import { pushToast, useConsoleStore } from "../core/store.ts";
@@ -8,6 +8,8 @@ import { LoopStepper } from "../ui/loop-stepper.tsx";
 import { SearchableSelect } from "../ui/searchable-select.tsx";
 import { Badge, Card, EmptyState } from "../ui/shared.tsx";
 import { CollapsibleStepCard, TrajectoryPanel, type ReasoningStep } from "../ui/trajectory-panel.tsx";
+import { AgentTopologyCanvas } from "../workbench/agent-topology-canvas.tsx";
+import { VoiceBar, speakReply } from "../workbench/voice-bar.tsx";
 
 interface ChatEntry {
   id?: string | number;
@@ -48,6 +50,9 @@ export function OrchestratorView({
   const [objective, setObjective] = useState("");
   const [chatInput, setChatInput] = useState("");
   const [messages, setMessages] = useState<ChatEntry[]>([]);
+  const [cockpitTab, setCockpitTab] = useState<"trajectory" | "topology">("trajectory");
+  const [ttsEnabled, setTtsEnabled] = useState(false);
+  const [dispatching, setDispatching] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const activePid = fixedProjectId || targetProject || projectId || projects[0]?.id || "";
@@ -83,6 +88,20 @@ export function OrchestratorView({
   useEffect(() => {
     void loadChatHistory();
   }, [loadChatHistory]);
+
+  const dispatchNow = async () => {
+    setDispatching(true);
+    try {
+      const res = await api.post<{ dispatch?: string }>("/api/orchestrator/dispatch", {
+        project_id: activePid || undefined,
+      });
+      pushToast(res?.dispatch || "AIDE dispatch cycle completed", "good");
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Dispatch failed", "bad");
+    } finally {
+      setDispatching(false);
+    }
+  };
 
   const startMission = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -143,6 +162,7 @@ export function OrchestratorView({
           steps: [traceStep],
         },
       ]);
+      if (ttsEnabled) speakReply(replyText);
     } catch (err) {
       setMessages((prev) => [
         ...prev,
@@ -171,10 +191,21 @@ export function OrchestratorView({
       {!embedded ? (
         <div className="view-head">
           <div>
-            <h1>Supervisor Orchestrator</h1>
+            <h1>AIDE Supervisor Orchestrator</h1>
             <p className="muted small">
-              Antigravity-style supervisor steering, reasoning trace, swarm roster, and mission decomposition.
+              AIDE supervisor steering, reasoning trace, live agent topology, and mission decomposition.
             </p>
+          </div>
+          <div className="row gap-sm">
+            <button
+              type="button"
+              className="btn primary small"
+              disabled={dispatching}
+              onClick={() => void dispatchNow()}
+            >
+              <Play size={13} />
+              <span>{dispatching ? "Dispatching..." : "Dispatch Now"}</span>
+            </button>
           </div>
         </div>
       ) : null}
@@ -182,9 +213,21 @@ export function OrchestratorView({
       <div className="split">
         <Card
           title="Supervisor Chat"
-          sub="Natural-language steering with collapsible reasoning and tool-call traces"
+          sub="Natural-language steering with collapsible reasoning, voice dictation, and tool-call traces"
           actions={
-            activePid ? <Badge tone="violet">{activePid}</Badge> : <Badge tone="muted">No project</Badge>
+            <div className="row gap-sm">
+              {embedded ? (
+                <button
+                  type="button"
+                  className="btn small"
+                  disabled={dispatching}
+                  onClick={() => void dispatchNow()}
+                >
+                  <Play size={12} /> Dispatch Now
+                </button>
+              ) : null}
+              {activePid ? <Badge tone="violet">{activePid}</Badge> : <Badge tone="muted">No project</Badge>}
+            </div>
           }
         >
           <div className="supervisor-chat">
@@ -192,7 +235,7 @@ export function OrchestratorView({
               {messages.length === 0 ? (
                 <EmptyState
                   title="Ready for Supervisor Steering"
-                  how="Ask the orchestrator to inspect blockers, explain a diff, or steer the active agent swarm."
+                  how="Ask AIDE Orchestrator to inspect blockers, explain a diff, or steer the active agent swarm."
                 />
               ) : (
                 messages.map((m, idx) => (
@@ -201,7 +244,7 @@ export function OrchestratorView({
                       <span className="chat-avatar" aria-hidden="true">
                         {m.role === "user" ? <User size={13} /> : <Bot size={13} />}
                       </span>
-                      <strong>{m.role === "user" ? "Supervisor" : m.role === "error" ? "Error" : "Loom Orchestrator"}</strong>
+                      <strong>{m.role === "user" ? "Supervisor" : m.role === "error" ? "Error" : "AIDE Orchestrator"}</strong>
                       {m.model ? <Badge tone="muted">{m.model}</Badge> : null}
                       {m.latencyMs ? <span className="muted small">{m.latencyMs}ms</span> : null}
                       <span className="spacer" />
@@ -265,6 +308,11 @@ export function OrchestratorView({
                   </button>
                 ))}
               </div>
+              <VoiceBar
+                onTranscript={(text) => setChatInput((prev) => (prev ? `${prev} ${text}` : text))}
+                ttsEnabled={ttsEnabled}
+                onToggleTts={() => setTtsEnabled((v) => !v)}
+              />
               <form className="chat-form" onSubmit={handleChatSubmit}>
                 <textarea
                   value={chatInput}
@@ -324,14 +372,40 @@ export function OrchestratorView({
           </Card>
 
           <Card
-            title="Trajectory & Swarm Cockpit"
-            sub="Checklist, collapsible steps, live roster, handoff board, and timeline scrubber"
+            title="Trajectory &amp; Swarm Cockpit"
+            sub="Checklist, collapsible steps, live agent topology, and timeline scrubber"
+            actions={
+              <div className="tabs" role="tablist" aria-label="Cockpit view">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={cockpitTab === "trajectory"}
+                  className={cockpitTab === "trajectory" ? "active" : ""}
+                  onClick={() => setCockpitTab("trajectory")}
+                >
+                  Trajectory
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={cockpitTab === "topology"}
+                  className={cockpitTab === "topology" ? "active" : ""}
+                  onClick={() => setCockpitTab("topology")}
+                >
+                  <Network size={12} /> Agent Topology
+                </button>
+              </div>
+            }
           >
-            <TrajectoryPanel
-              projectId={activePid}
-              compact
-              onSteerPrompt={(prompt) => setChatInput(prompt)}
-            />
+            {cockpitTab === "topology" ? (
+              <AgentTopologyCanvas projectId={activePid} />
+            ) : (
+              <TrajectoryPanel
+                projectId={activePid}
+                compact
+                onSteerPrompt={(prompt) => setChatInput(prompt)}
+              />
+            )}
           </Card>
         </div>
       </div>

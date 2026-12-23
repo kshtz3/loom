@@ -20,7 +20,7 @@ export const ROUTES: RouteDef[] = [
   { path: "/approvals", label: "Approvals & Evidence", group: "control", nav: true, keywords: "approvals risk diff review evidence audit signoff" },
   { path: "/governance", label: "Governance & Cells", group: "platform", nav: true, keywords: "credentials cells skills rulebooks roles scheduler settings" },
 
-  { path: "/orchestrator", label: "PM Orchestrator", group: "control", nav: false, keywords: "pm chat plan mission trajectory supervisor" },
+  { path: "/orchestrator", label: "AIDE Orchestrator", group: "control", nav: false, keywords: "pm chat plan mission trajectory supervisor" },
   { path: "/missions", label: "Missions", group: "control", nav: false, keywords: "goals roadmap milestones" },
   { path: "/agents", label: "Agents", group: "control", nav: false, keywords: "swarm workers roles pause stop" },
   { path: "/tasks", label: "Tasks & Board", group: "control", nav: false, keywords: "kanban columns tickets" },
@@ -39,6 +39,10 @@ export const ROUTES: RouteDef[] = [
 ];
 
 const PARAM_ROUTES = new Set(["missions", "projects", "messages", "ide", "approvals", "governance"]);
+
+export function getRouteMeta(path: string): RouteDef {
+  return ROUTES.find((r) => r.path === path) || ROUTES[0];
+}
 
 export function parseHash(hash: string): { path: string; param?: string; query: URLSearchParams } {
   const clean = (hash || "#/command").replace(/^#/, "") || "/command";

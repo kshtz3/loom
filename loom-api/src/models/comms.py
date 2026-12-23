@@ -6,6 +6,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from lib.db import Base
 from lib.timeutil import utcnow
+from models.durable import MissionRun  # noqa: F401
 
 _BIGINT = BigInteger().with_variant(Integer, "sqlite")
 THREAD_STATUSES = ("open", "resolved", "archived")

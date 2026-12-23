@@ -1,60 +1,26 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../core/api-client.ts";
-import { fmtNum, fmtUsd, relTime } from "../core/format.ts";
+import { fmtNum, relTime } from "../core/format.ts";
 import { pushToast, useConsoleStore } from "../core/store.ts";
 import { Badge, Card, EmptyState, ErrorState, LoadingState } from "../ui/shared.tsx";
-import { PtyTerminalPane } from "../ui/pty-terminal-pane.tsx";
 import { ExportEvidenceButton, RotateSecretButton } from "./governance-actions.tsx";
 import { PluginMarketplace } from "./plugin-marketplace.tsx";
 
-export function TerminalView() {
-  const { projectId, projects } = useConsoleStore();
-  const active = projects.find((p) => p.id === projectId) || projects[0];
-  const [cmd, setCmd] = useState("");
-  const [output, setOutput] = useState("$ Loom sandbox terminal ready.\n");
+export { MessagesView } from "./messages-view.tsx";
+export { ScreenshotsView, TerminalView } from "./terminal-screenshots-views.tsx";
 
-  const runCmd = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!cmd.trim()) return;
-    setOutput((prev) => `${prev}$ ${cmd}\n[queued for ${active?.id || "sandbox"}]\n`);
-    setCmd("");
-  };
-
-  return (
-    <div className="stack">
-      <h1>Terminal &amp; Runners</h1>
-      <PtyTerminalPane cwd={active?.root_path} />
-      <Card title={active ? `${active.name} - Sandbox Shell` : "Sandbox Shell"}>
-        <div className="stack">
-          <div className="ide-terminal">{output}</div>
-          <form className="row" onSubmit={runCmd}>
-            <input
-              className="grow"
-              value={cmd}
-              onChange={(e) => setCmd(e.target.value)}
-              placeholder="Enter command to run in workspace container..."
-            />
-            <button className="btn primary" type="submit">Run</button>
-          </form>
-        </div>
-      </Card>
-    </div>
-  );
-}
-
-export function ScreenshotsView() {
-  const { projectId } = useConsoleStore();
-  return (
-    <div className="stack">
-      <h1>Screenshots &amp; Visual QA</h1>
-      <Card title="Project Captures" sub={projectId || "All workspaces"}>
-        <EmptyState
-          title="No screenshots captured yet"
-          how="Capture screenshots from the IDE browser preview or agent verification runs."
-        />
-      </Card>
-    </div>
-  );
+interface SchedulerJobRow {
+  id?: string;
+  name?: string;
+  description?: string;
+  status?: string;
+  paused?: boolean;
+  running?: boolean;
+  interval_seconds?: number;
+  next_run?: string;
+  next_run_at?: string | null;
+  last_run_at?: string | null;
+  last_outcome?: string | null;
 }
 
 export function CredentialsView() {
@@ -168,42 +134,122 @@ export function SkillsView() {
 }
 
 export function SchedulerView() {
-  const [jobs, setJobs] = useState<{ id: string; name?: string; status?: string; next_run?: string }[]>([]);
+  const { projectId } = useConsoleStore();
+  const [jobs, setJobs] = useState<SchedulerJobRow[]>([]);
+  const [lastTickAge, setLastTickAge] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [busyTrigger, setBusyTrigger] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const res = await api.get<{ jobs?: SchedulerJobRow[]; last_tick_age_seconds?: number | null } | SchedulerJobRow[]>(
+        "/api/scheduler/jobs",
+      );
+      if (Array.isArray(res)) {
+        setJobs(res);
+        setLastTickAge(null);
+      } else {
+        setJobs(Array.isArray(res?.jobs) ? res.jobs : []);
+        setLastTickAge(typeof res?.last_tick_age_seconds === "number" ? res.last_tick_age_seconds : null);
+      }
+    } catch {
+      setJobs([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    api.get<{ id: string; name?: string; status?: string; next_run?: string }[]>("/scheduler/jobs")
-      .then((rows) => setJobs(Array.isArray(rows) ? rows : []))
-      .catch(() => setJobs([]))
-      .finally(() => setLoading(false));
-  }, []);
+    void load();
+  }, [load]);
+
+  const triggerCycle = async () => {
+    setBusyTrigger(true);
+    try {
+      await api.post("/api/orchestrator/cycle");
+      pushToast("Orchestrator cycle queued", "good");
+      await load();
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Failed to queue cycle", "bad");
+    } finally {
+      setBusyTrigger(false);
+    }
+  };
+
+  const triggerDispatch = async () => {
+    setBusyTrigger(true);
+    try {
+      const res = await api.post<{ dispatch?: string }>("/api/orchestrator/dispatch", {
+        project_id: projectId || undefined,
+      });
+      pushToast(res?.dispatch || "Dispatch executed", "good");
+      await load();
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Dispatch failed", "bad");
+    } finally {
+      setBusyTrigger(false);
+    }
+  };
+
+  const runJobNow = async (name: string) => {
+    try {
+      await api.post(`/api/scheduler/jobs/${encodeURIComponent(name)}/run`);
+      pushToast(`Triggered job ${name}`, "good");
+      await load();
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Failed to trigger job", "bad");
+    }
+  };
 
   if (loading) return <LoadingState label="Loading Scheduler..." />;
   return (
     <div className="stack">
       <h1>Scheduler</h1>
-      <Card title="Background Jobs">
+      <Card
+        title="Background Jobs"
+        sub={lastTickAge !== null ? `Last scheduler tick: ${lastTickAge}s ago` : "AIDE orchestrator & watchdog loops"}
+        actions={
+          <div className="row gap-sm">
+            <button type="button" className="btn small" disabled={busyTrigger} onClick={() => void triggerCycle()}>
+              Run Cycle
+            </button>
+            <button type="button" className="btn primary small" disabled={busyTrigger} onClick={() => void triggerDispatch()}>
+              Dispatch Now
+            </button>
+          </div>
+        }
+      >
         {jobs.length === 0 ? (
           <EmptyState title="No scheduled jobs" />
         ) : (
           <ul className="list">
-            {jobs.map((j) => (
-              <li key={j.id} className="item">
-                <div className="grow">
-                  <div className="title">{j.name || j.id}</div>
-                  <div className="meta">{j.next_run ? relTime(j.next_run) : "-"}</div>
-                </div>
-                <Badge>{j.status || "active"}</Badge>
-              </li>
-            ))}
+            {jobs.map((j) => {
+              const jobKey = j.name || j.id || "job";
+              const label = j.paused ? "paused" : j.running ? "running" : j.status || "active";
+              return (
+                <li key={j.id || jobKey} className="item">
+                  <div className="grow">
+                    <div className="title">{j.name || j.id}</div>
+                    <div className="meta">
+                      {j.description ? `${j.description} | ` : ""}
+                      {j.next_run || j.next_run_at ? relTime(j.next_run || j.next_run_at || undefined) : "-"}
+                    </div>
+                  </div>
+                  <Badge tone={label === "paused" ? "warn" : label === "running" ? "info" : "good"}>{label}</Badge>
+                  {j.name ? (
+                    <button type="button" className="btn small" onClick={() => void runJobNow(j.name!)}>
+                      Run Now
+                    </button>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         )}
       </Card>
     </div>
   );
 }
-
-export { MessagesView } from "./messages-view.tsx";
 
 export function ActivityView() {
   const [events, setEvents] = useState<{ id?: string; kind: string; message?: string; created_at?: string }[]>([]);
@@ -233,52 +279,6 @@ export function ActivityView() {
               </div>
             ))}
           </div>
-        )}
-      </Card>
-    </div>
-  );
-}
-
-export function SettingsView() {
-  const [settingsMap, setSettingsMap] = useState<Record<string, unknown>>({});
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    api.get<Record<string, unknown>>("/api/settings")
-      .then((d) => setSettingsMap(d || {}))
-      .catch(() => setSettingsMap({}))
-      .finally(() => setLoading(false));
-  }, []);
-
-  if (loading) return <LoadingState label="Loading Settings..." />;
-  const entries = Object.entries(settingsMap);
-
-  return (
-    <div className="stack">
-      <h1>Settings</h1>
-      <Card
-        title="Platform Configuration"
-        actions={
-          <button
-            className="btn small"
-            type="button"
-            onClick={() => pushToast(`Estimated budget: ${fmtUsd(0)}`, "info")}
-          >
-            Verify
-          </button>
-        }
-      >
-        {entries.length === 0 ? (
-          <EmptyState title="No settings loaded" />
-        ) : (
-          <dl className="kv">
-            {entries.map(([k, v]) => (
-              <div key={k} className="row">
-                <dt>{k}</dt>
-                <dd className="entity-id">{String(v)}</dd>
-              </div>
-            ))}
-          </dl>
         )}
       </Card>
     </div>

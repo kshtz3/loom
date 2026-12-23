@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  DesktopChannel,
+  atlasScanWorkspace,
+  desktopLoginSession,
+  desktopRestoreSession,
   getDesktopInfo,
   isDesktopApp,
   launchAdminTerminal,
@@ -21,7 +25,7 @@ describe("desktop-bridge (ADR-013)", () => {
       arch: "web",
       admin_elevation_supported: false,
     });
-    await expect(spawnLocalPty()).rejects.toThrow("Local PTY requires the Loom Desktop app.");
+    await expect(spawnLocalPty()).rejects.toThrow("Local PTY requires the AIDE Desktop app.");
   });
 
   it("refuses admin terminal elevation without explicit operator confirmation", async () => {
@@ -53,5 +57,64 @@ describe("desktop-bridge (ADR-013)", () => {
     const elevated = await launchAdminTerminal("d:/work", true);
     expect(elevated).toEqual({ launched: true, os: "windows", method: "uac_runas" });
     expect(invoke).toHaveBeenCalledWith("launch_admin_terminal", { cwd: "d:/work", confirmed: true });
+  });
+
+  it("proxies desktop login and keychain restore without holding secrets in JS", async () => {
+    const invoke = vi.fn(async (cmd: string) => {
+      if (cmd === "session_login") {
+        return { authenticated: true, server_url: "http://127.0.0.1:7060" };
+      }
+      if (cmd === "session_restore") {
+        return { authenticated: true, server_url: "http://127.0.0.1:7060" };
+      }
+      return null;
+    });
+    (window as unknown as { __TAURI_INTERNALS__: { invoke: typeof invoke } }).__TAURI_INTERNALS__ = { invoke };
+
+    const logged = await desktopLoginSession("http://127.0.0.1:7060", "operator-pass");
+    expect(logged).toEqual({ authenticated: true, server_url: "http://127.0.0.1:7060" });
+    expect(invoke).toHaveBeenCalledWith("session_login", {
+      server_url: "http://127.0.0.1:7060",
+      secret: "operator-pass",
+    });
+
+    const restored = await desktopRestoreSession();
+    expect(restored).toEqual({ authenticated: true, server_url: "http://127.0.0.1:7060" });
+    expect(invoke).toHaveBeenCalledWith("session_restore");
+  });
+
+  it("invokes atlas_scan_workspace with root/max_entries and maps Rust entries", async () => {
+    const invoke = vi.fn(async () => ({
+      root: "d:/work",
+      total_files: 1,
+      entries: [
+        { path: "src", is_dir: true, size: 0 },
+        { path: "src/main.rs", is_dir: false, size: 42 },
+      ],
+    }));
+    (window as unknown as { __TAURI_INTERNALS__: { invoke: typeof invoke } }).__TAURI_INTERNALS__ = { invoke };
+
+    const scan = await atlasScanWorkspace("d:/work", 500);
+    expect(invoke).toHaveBeenCalledWith("atlas_scan_workspace", { root: "d:/work", max_entries: 500 });
+    expect(scan.file_count).toBe(1);
+    expect(scan.files).toEqual([{ path: "src/main.rs", name: "main.rs", ext: "rs", size: 42 }]);
+  });
+
+  it("unwraps Tauri v2 ordered Channel { message, index } envelopes cleanly", () => {
+    const seen: number[] = [];
+    let registeredCb: ((msg: unknown) => void) | null = null;
+    (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
+      invoke: vi.fn(),
+      transformCallback: (cb: (msg: unknown) => void) => {
+        registeredCb = cb;
+        return 7;
+      },
+    };
+    const ch = new DesktopChannel<{ seq: number }>((m) => seen.push(m.seq));
+    expect(ch.toJSON()).toBe("__CHANNEL__:7");
+    registeredCb?.({ index: 1, message: { seq: 20 } });
+    expect(seen).toEqual([]);
+    registeredCb?.({ index: 0, message: { seq: 10 } });
+    expect(seen).toEqual([10, 20]);
   });
 });

@@ -3,9 +3,9 @@
 [general]
 # Directory names skipped by every check that walks the tree.
 exclude_dirs = [
-    ".git", ".venv", "venv", "node_modules", "dist", "__pycache__", ".pytest_cache",
-    ".hypothesis", ".mypy_cache", "backups", "runner-logs", "acceptance-evidence",
-    ".kiro", "tests_fixtures",
+    ".git", ".venv", "venv", "node_modules", "dist", "target", ".vite", "__pycache__",
+    ".pytest_cache", ".hypothesis", ".mypy_cache", "backups", "runner-logs",
+    "acceptance-evidence", ".kiro", "tests_fixtures",
 ]
 # Files larger than this are treated as binary and skipped by text checks.
 max_text_bytes = 2000000

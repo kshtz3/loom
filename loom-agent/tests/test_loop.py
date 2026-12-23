@@ -44,7 +44,9 @@ def test_work_is_done_reported_and_attributed(start, mcp, gateway, workdir):
     assert [n for n, _ in calls].count("reporting.report_progress") == 3
     assert ("reporting.report_completion", {"summary": "wrote out.txt"}) in calls
     evidence = [a for n, a in calls if n == "reporting.report_evidence"]
-    assert {e["kind"] for e in evidence} == {"file_write", "shell", "worktree"}
+    assert {e["kind"] for e in evidence} == {"tool_call", "worktree"}
+    tool_calls = [e for e in evidence if e["kind"] == "tool_call"]
+    assert [e["data"]["tool"] for e in tool_calls] == ["file_write", "shell"]
     assert "out.txt" in evidence[-1]["data"]["status"]
     assert gateway.requests[0]["body"]["project_id"] == "p1" and gateway.requests[0]["body"]["attempt_id"] == "t1"
     assert all(r["auth"] == f"Bearer {TOKEN}" for r in gateway.requests)

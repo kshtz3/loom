@@ -66,6 +66,7 @@ class Routed(Generic[T]):
     route: Route
     fallback: bool
     attempts: tuple[Attempt, ...]
+    latency_ms: float = 0.0
 
 
 class NoRouteAvailable(LoomError):
@@ -91,6 +92,7 @@ class RoutedStream:
     _first: CompletionChunk | None
     _rest: Iterator[CompletionChunk]
     _done: Callable[[bool], None] = field(repr=False, default=lambda ok: None)
+    started_at: float = field(default_factory=time.monotonic)
 
     def __iter__(self) -> Iterator[CompletionChunk]:
         try:
@@ -200,7 +202,7 @@ class ModelRouter:
             latency_ms = (time.monotonic() - started) * 1000
             self.health.record_success(route)
             self.policy_engine.record_success(route, latency_ms)
-            routed = self._routed(result, role, ordered, route, attempts)
+            routed = self._routed(result, role, ordered, route, attempts, latency_ms=round(latency_ms, 2))
             self._record_telemetry(role, route, operation, result, routed.fallback, latency_ms)
             return routed
         raise NoRouteAvailable(role, attempts)
@@ -240,12 +242,12 @@ class ModelRouter:
                                         latency_ms=latency_ms, error_kind=error_kind))
 
     def _routed(self, result: T, role: str, ordered: list[Route], served: Route,
-                attempts: list[Attempt]) -> Routed[T]:
+                attempts: list[Attempt], *, latency_ms: float = 0.0) -> Routed[T]:
         primary = ordered[0] if ordered else None
         fallback = primary is not None and served != primary
         if fallback:
             self._record_fallback(role, primary, served, attempts)
-        return Routed(result, served, fallback, tuple(attempts))
+        return Routed(result, served, fallback, tuple(attempts), latency_ms=latency_ms)
 
     def _record_fallback(self, role: str, primary: Route | None, served: Route, attempts: list[Attempt]) -> None:
         first = next((a for a in attempts if primary and (a.provider, a.model) == (primary.provider, primary.model)),
@@ -278,6 +280,8 @@ class ModelRouter:
     def stream(self, role: str, request: CompletionRequest, preference: Route | None = None,
                ctx: CallContext | None = None, *, policy: str | None = None) -> RoutedStream:
         """Start a stream. Failure before the first chunk falls back; after it the error reaches the caller."""
+        started_at = time.monotonic()
+
         def start(provider: Provider, route: Route,
                   lease: Lease) -> tuple[CompletionChunk | None, Iterator[CompletionChunk]]:
             chunks = iter(provider.stream(replace(request, model=route.model)))
@@ -292,7 +296,7 @@ class ModelRouter:
             if not ok:
                 self.health.record_failure(route)
 
-        return RoutedStream(route, routed.fallback, routed.attempts, first, rest, done)
+        return RoutedStream(route, routed.fallback, routed.attempts, first, rest, done, started_at=started_at)
 
     # background health checks
     def run_probes(self, probe: Callable[[Provider, Route], bool] | None = None) -> None:

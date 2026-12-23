@@ -1,6 +1,7 @@
 """Shared helpers for Hygiene_CI checks."""
 from __future__ import annotations
 
+import os
 import sys
 import tomllib
 from dataclasses import dataclass
@@ -31,15 +32,16 @@ def rel(root: Path, path: Path) -> str:
 
 
 def iter_files(root: Path, limits: dict, suffixes: list[str] | None = None) -> Iterator[Path]:
-    """Yield files under root, skipping excluded directories, sorted for stable output."""
+    """Yield files under root, pruning excluded directories, sorted for stable output."""
     excluded = set(limits["general"]["exclude_dirs"])
-    for path in sorted(root.rglob("*")):
-        parts = path.relative_to(root).parts
-        if any(part in excluded for part in parts[:-1]) or not path.is_file():
-            continue
-        if suffixes is not None and path.suffix not in suffixes:
-            continue
-        yield path
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(d for d in dirnames if d not in excluded)
+        base = Path(dirpath)
+        for name in sorted(filenames):
+            path = base / name
+            if suffixes is not None and path.suffix not in suffixes:
+                continue
+            yield path
 
 
 def read_text(path: Path, limits: dict) -> str | None:

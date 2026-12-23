@@ -64,6 +64,9 @@ def test_worker_env_refuses_provider_keys() -> None:
 
 
 def test_docker_mtls_requires_all_three_paths(monkeypatch) -> None:
+    monkeypatch.setattr(settings, "docker_tls_ca", "")
+    monkeypatch.setattr(settings, "docker_tls_cert", "")
+    monkeypatch.setattr(settings, "docker_tls_key", "")
     assert engine.tls_material() is None
     monkeypatch.setattr(settings, "docker_tls_ca", "/tls/ca.pem")
     with pytest.raises(ValidationFailed):

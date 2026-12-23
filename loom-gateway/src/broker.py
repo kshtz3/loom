@@ -12,16 +12,16 @@ import logging
 import time
 import uuid
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from typing import TypeVar
 
 import httpx
 from loom_common.errors import LoomError
-from gatehouse.proxy import AuditRecord, run_audit_hook
-from gatehouse.screening import screen_response_body
+from gatehouse.proxy import AuditRecord, GatehouseAuditError, run_audit_hook
+from gatehouse.screening import StreamScreener, screen_response_body
 from providers.base import Provider
-from providers.contracts import CompletionResult, Usage
+from providers.contracts import CompletionChunk, CompletionResult, Usage
 from providers.factory import REMOTE_PROVIDERS, ProviderCredential, build_remote
 from providers.wire_errors import ProviderError
 from routing.telemetry import build_genai_attributes
@@ -126,11 +126,15 @@ class Broker:
         *,
         audit_hook: Callable[[AuditRecord], bool | None] | None = None,
         screening_mode: str = "mask",
+        require_audit_hook: bool = False,
+        base_urls: Mapping[str, str] | None = None,
     ) -> None:
         self.api = api
         self.failovers: deque[dict] = deque(maxlen=MAX_FAILOVER_EVENTS)
         self._audit_hook = audit_hook
         self._screening_mode = screening_mode
+        self._require_audit_hook = require_audit_hook
+        self._base_urls = {k: v for k, v in (base_urls or {}).items() if v}
 
     @staticmethod
     def supports(provider: str) -> bool:
@@ -141,6 +145,8 @@ class Broker:
         """Run `op` with a provider built from a pool credential, failing over once on 429 or 5xx."""
         if not ctx.project_id:
             raise CredentialUnavailable("no_credential", "no project, so no credential pool")
+        if self._require_audit_hook and self._audit_hook is None:
+            raise GatehouseAuditError("no pre-log audit hook configured")
         excluded: list[str] = []
         for attempt in range(MAX_ATTEMPTS):
             resolved = self.api.resolve(ctx.project_id, provider_name, excluded)
@@ -148,7 +154,10 @@ class Broker:
                 raise CredentialUnavailable("no_headroom", f"no {provider_name} credential has headroom")
             if not self.api.allowed(ctx, resolved.credential_id):
                 raise CredentialUnavailable("over_budget", "a budget blocks new model calls")
-            provider = build_remote(provider_name, resolved.credential)
+            cred = resolved.credential
+            if not cred.base_url and provider_name in self._base_urls:
+                cred = replace(cred, base_url=self._base_urls[provider_name])
+            provider = build_remote(provider_name, cred)
             if provider is None:
                 raise CredentialUnavailable("no_credential", f"{provider_name} is not a supported provider")
             run_audit_hook(
@@ -165,20 +174,65 @@ class Broker:
             lease = self._lease(ctx, provider_name, model, resolved.credential_id)
             try:
                 result = op(provider, lease)
-                return self._screen_result(result, resolved.credential.api_key)
+                return self._screen_result(result, cred.api_key)
             except ProviderError as exc:
-                if exc.kind not in FAILOVER_STATUSES or attempt + 1 >= MAX_ATTEMPTS:
-                    raise
+                safe_exc = self._screen_provider_error(exc, cred.api_key)
+                if safe_exc.kind not in FAILOVER_STATUSES or attempt + 1 >= MAX_ATTEMPTS:
+                    raise safe_exc from None
                 excluded.append(resolved.credential_id)
-                self._note_failover(provider_name, resolved.credential_id, exc.kind)
+                self._note_failover(provider_name, resolved.credential_id, safe_exc.kind)
         raise CredentialUnavailable("no_headroom", f"no {provider_name} credential has headroom")
+
+    def _screen_provider_error(self, exc: ProviderError, secret: str) -> ProviderError:
+        screened = screen_response_body(exc.detail, secrets=(secret,), mode="mask")
+        if not screened.detected:
+            return exc
+        return ProviderError(exc.provider, exc.kind, screened.text, exc.status, exc.retryable)
 
     def _screen_result(self, result: T, secret: str) -> T:
         if isinstance(result, CompletionResult):
-            screened = screen_response_body(result.content, secrets=(secret,), mode=self._screening_mode)
-            if screened.text != result.content:
-                return replace(result, content=screened.text)  # type: ignore[return-value]
+            screened_content = screen_response_body(result.content, secrets=(secret,), mode=self._screening_mode)
+            screened_reasoning = screen_response_body(result.reasoning, secrets=(secret,), mode=self._screening_mode)
+            if screened_content.text != result.content or screened_reasoning.text != result.reasoning:
+                return replace(
+                    result,
+                    content=screened_content.text,
+                    reasoning=screened_reasoning.text,
+                )  # type: ignore[return-value]
+            return result
+        if isinstance(result, tuple) and len(result) == 2:
+            first, rest = result
+            if (first is None or isinstance(first, CompletionChunk)) and hasattr(rest, "__iter__"):
+                return self._screen_stream(first, rest, secret)  # type: ignore[return-value]
         return result
+
+    def _screen_stream(
+        self,
+        first: CompletionChunk | None,
+        rest: Iterator[CompletionChunk],
+        secret: str,
+    ) -> tuple[CompletionChunk | None, Iterator[CompletionChunk]]:
+        delta_screener = StreamScreener(secrets=(secret,), mode=self._screening_mode)
+        reasoning_screener = StreamScreener(secrets=(secret,), mode=self._screening_mode)
+        screened_first = None if first is None else replace(
+            first,
+            delta=delta_screener.push(first.delta),
+            reasoning_delta=reasoning_screener.push(first.reasoning_delta),
+        )
+
+        def _iter_screened() -> Iterator[CompletionChunk]:
+            for chunk in rest:
+                yield replace(
+                    chunk,
+                    delta=delta_screener.push(chunk.delta),
+                    reasoning_delta=reasoning_screener.push(chunk.reasoning_delta),
+                )
+            tail_delta = delta_screener.flush()
+            tail_reasoning = reasoning_screener.flush()
+            if tail_delta or tail_reasoning:
+                yield CompletionChunk(delta=tail_delta, reasoning_delta=tail_reasoning)
+
+        return screened_first, _iter_screened()
 
     def _note_failover(self, provider: str, credential_id: str, kind: str) -> None:
         self.failovers.append({"provider": provider, "failed_credential_id": credential_id, "reason": kind,

@@ -16,6 +16,9 @@ x-api-env: &api-env
   LOOM_PROJECTS_MOUNT: /projects
   # The container manager reaches Docker only through loom-docker-proxy, never through the raw socket.
   LOOM_DOCKER_HOST: tcp://loom-docker-proxy:2375
+  LOOM_DOCKER_TLS_CA: ${LOOM_DOCKER_TLS_CA:-}
+  LOOM_DOCKER_TLS_CERT: ${LOOM_DOCKER_TLS_CERT:-}
+  LOOM_DOCKER_TLS_KEY: ${LOOM_DOCKER_TLS_KEY:-}
   # Signs the egress tokens that loom-api issues and loom-egress-proxy checks. Falls back to the runner token.
   LOOM_EGRESS_SECRET: ${LOOM_EGRESS_SECRET:-}
   # Sandbox dispatch (task 7.8): the harness image, and the MCP endpoint handed to each sandbox.
@@ -41,6 +44,9 @@ services:
     environment:
       CETUSGUARD_BACKEND_ADDR: "unix:///var/run/docker.sock"
       CETUSGUARD_FRONTEND_ADDR: "tcp://:2375"
+      CETUSGUARD_FRONTEND_TLS_CACERT: ${LOOM_DOCKER_TLS_CA:-}
+      CETUSGUARD_FRONTEND_TLS_CERT: ${LOOM_DOCKER_PROXY_TLS_CERT:-}
+      CETUSGUARD_FRONTEND_TLS_KEY: ${LOOM_DOCKER_PROXY_TLS_KEY:-}
       CETUSGUARD_RULES: |
         ! Ping, version, and container events
         GET,HEAD %API_PREFIX_PING%
@@ -74,6 +80,7 @@ services:
         POST (?:/v[0-9.]+)?/volumes/create(?:\?.*)?
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ${LOOM_DOCKER_TLS_DIR:-./config/tls}:/tls:ro
     networks:
       - loom_docker_api
     restart: unless-stopped
@@ -116,6 +123,7 @@ services:
     environment: *api-env
     volumes:
       - ./config:/app/config:ro
+      - ${LOOM_DOCKER_TLS_DIR:-./config/tls}:/tls:ro
       - ${LOOM_HOST_PROJECTS_DIR:-${CONDUCTOR_HOST_PROJECTS_DIR:-./backups}}:/projects:ro
       - loom_workspaces:/workspaces
     networks:
@@ -150,6 +158,7 @@ services:
       - loom_docker_api
     volumes:
       - ./config:/app/config:ro
+      - ${LOOM_DOCKER_TLS_DIR:-./config/tls}:/tls:ro
       - ${LOOM_HOST_PROJECTS_DIR:-${CONDUCTOR_HOST_PROJECTS_DIR:-./backups}}:/projects:ro
       # Read and write: the dispatcher creates task worktrees and commits their changes, and the container
       # watch measures worktree size against the profile disk limit. Sandboxes mount only their own subpath.

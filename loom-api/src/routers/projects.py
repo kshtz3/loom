@@ -67,6 +67,23 @@ class BrowseWorkspacesOut(BaseModel):
     workspaces: list[WorkspaceCandidateOut]
 
 
+class ProjectReadinessOut(BaseModel):
+    """Checklist of project workspace, credential pool, sandbox agent, and autonomy readiness."""
+
+    project_id: str
+    ready: bool
+    workspace_ready: bool
+    git_ready: bool
+    pool_ready: bool
+    pool_credentials: int
+    sandbox_ready: bool
+    sandbox_agents: int
+    autonomy_ready: bool
+    autonomy_mode: str
+    kill_switch_open: bool
+    missing: list[str]
+
+
 def _actor(request: Request) -> str:
     return getattr(request.state, "user_id", None) or "operator"
 
@@ -296,3 +313,13 @@ def delete_project(project_id: str, request: Request, response: Response, db: Se
 @router.get("/{project_id}/context", summary="Build the agent context of a project")
 def project_context(project_id: str, db: Session = Depends(get_db)) -> dict:
     return context.build(projects.get(db, project_id))
+
+
+@router.get(
+    "/{project_id}/readiness",
+    response_model=ProjectReadinessOut,
+    summary="Report workspace clone, credential pool, sandbox agent, and autonomy readiness",
+)
+def project_readiness(project_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Return a structured readiness checklist for dispatching autonomous sandbox work."""
+    return projects.readiness(db, project_id)

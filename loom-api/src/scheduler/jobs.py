@@ -39,7 +39,10 @@ def run_dispatcher() -> str:
 
 def run_watchdog() -> str:
     with session_scope() as db:
-        return watchdog.sweep(db)
+        summary = watchdog.sweep(db)
+        if "stale_sandboxes=0" not in summary or "idle_reset=0" not in summary:
+            logger.info("watchdog recovery: %s", summary)
+        return summary
 
 
 def run_monitor() -> str:

@@ -87,6 +87,8 @@ class Settings(BaseSettings):
     session_idle_minutes: int = 30
     session_absolute_hours: int = 12
     bootstrap_admin_email: str = "admin@loom.local"
+    # Permit Vite dev server origins (localhost:5173 and 127.0.0.1:5173) in CORS.
+    dev_cors_enabled: bool = False
     # Read only by maintenance.reset_owner. Leave unset in normal operation.
     owner_new_password: str = ""
 

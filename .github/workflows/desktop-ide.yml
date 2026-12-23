@@ -34,3 +34,9 @@ jobs:
       - name: Check Rust Tauri backend
         working-directory: loom-desktop/src-tauri
         run: cargo check --locked || cargo check
+      - name: Run Rust unit and security tests
+        working-directory: loom-desktop/src-tauri
+        run: cargo test --locked || cargo test
+      - name: Build release binary with embedded AIDE UI
+        working-directory: loom-desktop/src-tauri
+        run: cargo build --release --features custom-protocol --locked || cargo build --release --features custom-protocol

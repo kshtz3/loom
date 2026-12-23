@@ -8,7 +8,7 @@ This document records the REST, multiplexed SSE, and Tauri v2 Desktop IPC contra
 
 - Every `/api/*` JSON response uses the standard envelope or typed Pydantic `response_model`.
 - Operator sessions authenticate via `Authorization: Bearer <session_token>` (`POST /api/auth/login`).
-- In `loom-desktop` (Tauri v2), long-lived operator tokens stay inside Rust OS `keyring` (`dev.loom.desktop`) and are injected by Rust-proxied `api_fetch` / `api_sse_subscribe` commands (never exposed to WebView `localStorage`).
+- In `loom-desktop` (Tauri v2), long-lived operator tokens stay inside Rust OS `keyring` (`dev.aide.desktop`) and are injected by Rust-proxied `api_fetch` / `api_sse_subscribe` commands (never exposed to WebView `localStorage`).
 
 ## 2. Frozen Wave 1.5 M22 Contracts
 
@@ -24,6 +24,12 @@ This document records the REST, multiplexed SSE, and Tauri v2 Desktop IPC contra
   - `GET /api/threads/{thread_id}/messages`, `POST /api/threads/{thread_id}/messages`
 - **Project Git Clone / Workspace Init:**
   - `POST /api/projects/{project_id}/git/clone`
+- **AIDE Intelligence, Wiki Cache, Ledger & Topology (BRD_AIDE):**
+  - `GET /api/projects/{project_id}/files/map` (Atlas parallel workspace index + symbol RepoMap cached in Valkey)
+  - `GET /api/projects/{project_id}/wiki`, `POST /api/projects/{project_id}/wiki/query`, `POST /api/projects/{project_id}/wiki/audit` (Karpathy 3-layer wiki + Postgres/Valkey hot cache)
+  - `GET /api/projects/{project_id}/ledger`, `POST /api/projects/{project_id}/ledger/verify` (`verify/ledger.tsv` proof state + staleness invalidation + 4-gate summary)
+  - `GET /api/projects/{project_id}/topology` (Live agent topology snapshot for animated `@xyflow/react` dashboard)
+  - `POST /api/orchestrator/dispatch` (Immediate task dispatch + status ping across sandbox & MCP agents)
 
 ### 2.2 Multiplexed SSE Contract (`/api/v1/events`)
 - Single persistent SSE stream per desktop/browser session (`HTTP/1.1` safe under Uvicorn 6-connection cap), backed by Valkey (`loom-redis`).
@@ -36,7 +42,8 @@ This document records the REST, multiplexed SSE, and Tauri v2 Desktop IPC contra
 - `pty_write(session_id: String, data: String) -> ()`
 - `pty_resize(session_id: String, cols: u16, rows: u16) -> ()`
 - `pty_close(session_id: String) -> ()`
-- `launch_admin_terminal(cwd?: String) -> ElevationResult` (native Rust confirmation dialog + detached/helper OS elevation + fail-closed `POST /api/audit/desktop-event`)
+- `launch_admin_terminal(cwd?: String, confirmed: bool) -> ElevationResult` (native Rust confirmation check + detached/helper OS elevation + fail-closed `POST /api/audit/desktop-event`)
+- `atlas_scan_workspace(root: String, max_entries?: usize) -> AtlasScanResult` (parallel gitignore-aware Rust indexer)
 - `api_fetch(method: String, path: String, body?: String) -> ApiProxyResponse`
 - `api_sse_subscribe(path: String, last_event_id?: String, on_event: Channel<SseFrame>) -> String`
 - `api_sse_close(subscription_id: String) -> ()`

@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from config import settings
@@ -26,6 +27,25 @@ from services import events
 configure_logging("loom-api")
 models.register_all_tables()
 logger = logging.getLogger("loom")
+
+TAURI_CORS_ORIGINS: tuple[str, ...] = (
+    "tauri://localhost",
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+)
+DEV_CORS_ORIGINS: tuple[str, ...] = (
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+)
+
+
+def allowed_cors_origins(*, dev_cors_enabled: bool | None = None) -> list[str]:
+    """Return allowed CORS origins for Tauri production and optional Vite dev server."""
+    include_dev = settings.dev_cors_enabled if dev_cors_enabled is None else dev_cors_enabled
+    origins = list(TAURI_CORS_ORIGINS)
+    if include_dev:
+        origins.extend(DEV_CORS_ORIGINS)
+    return origins
 
 
 def _bootstrap_operator() -> None:
@@ -60,6 +80,13 @@ def create_app() -> FastAPI:
     app.add_middleware(RbacMiddleware)
     app.add_middleware(RequestIdMiddleware)
     app.add_middleware(ObservabilityMiddleware)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=allowed_cors_origins(),
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
     register_error_handlers(app)
 
     for module in _router_modules():

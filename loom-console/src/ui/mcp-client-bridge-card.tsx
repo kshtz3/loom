@@ -18,12 +18,12 @@ const CLIENT_GUIDES: ClientGuide[] = [
     id: "antigravity",
     label: "Antigravity",
     configPath: "~/.gemini/config/mcp_config.json",
-    note: "Streamable HTTP MCP connection for Google Antigravity IDE & agents.",
+    note: "Streamable HTTP MCP connection for Google Antigravity agents connected to AIDE.",
     buildSnippet: (mcpUrl, token) =>
       JSON.stringify(
         {
           mcpServers: {
-            "loom-mcp": {
+            "aide-mcp": {
               serverUrl: mcpUrl,
               headers: { Authorization: `Bearer ${token}` },
               timeoutSeconds: 300,
@@ -44,7 +44,7 @@ const CLIENT_GUIDES: ClientGuide[] = [
       JSON.stringify(
         {
           mcpServers: {
-            "loom-mcp": {
+            "aide-mcp": {
               url: mcpUrl,
               transport: "streamable-http",
               headers: { Authorization: `Bearer ${token}` },
@@ -60,12 +60,12 @@ const CLIENT_GUIDES: ClientGuide[] = [
     id: "vscode",
     label: "VS Code / Cline",
     configPath: "cline_mcp_settings.json / .vscode/mcp.json",
-    note: "Connects VS Code Copilot or Cline extension agents to Loom over Streamable HTTP.",
+    note: "Connects VS Code or Cline agents to AIDE MCP Bridge over Streamable HTTP.",
     buildSnippet: (mcpUrl, token) =>
       JSON.stringify(
         {
           mcpServers: {
-            "loom-mcp": {
+            "aide-mcp": {
               url: mcpUrl,
               type: "streamableHttp",
               headers: { Authorization: `Bearer ${token}` },
@@ -81,12 +81,12 @@ const CLIENT_GUIDES: ClientGuide[] = [
     id: "cursor",
     label: "Cursor",
     configPath: ".cursor/mcp.json",
-    note: "Project-scoped Cursor MCP server registration.",
+    note: "Project-scoped Cursor registration for the AIDE MCP Bridge.",
     buildSnippet: (mcpUrl, token) =>
       JSON.stringify(
         {
           mcpServers: {
-            "loom-mcp": {
+            "aide-mcp": {
               url: mcpUrl,
               headers: { Authorization: `Bearer ${token}` },
             },
@@ -100,9 +100,9 @@ const CLIENT_GUIDES: ClientGuide[] = [
     id: "claude",
     label: "Claude Code",
     configPath: "Terminal CLI command",
-    note: "Register Loom Streamable HTTP MCP in Claude Code CLI.",
+    note: "Register the AIDE Streamable HTTP MCP server in Claude Code CLI.",
     buildSnippet: (mcpUrl, token) =>
-      `claude mcp add --transport http loom-mcp ${mcpUrl} --header "Authorization: Bearer ${token}"`,
+      `claude mcp add --transport http aide-mcp ${mcpUrl} --header "Authorization: Bearer ${token}"`,
   },
 ];
 
@@ -110,23 +110,23 @@ export function McpClientBridgeCard({ activeToken }: { activeToken?: string | nu
   const [clientId, setClientId] = useState<ClientId>("antigravity");
   const mcpUrl =
     typeof window !== "undefined"
-      ? `${window.location.protocol}//${window.location.hostname}:7063/mcp/`
-      : "http://localhost:7063/mcp/";
+      ? `${window.location.protocol}//${window.location.hostname}:7061/mcp/`
+      : "http://localhost:7061/mcp/";
   const tokenValue = activeToken || "${LOOM_MCP_API_KEY}";
   const guide = CLIENT_GUIDES.find((g) => g.id === clientId) || CLIENT_GUIDES[0];
   const snippet = guide.buildSnippet(mcpUrl, tokenValue);
 
   const copySnippet = () => {
     void navigator.clipboard?.writeText(snippet).then(
-      () => pushToast(`Copied ${guide.label} MCP config`, "good"),
+      () => pushToast(`Copied ${guide.label} AIDE MCP config`, "good"),
       () => pushToast("Copy from snippet box below", "info"),
     );
   };
 
   return (
     <Card
-      title="Connect External IDEs &amp; AI Agents (MCP Bridge)"
-      sub="Incorporate VS Code, Kiro, Antigravity, Cline, Cursor, or Claude Code agents with Loom over Streamable HTTP"
+      title="AIDE MCP Bridge"
+      sub="Connect external AI agents and clients to AIDE over Streamable HTTP (port 7061)"
       actions={
         <button type="button" className="btn small" onClick={copySnippet}>
           <Copy size={13} /> Copy {guide.label} Config
@@ -134,7 +134,7 @@ export function McpClientBridgeCard({ activeToken }: { activeToken?: string | nu
       }
     >
       <div className="stack">
-        <div className="tabs" role="tablist" aria-label="External IDE MCP clients">
+        <div className="tabs" role="tablist" aria-label="AIDE MCP client guides">
           {CLIENT_GUIDES.map((item) => (
             <button
               key={item.id}

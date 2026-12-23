@@ -1,11 +1,25 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Bot, FileCode2, FolderOpen, GitCompare, Terminal as TermIcon } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowUp,
+  BookOpen,
+  Bot,
+  FileCode2,
+  FolderOpen,
+  GitCompare,
+  ListChecks,
+  Network,
+  Terminal as TermIcon,
+} from "lucide-react";
 import { api } from "../core/api-client.ts";
 import { pushToast, setProjectId, useConsoleStore } from "../core/store.ts";
 import { navigate } from "../routes.ts";
-import { Badge, EmptyState, LoadingState } from "../ui/shared.tsx";
-import { SearchableSelect } from "../ui/searchable-select.tsx";
 import { ChatPanel } from "../ui/chat-panel.tsx";
+import { MonacoCodePane, MonacoDiffPane } from "../ui/monaco-code-pane.tsx";
+import { SearchableSelect } from "../ui/searchable-select.tsx";
+import { Badge, EmptyState, LoadingState } from "../ui/shared.tsx";
+import { AtlasExplorerPane } from "../workbench/atlas-explorer-pane.tsx";
+import { IdeLedgerPanel, IdeWikiPanel } from "./ide-knowledge-panels.tsx";
 
 interface TaskRow {
   id: string;
@@ -56,21 +70,63 @@ function normalizeConflicts(raw: unknown): ConflictEntry[] {
     .filter((entry): entry is ConflictEntry => entry !== null && entry.path.length > 0);
 }
 
+function splitUnifiedDiff(diffText: string): { original: string; modified: string } {
+  if (!diffText.trim()) {
+    return { original: "", modified: "No uncommitted diff in active worktree." };
+  }
+  const origLines: string[] = [];
+  const modLines: string[] = [];
+  for (const line of diffText.split("\n")) {
+    if (line.startsWith("---") || line.startsWith("+++") || line.startsWith("@@") || line.startsWith("diff ")) {
+      continue;
+    }
+    if (line.startsWith("-")) {
+      origLines.push(line.slice(1));
+    } else if (line.startsWith("+")) {
+      modLines.push(line.slice(1));
+    } else {
+      const clean = line.startsWith(" ") ? line.slice(1) : line;
+      origLines.push(clean);
+      modLines.push(clean);
+    }
+  }
+  return { original: origLines.join("\n"), modified: modLines.join("\n") };
+}
+
+function parentDirPath(current: string): string {
+  const clean = current.replace(/\/+$/, "");
+  if (!clean || clean === ".") return ".";
+  const idx = clean.lastIndexOf("/");
+  return idx <= 0 ? "." : clean.slice(0, idx);
+}
+
 export function IdeWorkbenchView() {
   const { projectId, projects } = useConsoleStore();
   const activeProject = projects.find((p) => p.id === projectId) || projects[0] || null;
   const [tasks, setTasks] = useState<TaskRow[]>([]);
   const [agents, setAgents] = useState<AgentRow[]>([]);
   const [files, setFiles] = useState<FileEntry[]>([]);
+  const [currentDir, setCurrentDir] = useState(".");
+  const [explorerMode, setExplorerMode] = useState<"files" | "atlas">("files");
   const [diffText, setDiffText] = useState("");
   const [conflicts, setConflicts] = useState<ConflictEntry[]>([]);
   const [resolvingPath, setResolvingPath] = useState<string | null>(null);
-  const [centerTab, setCenterTab] = useState<"editor" | "diff" | "conflicts">("editor");
+  const [centerTab, setCenterTab] = useState<"editor" | "diff" | "conflicts" | "wiki" | "ledger">("editor");
   const [bottomTab, setBottomTab] = useState<"terminal" | "tests" | "problems">("terminal");
   const [rightTab, setRightTab] = useState<"agents" | "chat">("agents");
   const [selectedFile, setSelectedFile] = useState("");
   const [editorText, setEditorText] = useState("// Select a file from Explorer to inspect (read-only).\n");
   const [loading, setLoading] = useState(true);
+
+  const loadDirectory = useCallback(async (pid: string, dirPath: string) => {
+    const fl = await api
+      .get<{ entries?: FileEntry[] }>(`/api/projects/${pid}/files?path=${encodeURIComponent(dirPath)}`)
+      .catch(() => ({ entries: [] }));
+    if (Array.isArray(fl?.entries)) {
+      setFiles(fl.entries);
+      setCurrentDir(dirPath);
+    }
+  }, []);
 
   const loadWorkspace = useCallback(async () => {
     if (!activeProject) {
@@ -90,6 +146,7 @@ export function IdeWorkbenchView() {
       setTasks(Array.isArray(tk) ? tk : []);
       setAgents(Array.isArray(ag) ? ag : []);
       setFiles(Array.isArray(fl?.entries) ? fl.entries : []);
+      setCurrentDir(".");
       setDiffText(df?.diff || "");
       setConflicts(normalizeConflicts(cf));
     } finally {
@@ -101,11 +158,11 @@ export function IdeWorkbenchView() {
     if (!activeProject) return;
     const pid = encodeURIComponent(activeProject.id);
     if (entry.is_dir) {
-      const fl = await api.get<{ entries?: FileEntry[] }>(`/api/projects/${pid}/files?path=${encodeURIComponent(entry.path)}`).catch(() => ({ entries: [] }));
-      if (Array.isArray(fl?.entries)) setFiles(fl.entries);
+      await loadDirectory(pid, entry.path);
       return;
     }
     setSelectedFile(entry.path);
+    setCenterTab("editor");
     try {
       const res = await api.get<{ content?: string }>(`/api/projects/${pid}/files/content?path=${encodeURIComponent(entry.path)}`);
       setEditorText(res?.content ?? "");
@@ -143,7 +200,7 @@ export function IdeWorkbenchView() {
         <h1>Workspace IDE</h1>
         <EmptyState
           title="No workspace selected or created"
-          how="Create a project first so Loom can mount its repository and worktrees."
+          how="Create a project first so AIDE can mount its repository and worktrees."
         />
         <div className="row">
           <button className="btn primary" type="button" onClick={() => navigate("/projects")}>
@@ -154,7 +211,7 @@ export function IdeWorkbenchView() {
     );
   }
 
-  const diffLines = diffText ? diffText.split("\n") : ["No uncommitted diff in active worktree."];
+  const parsedDiff = splitUnifiedDiff(diffText);
 
   return (
     <div className="stack">
@@ -181,26 +238,57 @@ export function IdeWorkbenchView() {
       <div className="ide-shell">
         <section className="ide-pane" aria-label="File Explorer">
           <div className="ide-pane-head">
-            <strong>Explorer</strong>
+            <div className="tabs">
+              <button
+                type="button"
+                className={explorerMode === "files" ? "active" : ""}
+                onClick={() => setExplorerMode("files")}
+              >
+                Files
+              </button>
+              <button
+                type="button"
+                className={explorerMode === "atlas" ? "active" : ""}
+                onClick={() => setExplorerMode("atlas")}
+              >
+                <Network size={12} /> Atlas Map
+              </button>
+            </div>
             <Badge tone="violet">Worktree</Badge>
           </div>
-          <div className="ide-tree">
-            {files.length === 0 ? (
-              <EmptyState title="No files mounted" how="Mount repository under /projects or sync .code-workspace." />
-            ) : (
-              files.map((f) => (
+          {explorerMode === "atlas" ? (
+            <div className="ide-tree">
+              <AtlasExplorerPane projectId={activeProject.id} rootPath={activeProject.root_path} />
+            </div>
+          ) : (
+            <div className="ide-tree">
+              {currentDir !== "." ? (
                 <button
-                  key={f.path}
                   type="button"
-                  className={`tree-row ${selectedFile === f.path ? "active" : ""}`}
-                  onClick={() => openFile(f)}
+                  className="tree-row"
+                  onClick={() => void loadDirectory(encodeURIComponent(activeProject.id), parentDirPath(currentDir))}
                 >
-                  <FileCode2 size={14} />
-                  <span>{f.is_dir ? `${f.name}/` : f.name}</span>
+                  <ArrowUp size={13} />
+                  <span>.. ({currentDir})</span>
                 </button>
-              ))
-            )}
-          </div>
+              ) : null}
+              {files.length === 0 ? (
+                <EmptyState title="No files mounted" how="Mount repository under /projects or sync .code-workspace." />
+              ) : (
+                files.map((f) => (
+                  <button
+                    key={f.path}
+                    type="button"
+                    className={`tree-row ${selectedFile === f.path ? "active" : ""}`}
+                    onClick={() => void openFile(f)}
+                  >
+                    <FileCode2 size={14} />
+                    <span>{f.is_dir ? `${f.name}/` : f.name}</span>
+                  </button>
+                ))
+              )}
+            </div>
+          )}
         </section>
 
         <section className="ide-pane" aria-label="Editor and Terminal">
@@ -227,26 +315,47 @@ export function IdeWorkbenchView() {
               >
                 <AlertTriangle size={13} /> Conflicts ({conflicts.length})
               </button>
+              <button
+                type="button"
+                className={centerTab === "wiki" ? "active" : ""}
+                onClick={() => setCenterTab("wiki")}
+              >
+                <BookOpen size={13} /> Wiki &amp; Cache
+              </button>
+              <button
+                type="button"
+                className={centerTab === "ledger" ? "active" : ""}
+                onClick={() => setCenterTab("ledger")}
+              >
+                <ListChecks size={13} /> Proof Ledger
+              </button>
             </div>
             <Badge tone="muted">Read-only</Badge>
           </div>
 
           {centerTab === "editor" ? (
-            <pre className="ide-editor" aria-label="Read-only file preview">
-              {editorText}
-            </pre>
-          ) : centerTab === "diff" ? (
-            <div className="ide-editor">
-              {diffLines.map((line, i) => (
-                <div
-                  key={i}
-                  className={`diff-line ${line.startsWith("+") ? "add" : line.startsWith("-") ? "del" : ""}`}
-                >
-                  <span className="diff-ln">{i + 1}</span>
-                  <span>{line}</span>
-                </div>
-              ))}
+            <div className="ide-editor" aria-label="Read-only file preview">
+              <MonacoCodePane
+                path={selectedFile || "preview.ts"}
+                value={editorText}
+                readOnly
+                height="380px"
+              />
             </div>
+          ) : centerTab === "diff" ? (
+            <div className="ide-editor" aria-label="Read-only diff preview">
+              <MonacoDiffPane
+                path={selectedFile || "workspace.diff"}
+                original={parsedDiff.original}
+                modified={parsedDiff.modified}
+                readOnly
+                height="380px"
+              />
+            </div>
+          ) : centerTab === "wiki" ? (
+            <IdeWikiPanel projectId={activeProject.id} />
+          ) : centerTab === "ledger" ? (
+            <IdeLedgerPanel projectId={activeProject.id} />
           ) : (
             <div className="ide-tree" aria-label="Git merge conflicts">
               {conflicts.length === 0 ? (
@@ -261,28 +370,13 @@ export function IdeWorkbenchView() {
                         {conflict.status ? <div className="meta">{conflict.status}</div> : null}
                       </div>
                       <div className="row">
-                        <button
-                          className="btn small"
-                          type="button"
-                          disabled={busy}
-                          onClick={() => resolveConflict(conflict.path, "ours")}
-                        >
+                        <button className="btn small" type="button" disabled={busy} onClick={() => void resolveConflict(conflict.path, "ours")}>
                           Accept Ours
                         </button>
-                        <button
-                          className="btn small"
-                          type="button"
-                          disabled={busy}
-                          onClick={() => resolveConflict(conflict.path, "theirs")}
-                        >
+                        <button className="btn small" type="button" disabled={busy} onClick={() => void resolveConflict(conflict.path, "theirs")}>
                           Accept Theirs
                         </button>
-                        <button
-                          className="btn small primary"
-                          type="button"
-                          disabled={busy}
-                          onClick={() => resolveConflict(conflict.path, "both")}
-                        >
+                        <button className="btn small primary" type="button" disabled={busy} onClick={() => void resolveConflict(conflict.path, "both")}>
                           Accept Both
                         </button>
                       </div>
@@ -296,34 +390,22 @@ export function IdeWorkbenchView() {
           <div className="ide-bottom">
             <div className="ide-pane-head">
               <div className="tabs">
-                <button
-                  type="button"
-                  className={bottomTab === "terminal" ? "active" : ""}
-                  onClick={() => setBottomTab("terminal")}
-                >
+                <button type="button" className={bottomTab === "terminal" ? "active" : ""} onClick={() => setBottomTab("terminal")}>
                   <TermIcon size={13} /> Terminal
                 </button>
-                <button
-                  type="button"
-                  className={bottomTab === "tests" ? "active" : ""}
-                  onClick={() => setBottomTab("tests")}
-                >
+                <button type="button" className={bottomTab === "tests" ? "active" : ""} onClick={() => setBottomTab("tests")}>
                   Tests
                 </button>
-                <button
-                  type="button"
-                  className={bottomTab === "problems" ? "active" : ""}
-                  onClick={() => setBottomTab("problems")}
-                >
+                <button type="button" className={bottomTab === "problems" ? "active" : ""} onClick={() => setBottomTab("problems")}>
                   Problems &amp; Sonar
                 </button>
               </div>
             </div>
             <div className="ide-terminal">
               {bottomTab === "terminal"
-                ? `$ loom workspace: ${activeProject.id}\nReady for sandboxed command execution.`
+                ? `$ aide workspace: ${activeProject.id}\nReady for sandboxed command execution.`
                 : bottomTab === "tests"
-                ? "Run tests from the Tests view or via MCP tests.run."
+                ? "Run tests from the Tests view or via aide-mcp tests.run."
                 : "0 hygiene/Sonar blockers detected in active buffer."}
             </div>
           </div>
@@ -332,18 +414,10 @@ export function IdeWorkbenchView() {
         <section className="ide-pane" aria-label="Parallel Agents and PM">
           <div className="ide-pane-head">
             <div className="tabs">
-              <button
-                type="button"
-                className={rightTab === "agents" ? "active" : ""}
-                onClick={() => setRightTab("agents")}
-              >
+              <button type="button" className={rightTab === "agents" ? "active" : ""} onClick={() => setRightTab("agents")}>
                 <Bot size={13} /> Agents ({agents.length})
               </button>
-              <button
-                type="button"
-                className={rightTab === "chat" ? "active" : ""}
-                onClick={() => setRightTab("chat")}
-              >
+              <button type="button" className={rightTab === "chat" ? "active" : ""} onClick={() => setRightTab("chat")}>
                 PM Chat
               </button>
             </div>

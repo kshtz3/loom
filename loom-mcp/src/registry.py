@@ -17,6 +17,7 @@ from lib.errors import (
     tool_error,
     tool_success,
 )
+from lib.pinning import ensure_no_hidden_control_chars
 from lib.scope import bind_execution_context, resolve_scoped_args
 from lib.spec import RISK_LEVELS, TOOL_GROUPS, ToolSpec
 from lib.telemetry import execute_tool_span
@@ -31,14 +32,17 @@ from tasks.tools import GROUP_TOOLS as TASKS_TOOLS
 def _validate_spec(spec: ToolSpec) -> None:
     if not isinstance(spec.name, str) or not spec.name.strip():
         raise ValidationFailed("Tool name must be a non-empty string", field="name")
+    ensure_no_hidden_control_chars(spec.name, field="name")
     if spec.group not in TOOL_GROUPS:
         raise ValidationFailed(f"Unknown tool group: {spec.group}", field="group")
     if spec.risk_class not in RISK_LEVELS:
         raise ValidationFailed(f"Invalid risk_class: {spec.risk_class}", field="risk_class")
     if not isinstance(spec.description, str) or not spec.description.strip():
         raise ValidationFailed(f"Tool '{spec.name}' must have a description", field="description")
+    ensure_no_hidden_control_chars(spec.description, field="description")
     if not isinstance(spec.input_schema, dict) or not spec.input_schema:
         raise ValidationFailed(f"Tool '{spec.name}' must have a JSON schema", field="input_schema")
+    ensure_no_hidden_control_chars(spec.input_schema, field="input_schema")
 
 
 def register_tool(spec: ToolSpec, registry: dict[str, ToolSpec] | None = None) -> ToolSpec:

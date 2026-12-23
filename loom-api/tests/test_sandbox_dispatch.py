@@ -311,6 +311,9 @@ def test_legacy_host_runner_is_off_by_default_and_needs_an_explicit_opt_in(world
         run = runs.create(db, task, "implement", run_agent, "prompt")
         db.commit()
         assert runs.claim(db, RunnerClaim(runner_id="runner-x")) == []
+        # With legacy runner disabled, only independent loom_agent reviewers are eligible.
+        assert lifecycle._reviewer(db, task).id == world["agent"]
+        task.assigned_agent_id = world["agent"]
         assert lifecycle._reviewer(db, task) is None
         monkeypatch.setattr(settings, "legacy_host_runner_enabled", True)
         assert lifecycle._reviewer(db, task).id == run_agent.id

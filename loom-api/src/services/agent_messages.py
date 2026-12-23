@@ -219,18 +219,35 @@ def send_agent_message(
     )
     db.add(row)
     db.flush()
-    events.signal(
+    events.emit(
         db,
-        "agent_message.new",
+        "agent_message",
         {
             "id": row.id,
             "project_id": project_id,
             "task_id": task_id,
             "mission_id": mission_id,
             "message_type": message_type,
+            "sender_agent_id": sender_agent_id,
             "recipient_agent_id": recipient_agent_id,
         },
+        event_type="agent_message.new",
+        project_id=project_id,
     )
+    if message_type == "handoff":
+        events.emit(
+            db,
+            "topology_flow",
+            {
+                "project_id": project_id,
+                "source": sender_agent_id,
+                "target": recipient_agent_id or "swarm",
+                "message_type": message_type,
+                "status": row.status,
+            },
+            event_type="topology_flow.handoff",
+            project_id=project_id,
+        )
     db.commit()
     db.refresh(row)
     return agent_message_json(row)
@@ -267,6 +284,18 @@ def ack_agent_message(db: Session, message_id: str) -> dict[str, Any]:
     if row.acked_at is None:
         row.status = "acknowledged"
         row.acked_at = utcnow()
+        events.emit(
+            db,
+            "agent_message",
+            {
+                "id": row.id,
+                "project_id": row.project_id,
+                "message_type": row.message_type,
+                "status": row.status,
+            },
+            event_type="agent_message.acked",
+            project_id=row.project_id,
+        )
         db.commit()
         db.refresh(row)
     return agent_message_json(row)

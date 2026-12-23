@@ -2,6 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Command } from "lucide-react";
 import { ROUTES, navigate } from "../routes.ts";
 import { THEME_OPTIONS, setProjectId, setState, setTheme, useConsoleStore } from "../core/store.ts";
+import {
+  selectActivitySection,
+  setBottomTab,
+  setRightTab,
+  toggleBottomPanel,
+  toggleRightPanel,
+} from "../core/workbench-store.ts";
 import { Modal, focusOnMount } from "../ui/shared.tsx";
 
 interface PaletteEntry {
@@ -62,7 +69,15 @@ export function CommandPalette() {
       keywords: `theme color ${t.id} ${t.label}`,
       run: () => setTheme(t.id),
     }));
-    return [...routeItems, ...projectItems, ...themeItems];
+    const workbenchItems: PaletteEntry[] = [
+      { id: "wb:explorer", label: "Open Atlas Explorer", meta: "Left sidebar", keywords: "atlas files explorer tree", run: () => selectActivitySection("explorer") },
+      { id: "wb:topology", label: "Open Animated Topology", meta: "Right AI dock", keywords: "topology graph flow xyflow", run: () => setRightTab("topology", true) },
+      { id: "wb:threads", label: "Open Agent Group Threads", meta: "Right AI dock", keywords: "threads social feed discussion", run: () => setRightTab("threads", true) },
+      { id: "wb:ledger", label: "Open Proof Ledger Drawer", meta: "Bottom drawer", keywords: "ledger verify proofs tsv", run: () => setBottomTab("ledger", true) },
+      { id: "wb:bottom", label: "Toggle Bottom Drawer", meta: "PTY & Logs", keywords: "toggle bottom drawer pty terminal", run: () => toggleBottomPanel() },
+      { id: "wb:right", label: "Toggle Right AI Dock", meta: "AIDE Orchestrator", keywords: "toggle right dock chat voice", run: () => toggleRightPanel() },
+    ];
+    return [...routeItems, ...projectItems, ...themeItems, ...workbenchItems];
   }, [projects, theme]);
 
   const filtered = useMemo(() => {
@@ -80,7 +95,7 @@ export function CommandPalette() {
   };
 
   return (
-    <Modal title="Command Palette" onClose={() => setState({ paletteOpen: false })}>
+    <Modal title="AIDE Command Palette" onClose={() => setState({ paletteOpen: false })}>
       <div className="cmd-palette">
         <div className="field">
           <input

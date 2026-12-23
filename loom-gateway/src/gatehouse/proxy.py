@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from urllib.parse import urljoin, urlparse
 
@@ -10,7 +10,7 @@ import httpx
 from loom_common.errors import LoomError
 
 from gatehouse.caller import DEFAULT_ALLOWED_CIDRS, VerifiedCaller, verify_caller
-from gatehouse.screening import ScreeningResult, screen_response_body
+from gatehouse.screening import ScreeningResult, StreamScreener, screen_response_body
 
 logger = logging.getLogger("loom.gateway.gatehouse")
 
@@ -22,6 +22,8 @@ SENSITIVE_REDIRECT_HEADERS: frozenset[str] = frozenset({
     "proxy-authorization",
     "cookie",
 })
+
+SENSITIVE_RESPONSE_HEADERS: frozenset[str] = SENSITIVE_REDIRECT_HEADERS | frozenset({"set-cookie"})
 
 REDIRECT_STATUSES: frozenset[int] = frozenset({301, 302, 303, 307, 308})
 
@@ -104,6 +106,20 @@ class GatehouseResponse:
     text: str
     screening: ScreeningResult
     caller: VerifiedCaller
+
+
+@dataclass
+class GatehouseStreamResponse:
+    """Screened streaming outbound response returned by the Gatehouse proxy."""
+
+    status_code: int
+    headers: dict[str, str]
+    caller: VerifiedCaller
+    chunks: Iterator[str]
+
+
+def _sanitize_response_headers(headers: Mapping[str, str]) -> dict[str, str]:
+    return {k: v for k, v in headers.items() if k.lower() not in SENSITIVE_RESPONSE_HEADERS}
 
 
 def check_outbound_allowlist(
@@ -258,11 +274,83 @@ class GatehouseProxy:
                 logger.warning("gatehouse accounting hook raised %s", type(exc).__name__)
         return GatehouseResponse(
             status_code=response.status_code,
-            headers=dict(response.headers),
+            headers=_sanitize_response_headers(response.headers),
             text=screening.text,
             screening=screening,
             caller=caller,
         )
+
+    def forward_stream(self, req: GatehouseRequest) -> GatehouseStreamResponse:
+        """Execute all 7 fail-closed Gatehouse steps for a streaming outbound provider request."""
+        caller, outbound_headers, real_secret, record = self._prepare_outbound(req)
+        req_out = self._http.build_request(
+            req.method.upper(),
+            req.url,
+            headers=outbound_headers,
+            content=req.body,
+        )
+        response = self._http.send(req_out, stream=True, follow_redirects=False)
+        if response.status_code in REDIRECT_STATUSES:
+            response.close()
+            raise GatehouseBlocked("streaming redirects are blocked by Gatehouse")
+        screener = StreamScreener(secrets=(real_secret,), mode=self._screening_mode)
+
+        def _iter_screened() -> Iterator[str]:
+            try:
+                for piece in response.iter_text():
+                    emitted = screener.push(piece)
+                    if emitted:
+                        yield emitted
+                tail = screener.flush()
+                if tail:
+                    yield tail
+            finally:
+                response.close()
+                if self._accounting_hook is not None:
+                    try:
+                        self._accounting_hook(record, response.status_code)
+                    except Exception as exc:
+                        logger.warning("gatehouse accounting hook raised %s", type(exc).__name__)
+
+        return GatehouseStreamResponse(
+            status_code=response.status_code,
+            headers=_sanitize_response_headers(response.headers),
+            caller=caller,
+            chunks=_iter_screened(),
+        )
+
+    def _prepare_outbound(
+        self,
+        req: GatehouseRequest,
+    ) -> tuple[VerifiedCaller, dict[str, str], str, AuditRecord]:
+        caller = verify_caller(
+            source_ip=req.source_ip,
+            session_token=req.session_token,
+            signing_key=self._signing_key,
+            allowed_cidrs=self._allowed_cidrs,
+            expected_project_id=req.project_id,
+        )
+        check_outbound_allowlist(req.provider, req.method, req.url, self._allowlist)
+        real_secret = self._secret_resolver(req.provider, req.project_id or caller.project_id)
+        outbound_headers = swap_placeholder_headers(
+            req.headers,
+            real_secret,
+            auth_header_name=req.auth_header_name,
+            auth_scheme=req.auth_scheme,
+        )
+        record = AuditRecord(
+            provider=req.provider,
+            method=req.method.upper(),
+            url=req.url,
+            caller_subject=caller.subject,
+            project_id=req.project_id or caller.project_id,
+            agent_id=caller.agent_id,
+            source_ip=caller.source_ip,
+        )
+        if self._audit_hook is None:
+            raise GatehouseAuditError("no pre-log audit hook configured")
+        run_audit_hook(self._audit_hook, record)
+        return caller, outbound_headers, real_secret, record
 
     def _dispatch(
         self,

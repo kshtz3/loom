@@ -1,6 +1,28 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+const monacoMock = vi.hoisted(() => ({
+  loaderConfig: vi.fn(),
+  monacoObj: { editor: { create: vi.fn() }, __localBundle: true },
+}));
+
+vi.mock("monaco-editor", () => monacoMock.monacoObj);
+vi.mock("@monaco-editor/react", () => ({
+  default: ({ path, value, language }: { path?: string; value?: string; language?: string }) => (
+    <div data-testid="monaco-editor" data-path={path} data-language={language}>
+      {value}
+    </div>
+  ),
+  DiffEditor: ({ original, modified, language }: { original?: string; modified?: string; language?: string }) => (
+    <div data-testid="monaco-diff" data-language={language}>
+      <span>{original}</span>
+      <span>{modified}</span>
+    </div>
+  ),
+  loader: { config: monacoMock.loaderConfig },
+}));
+
 import { setState } from "../src/core/store.ts";
 import { AgentsView } from "../src/views/agents-view.tsx";
 import { IdeWorkbenchView } from "../src/views/ide-workbench.tsx";

@@ -1,7 +1,19 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, setUnauthorizedHandler } from "./core/api-client.ts";
-import { parseHash } from "./routes.ts";
-import { setProjectId, setState, setToken, startEventStream, stopEventStream, useConsoleStore, type ProjectSummary } from "./core/store.ts";
+import { getRouteMeta, parseHash } from "./routes.ts";
+import {
+  isAuthenticated,
+  restoreDesktopSession,
+  setProjectId,
+  setState,
+  setToken,
+  startEventStream,
+  stopEventStream,
+  useConsoleStore,
+  type ProjectSummary,
+} from "./core/store.ts";
+import { isDesktopApp } from "./core/desktop-bridge.ts";
+import { openRouteTab, updateStatusMeta } from "./core/workbench-store.ts";
 import { AppShell } from "./shell/app-shell.tsx";
 import { ApprovalsView } from "./views/approvals-view.tsx";
 import { CommandCenterView } from "./views/command-center.tsx";
@@ -24,7 +36,7 @@ import {
 } from "./views/platform-views.tsx";
 import { SettingsView } from "./views/settings-view.tsx";
 
-function renderRoute(path: string, param?: string) {
+export function renderRouteView(path: string, param?: string) {
   switch (path) {
     case "/projects":
       return <ProjectsView projectId={param} />;
@@ -67,7 +79,8 @@ function renderRoute(path: string, param?: string) {
 }
 
 export function App() {
-  const { token, projectId } = useConsoleStore();
+  const store = useConsoleStore();
+  const authed = isAuthenticated(store);
   const [route, setRoute] = useState(() => parseHash(window.location.hash));
 
   useEffect(() => {
@@ -77,41 +90,66 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (route.path === "/projects" && route.param && route.param !== projectId) {
+    const meta = getRouteMeta(route.path);
+    openRouteTab(route.path, meta.label, route.param);
+  }, [route.path, route.param]);
+
+  useEffect(() => {
+    if (route.path === "/projects" && route.param && route.param !== store.projectId) {
       setProjectId(route.param);
     }
-  }, [route.path, route.param, projectId]);
+  }, [route.path, route.param, store.projectId]);
 
   useEffect(() => {
     setUnauthorizedHandler(() => setToken(""));
+    if (isDesktopApp()) {
+      void restoreDesktopSession();
+    }
     return () => setUnauthorizedHandler(null);
   }, []);
 
   useEffect(() => {
-    if (!token) {
+    if (!authed) {
       stopEventStream();
       return;
     }
-    startEventStream(projectId || undefined);
+    startEventStream(store.projectId || undefined);
     return () => {
       stopEventStream();
     };
-  }, [token, projectId]);
+  }, [authed, store.projectId]);
 
   useEffect(() => {
-    if (!token) return;
+    if (!authed) return;
     let active = true;
     const poll = async () => {
       try {
-        const [health, projects] = await Promise.all([
+        const [health, projects, orchStatus] = await Promise.all([
           api.get<Record<string, unknown>>("/health").catch(() => null),
           api.get<ProjectSummary[]>("/api/projects").catch(() => []),
+          api.get<{
+            model?: string;
+            capacity?: {
+              sandbox_in_use?: number;
+              sandbox_free?: number;
+              sandbox_capacity?: number;
+            };
+          }>("/api/orchestrator/status").catch(() => null),
         ]);
         if (!active) return;
         setState({
           health,
           projects: Array.isArray(projects) ? projects : [],
         });
+        if (orchStatus) {
+          const cap = orchStatus.capacity;
+          updateStatusMeta({
+            activeModel: orchStatus.model || "-",
+            sandboxInUse: Number(cap?.sandbox_in_use ?? 0),
+            sandboxFree: Number(cap?.sandbox_free ?? 0),
+            sandboxCapacity: Number(cap?.sandbox_capacity ?? 0),
+          });
+        }
       } catch {
         // handled by api-client
       }
@@ -122,7 +160,16 @@ export function App() {
       active = false;
       clearInterval(id);
     };
-  }, [token]);
+  }, [authed]);
 
-  return <AppShell activePath={route.path}>{renderRoute(route.path, route.param)}</AppShell>;
+  const routeRenderer = useCallback(
+    (path: string, param?: string) => renderRouteView(path, param),
+    [],
+  );
+
+  return (
+    <AppShell activePath={route.path} renderRoute={routeRenderer}>
+      {renderRouteView(route.path, route.param)}
+    </AppShell>
+  );
 }

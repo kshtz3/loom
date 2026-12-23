@@ -252,7 +252,10 @@ def test_server_startup_and_list_tools_pin_verification(monkeypatch: pytest.Monk
         class _FakeFastMCP:
             def __init__(self, *args: Any, **kwargs: Any) -> None:
                 self._tools: list[dict[str, Any]] = []
-                self._mcp_server = types.SimpleNamespace(list_tools=lambda: (lambda fn: fn))
+                self._mcp_server = types.SimpleNamespace(
+                    list_tools=lambda: (lambda fn: fn),
+                    call_tool=lambda: (lambda fn: fn),
+                )
 
             def tool(self, *, name: str, description: str):
                 def _wrap(fn: Any) -> Any:
@@ -271,10 +274,13 @@ def test_server_startup_and_list_tools_pin_verification(monkeypatch: pytest.Monk
         mcp_mod = types.ModuleType("mcp")
         mcp_srv = types.ModuleType("mcp.server")
         mcp_fast = types.ModuleType("mcp.server.fastmcp")
+        mcp_fast_srv = types.ModuleType("mcp.server.fastmcp.server")
         mcp_fast.FastMCP = _FakeFastMCP  # type: ignore[attr-defined]
+        mcp_fast_srv._convert_to_content = lambda data: data  # type: ignore[attr-defined]
         monkeypatch.setitem(sys.modules, "mcp", mcp_mod)
         monkeypatch.setitem(sys.modules, "mcp.server", mcp_srv)
         monkeypatch.setitem(sys.modules, "mcp.server.fastmcp", mcp_fast)
+        monkeypatch.setitem(sys.modules, "mcp.server.fastmcp.server", mcp_fast_srv)
 
     sys.modules.pop("server", None)
     server = importlib.import_module("server")

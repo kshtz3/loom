@@ -1,3 +1,11 @@
+import {
+  desktopApiFetch,
+  desktopSseClose,
+  desktopSseSubscribe,
+  isDesktopApp,
+  type DesktopSseFrame,
+} from "./desktop-bridge.ts";
+
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -16,14 +24,14 @@ let onUnauthorized: UnauthorizedHandler | null = null;
 let authToken = "";
 
 export function setApiToken(token: string): void {
-  authToken = token;
+  authToken = isDesktopApp() ? "" : token;
 }
 
 export function setUnauthorizedHandler(fn: UnauthorizedHandler | null): void {
   onUnauthorized = fn;
 }
 
-function parseEnvelope(raw: unknown, status: number): unknown {
+export function parseEnvelope(raw: unknown, status: number): unknown {
   if (raw && typeof raw === "object" && "ok" in raw) {
     const env = raw as { ok: boolean; data?: unknown; error?: { message?: string; code?: string } };
     if (env.ok) return env.data;
@@ -32,7 +40,35 @@ function parseEnvelope(raw: unknown, status: number): unknown {
   return raw;
 }
 
+function handleApiResponseText<T>(status: number, ok: boolean, text: string): T {
+  if (status === 401) {
+    onUnauthorized?.();
+    throw new ApiError("Authentication required", 401, "unauthorized");
+  }
+  let parsed: unknown = null;
+  if (text) {
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      if (!ok) throw new ApiError(text, status, "http_error");
+      return text as unknown as T;
+    }
+  }
+  if (!ok) {
+    const body = parsed as { detail?: string; error?: { message?: string; code?: string } } | null;
+    const msg = body?.error?.message || body?.detail || `HTTP ${status}`;
+    throw new ApiError(msg, status, body?.error?.code || "http_error", parsed);
+  }
+  return parseEnvelope(parsed, status) as T;
+}
+
 export async function apiRequest<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
+  if (isDesktopApp()) {
+    const method = (init.method || "GET").toUpperCase();
+    const body = typeof init.body === "string" ? init.body : undefined;
+    const proxied = await desktopApiFetch(method, path, body);
+    return handleApiResponseText<T>(proxied.status, proxied.status >= 200 && proxied.status < 300, proxied.body);
+  }
   const headers = new Headers(init.headers);
   if (!headers.has("Content-Type") && init.body && typeof init.body === "string") {
     headers.set("Content-Type", "application/json");
@@ -41,26 +77,8 @@ export async function apiRequest<T = unknown>(path: string, init: RequestInit = 
     headers.set("Authorization", `Bearer ${authToken}`);
   }
   const res = await fetch(path, { ...init, headers });
-  if (res.status === 401) {
-    onUnauthorized?.();
-    throw new ApiError("Authentication required", 401, "unauthorized");
-  }
   const text = await res.text();
-  let parsed: unknown = null;
-  if (text) {
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      if (!res.ok) throw new ApiError(text, res.status, "http_error");
-      return text as unknown as T;
-    }
-  }
-  if (!res.ok) {
-    const body = parsed as { detail?: string; error?: { message?: string; code?: string } } | null;
-    const msg = body?.error?.message || body?.detail || `HTTP ${res.status}`;
-    throw new ApiError(msg, res.status, body?.error?.code || "http_error", parsed);
-  }
-  return parseEnvelope(parsed, res.status) as T;
+  return handleApiResponseText<T>(res.status, res.ok, text);
 }
 
 export interface SseEvent {
@@ -152,11 +170,58 @@ async function readSseBody(
   }
 }
 
+function subscribeDesktopSse(path: string, options: SseOptions): () => void {
+  let closed = false;
+  let lastEventId = options.lastEventId || "";
+  let subId: string | null = null;
+
+  const close = () => {
+    closed = true;
+    if (subId) {
+      const idToClose = subId;
+      subId = null;
+      void desktopSseClose(idToClose);
+    }
+  };
+
+  if (options.signal) {
+    if (options.signal.aborted) return close;
+    options.signal.addEventListener("abort", close, { once: true });
+  }
+
+  void desktopSseSubscribe(path, lastEventId || undefined, (frame: DesktopSseFrame) => {
+    if (closed) return;
+    if (frame.id) lastEventId = frame.id;
+    options.onEvent({
+      id: frame.id,
+      event: frame.event || "message",
+      data: frame.data,
+    });
+  })
+    .then((id) => {
+      if (closed) {
+        void desktopSseClose(id);
+        return;
+      }
+      subId = id;
+      options.onOpen?.();
+    })
+    .catch((err) => {
+      if (closed) return;
+      options.onError?.(err instanceof Error ? err : new Error(String(err)));
+    });
+
+  return close;
+}
+
 /**
  * Subscribe to a Server-Sent Events endpoint using fetch() with Bearer auth
- * and Last-Event-ID reconnect support. Returns a close() function.
+ * and Last-Event-ID reconnect support (or Tauri Rust proxy in AIDE Desktop).
  */
 export function subscribeSse(path: string, options: SseOptions): () => void {
+  if (isDesktopApp()) {
+    return subscribeDesktopSse(path, options);
+  }
   const retryDelayMs = options.retryDelayMs ?? 2000;
   const parseState: SseParseState = {
     event: "",

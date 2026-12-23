@@ -290,3 +290,41 @@ def test_sandbox_dispatch_respects_missing_headroom_and_unbound_agent(
     assert sandbox_dispatch.start(None, project, task, agent) is True
     default_net = egress.cell_network_name("proj-disp")
     assert client.containers.created_kwargs[0]["network"] == default_net
+
+
+def test_sandbox_dispatch_enforces_valkey_cell_ledger_quota(
+    ws_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from containers.cell_quota import CellLedger
+
+    class _MemRedis:
+        def __init__(self) -> None:
+            self.counts: dict[str, int] = {}
+
+        def register_script(self, _lua: str):
+            def _run(keys: list[str], args: list[int]) -> list[object]:
+                tokens, cost_micro, rpm_cap, tpm_cap, cost_cap = [int(a) for a in args]
+                checks = ((keys[0], 1, rpm_cap, "rpm"), (keys[1], tokens, tpm_cap, "tpm"), (keys[2], cost_micro, cost_cap, "cost"))
+                for key, add, cap, dim in checks:
+                    if cap > 0 and self.counts.get(key, 0) + add > cap:
+                        return [0, dim]
+                self.counts[keys[0]] = self.counts.get(keys[0], 0) + 1
+                self.counts[keys[1]] = self.counts.get(keys[1], 0) + tokens
+                self.counts[keys[2]] = self.counts.get(keys[2], 0) + cost_micro
+                return [1]
+            return _run
+
+        def get(self, key: str) -> int | None:
+            return self.counts.get(key)
+
+    manager, _ = _make_manager(ws_root, project_id="proj-disp")
+    project, task, agent = _stub_dispatch_env(monkeypatch, manager, ws_root / "proj-disp" / "worktrees" / "t1")
+    monkeypatch.setattr(
+        sandbox_dispatch.credential_resolve,
+        "ensure_agent_pool_headroom",
+        lambda *a, **kw: {"pool_id": "pool-1", "credential": {"id": "cred-q1", "provider": "nvidia", "rpm": 1}},
+    )
+    ledger = CellLedger(_MemRedis(), clock=lambda: 1_700_000_000)
+    assert sandbox_dispatch.start(None, project, task, agent, ledger=ledger) is True
+    assert sandbox_dispatch.start(None, project, task, agent, ledger=ledger) is False
+    assert ledger.usage("proj-disp_cred-q1")["rpm"] == 1

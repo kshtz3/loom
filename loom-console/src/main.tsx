@@ -4,6 +4,7 @@ import "../css/tokens.css";
 import "../css/base.css";
 import "../css/components.css";
 import "../css/views.css";
+import "../css/workbench.css";
 import { App } from "./app.tsx";
 
 const rootEl = document.getElementById("root");

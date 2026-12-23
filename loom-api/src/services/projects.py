@@ -1,5 +1,8 @@
 """Project registration, scope and autonomy."""
-from sqlalchemy import select
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from lib.exceptions import ConflictError, NotFoundError, ValidationFailed
@@ -7,6 +10,8 @@ from lib.timeutil import utcnow
 from lib.schemas import ProjectIn, ProjectPatch
 from services.serialize import project_json
 from models.agent import Agent
+from models.coordination import KillSwitchState
+from models.credential import CredentialPool, CredentialPoolMember
 from models.project import Project, ProjectAgent
 from approvals import project_delete, risk
 from approvals import service as approvals
@@ -120,3 +125,76 @@ def delete(db: Session, project_id: str, actor: str = "operator") -> dict:
                                  requested_by=actor, target=project_delete.target_for(project_id),
                                  reason=f"delete project {row.name}")
     return {"status": "pending_approval", "approval": approvals.approval_json(approval)}
+
+
+def readiness(db: Session, project_id: str) -> dict[str, Any]:
+    """Evaluate workspace clone, credential pool, sandbox worker, and autonomy readiness."""
+    row = get(db, project_id)
+    workspace_path = Path(row.root_path) if row.root_path else None
+    workspace_ready = bool(workspace_path and workspace_path.is_dir())
+    git_ready = bool(workspace_path and (workspace_path / ".git").exists())
+    pool_credentials = int(
+        db.scalar(
+            select(func.count(CredentialPoolMember.credential_id))
+            .select_from(CredentialPoolMember)
+            .join(CredentialPool, CredentialPool.id == CredentialPoolMember.pool_id)
+            .where(CredentialPool.project_id == row.id)
+        )
+        or 0
+    )
+    sandbox_agents = int(
+        db.scalar(
+            select(func.count(Agent.id))
+            .select_from(Agent)
+            .join(ProjectAgent, ProjectAgent.agent_id == Agent.id)
+            .where(
+                ProjectAgent.project_id == row.id,
+                Agent.runtime == "loom_agent",
+                Agent.accepting_work.is_(True),
+                Agent.retired_at.is_(None),
+            )
+        )
+        or 0
+    )
+    blocked_ks = db.scalar(
+        select(KillSwitchState.scope)
+        .where(
+            KillSwitchState.active.is_(True),
+            (
+                (KillSwitchState.scope == "platform")
+                | ((KillSwitchState.scope == "project") & (KillSwitchState.scope_id == row.id))
+            ),
+        )
+        .limit(1)
+    )
+    kill_switch_open = blocked_ks is None
+    autonomy_ready = bool(row.autonomous) and row.status == "active" and kill_switch_open
+    pool_ready = pool_credentials > 0
+    sandbox_ready = sandbox_agents > 0
+    missing: list[str] = []
+    if not workspace_ready:
+        missing.append("workspace directory missing")
+    elif not git_ready:
+        missing.append("git repository not initialized")
+    if not pool_ready:
+        missing.append("no credential pool members bound")
+    if not sandbox_ready:
+        missing.append("no active loom_agent sandbox workers assigned")
+    if not kill_switch_open:
+        missing.append("kill switch active")
+    elif not row.autonomous or row.status != "active":
+        missing.append("project autonomy paused or inactive")
+    return {
+        "project_id": row.id,
+        "ready": workspace_ready and git_ready and pool_ready and sandbox_ready and autonomy_ready,
+        "workspace_ready": workspace_ready,
+        "git_ready": git_ready,
+        "pool_ready": pool_ready,
+        "pool_credentials": pool_credentials,
+        "sandbox_ready": sandbox_ready,
+        "sandbox_agents": sandbox_agents,
+        "autonomy_ready": autonomy_ready,
+        "autonomy_mode": row.autonomy_mode,
+        "kill_switch_open": kill_switch_open,
+        "missing": missing,
+    }

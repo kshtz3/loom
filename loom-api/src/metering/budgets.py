@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from containers.cell_quota import CellLedger, CellLimits, limits_from_credential, reserve_for_cell
 from credentials.service import usage_window
 from lib.exceptions import LoomError, NotFoundError, ValidationFailed
 from lib.timeutil import aware, iso, utcnow
@@ -95,6 +96,29 @@ def check_call(db: Session, *, project_id: str, mission_id: str | None = None,
             decision.allowed = False
             decision.blocked_by = {"scope": scope, "scope_id": scope_id}
     return decision
+
+
+def reserve_cell_for_credential(
+    db: Session,
+    project_id: str,
+    credential_id: str | None,
+    *,
+    ledger: CellLedger | None = None,
+) -> tuple[bool, str | None]:
+    """Check and reserve one gateway admission unit in the credential cell's Valkey ledger."""
+    if not credential_id:
+        return True, None
+    cred = db.get(Credential, credential_id) if db is not None and hasattr(db, "get") else None
+    limits = (
+        limits_from_credential({
+            "request_limit": cred.request_limit,
+            "token_limit": cred.token_limit,
+            "budget_cents": cred.budget_cents,
+        })
+        if cred is not None
+        else CellLimits()
+    )
+    return reserve_for_cell(project_id, credential_id, limits, ledger=ledger)
 
 
 def require_budget(db: Session, **scopes: str | None) -> None:

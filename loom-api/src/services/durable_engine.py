@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from lib.exceptions import ConflictError, NotFoundError
 from lib.timeutil import iso, utcnow
 from models.durable import ExecutionOutbox, MissionEvent, MissionRun
+from services.event_bus import classify_stream
 
 MAX_BATCH_LIMIT = 500
 
@@ -305,6 +306,7 @@ def mission_event_envelope(event: MissionEvent, project_id: str | None) -> dict[
         "event_id": str(event.seq),
         "project_id": project_id,
         "type": event_type,
+        "stream": classify_stream(event_type),
         "payload": {"type": "event", "event": event_row},
         "occurred_at": occurred,
     }

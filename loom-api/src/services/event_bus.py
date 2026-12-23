@@ -9,6 +9,8 @@ import asyncio
 import contextlib
 import json
 import logging
+import uuid
+from datetime import datetime, timezone
 from typing import Any
 
 import redis
@@ -22,6 +24,88 @@ QUEUE_SIZE = 1000
 POLL_SECONDS = 1.0
 RETRY_SECONDS = 1.0
 CONNECT_TIMEOUT = 2.0
+
+STREAM_TYPES: tuple[str, ...] = (
+    "mission",
+    "trajectory",
+    "logs",
+    "chat",
+    "thread",
+    "approval",
+    "agent_message",
+    "topology_flow",
+    "file_changed",
+    "reasoning",
+)
+_STREAM_TYPE_SET = frozenset(STREAM_TYPES)
+_PREFIX_TO_STREAM: tuple[tuple[str, str], ...] = (
+    ("run.log", "logs"),
+    ("logs.", "logs"),
+    ("log.", "logs"),
+    ("mission.", "mission"),
+    ("loop.", "mission"),
+    ("task.", "trajectory"),
+    ("run.", "trajectory"),
+    ("sandbox.", "trajectory"),
+    ("attempt.", "trajectory"),
+    ("chat.", "chat"),
+    ("thread.", "thread"),
+    ("agent_thread.", "thread"),
+    ("approval.", "approval"),
+    ("attention.", "approval"),
+    ("agent_message.", "agent_message"),
+    ("handoff.", "agent_message"),
+    ("message.", "agent_message"),
+    ("topology_flow.", "topology_flow"),
+    ("topology.", "topology_flow"),
+    ("orchestrator.dispatch", "topology_flow"),
+    ("agent.state", "topology_flow"),
+    ("agent.registered", "topology_flow"),
+    ("agent.offline", "topology_flow"),
+    ("file_changed.", "file_changed"),
+    ("file.", "file_changed"),
+    ("worktree.", "file_changed"),
+    ("git.", "file_changed"),
+    ("proof.", "file_changed"),
+    ("reasoning.", "reasoning"),
+    ("quality_gate.", "reasoning"),
+    ("four_gate_verification.", "reasoning"),
+    ("wiki.", "reasoning"),
+)
+
+
+def classify_stream(event_type: str) -> str:
+    """Map an event kind or signal name onto one of the typed multiplexed SSE stream channels."""
+    kind = (event_type or "").strip().lower()
+    if kind in _STREAM_TYPE_SET:
+        return kind
+    for prefix, stream in _PREFIX_TO_STREAM:
+        if kind.startswith(prefix):
+            return stream
+    return "trajectory"
+
+
+def make_envelope(
+    event_type: str,
+    data: dict[str, Any],
+    *,
+    project_id: str | None = None,
+    event_id: str | None = None,
+    stream: str | None = None,
+    occurred_at: str | None = None,
+) -> dict[str, Any]:
+    """Build a typed SSE bus envelope carrying `stream` alongside the existing payload fields."""
+    resolved_stream = stream or classify_stream(event_type)
+    if resolved_stream not in _STREAM_TYPE_SET:
+        raise ValueError(f"unsupported stream type: {resolved_stream}")
+    return {
+        "event_id": event_id or uuid.uuid4().hex,
+        "project_id": project_id,
+        "type": event_type,
+        "stream": resolved_stream,
+        "payload": data,
+        "occurred_at": occurred_at or datetime.now(timezone.utc).isoformat(),
+    }
 
 
 def channel_for(project_id: str | None) -> str:

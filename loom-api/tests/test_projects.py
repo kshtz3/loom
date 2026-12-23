@@ -8,10 +8,12 @@ from lib.db import SessionLocal, session_scope
 from lib.exceptions import ValidationFailed
 from lib.schemas import MessageIn
 from main import app
+from models.agent import Agent
 from models.audit_log import AuditLog
 from models.comms import Event, Message
+from models.credential import Credential, CredentialPool, CredentialPoolMember
 from models.identity import User
-from models.project import Project
+from models.project import Project, ProjectAgent
 from models.work import Mission
 from rbac import accounts, policy, sessions
 from rbac.middleware import authorize, session_principal
@@ -267,3 +269,35 @@ def test_websocket_rejects_a_bad_token(client) -> None:
     with client.websocket_connect("/ws/events") as ws:
         ws.send_json({"token": "forged"})
         assert ws.receive_json()["detail"] == "unauthorized"
+
+
+def test_project_readiness_checklist(world, client, db, tmp_path) -> None:
+    """GET /api/projects/{id}/readiness inspects workspace, git, pool, sandbox workers, and autonomy."""
+    ws_dir = tmp_path / "ready-proj"
+    (ws_dir / ".git").mkdir(parents=True)
+    proj = db.get(Project, PROJECT_A)
+    proj.root_path = str(ws_dir)
+    proj.autonomous = True
+    db.add(Credential(id="cred-ready-1", provider="nvidia", encrypted_secret="enc", masked_display="nv***"))
+    db.add(CredentialPool(id="pool-ready-1", project_id=PROJECT_A, name="primary"))
+    db.flush()
+    db.add(CredentialPoolMember(pool_id="pool-ready-1", credential_id="cred-ready-1"))
+    db.add(Agent(id="sbx-ready-1", display_name="Sandbox Ready", runtime="loom_agent",
+                 project_id=PROJECT_A, accepting_work=True, max_concurrency=1))
+    db.flush()
+    db.add(ProjectAgent(project_id=PROJECT_A, agent_id="sbx-ready-1"))
+    db.commit()
+    try:
+        res = client.get(f"/api/projects/{PROJECT_A}/readiness", headers=world["member"])
+        assert res.status_code == 200, res.text
+        data = res.json()
+        assert data["ready"] is True and data["git_ready"] is True
+        assert data["pool_ready"] is True and data["sandbox_ready"] is True and data["missing"] == []
+        assert client.get(f"/api/projects/{PROJECT_B}/readiness", headers=world["member"]).status_code == 403
+    finally:
+        db.execute(delete(ProjectAgent).where(ProjectAgent.agent_id == "sbx-ready-1"))
+        db.execute(delete(Agent).where(Agent.id == "sbx-ready-1"))
+        db.execute(delete(CredentialPoolMember).where(CredentialPoolMember.pool_id == "pool-ready-1"))
+        db.execute(delete(CredentialPool).where(CredentialPool.id == "pool-ready-1"))
+        db.execute(delete(Credential).where(Credential.id == "cred-ready-1"))
+        db.commit()

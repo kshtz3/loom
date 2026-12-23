@@ -3,9 +3,35 @@ from collections.abc import Mapping
 import hashlib
 import hmac
 import json
+from typing import Any
+import unicodedata
 
 from lib.errors import ValidationFailed
 from lib.spec import ToolSpec
+
+_ALLOWED_CONTROL_CHARS = frozenset({"\n", "\r", "\t"})
+
+
+def ensure_no_hidden_control_chars(value: Any, *, field: str = "tool") -> None:
+    """Reject hidden Unicode format/bidi characters or ASCII control chars in tool metadata."""
+    if isinstance(value, str):
+        for ch in value:
+            if ch in _ALLOWED_CONTROL_CHARS:
+                continue
+            if unicodedata.category(ch) in {"Cf", "Cc"}:
+                raise ValidationFailed(
+                    f"Hidden or control character U+{ord(ch):04X} is forbidden in {field}",
+                    field=field,
+                )
+        return
+    if isinstance(value, Mapping):
+        for k, v in value.items():
+            ensure_no_hidden_control_chars(k, field=field)
+            ensure_no_hidden_control_chars(v, field=field)
+        return
+    if isinstance(value, (list, tuple)):
+        for item in value:
+            ensure_no_hidden_control_chars(item, field=field)
 
 
 def compute_tool_pin_hash(spec: ToolSpec) -> str:
@@ -65,6 +91,7 @@ __all__ = [
     "assert_registry_pins",
     "compute_registry_pins",
     "compute_tool_pin_hash",
+    "ensure_no_hidden_control_chars",
     "verify_registry_pins",
     "verify_tool_pin",
 ]

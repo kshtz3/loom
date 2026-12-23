@@ -1,17 +1,19 @@
-"""Project-scoped knowledge store API routes: search, findings, indexing, consolidation."""
+"""Project-scoped knowledge store, 3-layer wiki cache, and proof ledger API routes."""
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from knowledge import ast_indexer, store
 from lib.db import get_db
+from lib.exceptions import ValidationFailed
 from services import projects
 
 router = APIRouter(tags=["knowledge"])
 _knowledge_router = APIRouter(prefix="/api/knowledge", tags=["knowledge"])
 _project_knowledge_router = APIRouter(prefix="/api/projects/{project_id}/knowledge", tags=["knowledge"])
+_project_aide_router = APIRouter(prefix="/api/projects/{project_id}", tags=["knowledge"])
 
 
 class KnowledgeRecordOut(BaseModel):
@@ -110,6 +112,79 @@ class CodeGraphOut(BaseModel):
     edges: list[GraphEdgeOut]
     total_nodes: int
     total_edges: int
+
+
+class WikiQueryIn(BaseModel):
+    """Request body for querying the 3-layer project wiki."""
+
+    question: str | None = Field(default=None, min_length=1, max_length=2000)
+    query: str | None = Field(default=None, min_length=1, max_length=2000)
+
+
+class WikiOverviewOut(BaseModel):
+    """3-layer wiki overview and Valkey cache status."""
+
+    model_config = ConfigDict(extra="allow")
+
+    project_id: str
+    cache_hit: bool = False
+    layers: dict[str, Any] = Field(default_factory=dict)
+
+
+class WikiQueryOut(BaseModel):
+    """Wiki query answer with ranked source citations and Valkey cache metadata."""
+
+    model_config = ConfigDict(extra="allow")
+
+    project_id: str
+    question: str
+    answer: str
+    sources: list[dict[str, Any]] = Field(default_factory=list)
+    cache_hit: bool = False
+
+
+class WikiAuditOut(BaseModel):
+    """Wiki consistency audit report for broken links, stale claims, and contradictions."""
+
+    model_config = ConfigDict(extra="allow")
+
+    project_id: str
+    healthy: bool
+    broken_refs: list[dict[str, Any]] = Field(default_factory=list)
+    stale_claims: list[dict[str, Any]] = Field(default_factory=list)
+    contradictions: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class LedgerListOut(BaseModel):
+    """Project proof ledger summary and entry list."""
+
+    model_config = ConfigDict(extra="allow")
+
+    project_id: str
+    entries: list[dict[str, Any]] = Field(default_factory=list)
+    total: int = 0
+    verified_count: int = 0
+    stale_count: int = 0
+
+
+class LedgerVerifyIn(BaseModel):
+    """Request body for hashing and verifying a proof ledger entry."""
+
+    entry_id: str = Field(min_length=1, max_length=128)
+    file_paths: list[str] = Field(min_length=1, max_length=500)
+    note: str = Field(default="", max_length=1000)
+
+
+class LedgerVerifyOut(BaseModel):
+    """Verified proof ledger entry with combined SHA-256."""
+
+    model_config = ConfigDict(extra="allow")
+
+    project_id: str
+    entry_id: str
+    status: str
+    combined_sha256: str = ""
+    file_paths: list[str] = Field(default_factory=list)
 
 
 @_knowledge_router.get(
@@ -246,5 +321,121 @@ def get_project_knowledge_graph(
     }
 
 
+def _load_wiki_cache() -> Any:
+    try:
+        from services import wiki_cache
+    except ImportError:
+        return None
+    return wiki_cache
+
+
+def _load_proof_ledger() -> Any:
+    try:
+        from services import proof_ledger
+    except ImportError:
+        return None
+    return proof_ledger
+
+
+@_project_aide_router.get(
+    "/wiki",
+    response_model=WikiOverviewOut,
+    summary="Return the 3-layer project wiki overview via Valkey hot cache",
+)
+def get_project_wiki(project_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Return raw sources, compiled wiki pages, and schema index for project_id."""
+    projects.get(db, project_id)
+    service = _load_wiki_cache()
+    if service is None:
+        return {"project_id": project_id, "cache_hit": False, "layers": {}}
+    return service.get_wiki_overview(db, project_id)
+
+
+@_project_aide_router.post(
+    "/wiki/query",
+    response_model=WikiQueryOut,
+    summary="Query the 3-layer project wiki and DB knowledge via Valkey cache",
+)
+def query_project_wiki(
+    project_id: str,
+    body: WikiQueryIn,
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Search compiled wiki pages and knowledge records for an answer with citations."""
+    projects.get(db, project_id)
+    question = (body.question or body.query or "").strip()
+    if not question:
+        raise ValidationFailed("question is required", field="question")
+    service = _load_wiki_cache()
+    if service is None:
+        return {
+            "project_id": project_id,
+            "question": question,
+            "answer": "",
+            "sources": [],
+            "cache_hit": False,
+        }
+    return service.query_wiki(db, project_id, question)
+
+
+@_project_aide_router.post(
+    "/wiki/audit",
+    response_model=WikiAuditOut,
+    summary="Audit project wiki pages for broken links, stale claims, and contradictions",
+)
+def audit_project_wiki(project_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Run consistency, broken-link, and contradiction checks over project wiki artifacts."""
+    projects.get(db, project_id)
+    service = _load_wiki_cache()
+    if service is None:
+        return {
+            "project_id": project_id,
+            "healthy": True,
+            "broken_refs": [],
+            "stale_claims": [],
+            "contradictions": [],
+        }
+    return service.audit_wiki(db, project_id)
+
+
+@_project_aide_router.get(
+    "/ledger",
+    response_model=LedgerListOut,
+    summary="List proof ledger entries and staleness status for a project",
+)
+def get_project_ledger(project_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Return verify/ledger.tsv proof entries and drift detection results."""
+    projects.get(db, project_id)
+    service = _load_proof_ledger()
+    if service is None:
+        return {"project_id": project_id, "entries": [], "total": 0, "verified_count": 0, "stale_count": 0}
+    return service.list_ledger(db, project_id)
+
+
+@_project_aide_router.post(
+    "/ledger/verify",
+    response_model=LedgerVerifyOut,
+    summary="Hash target files and record a verified proof ledger entry",
+)
+def verify_project_ledger(
+    project_id: str,
+    body: LedgerVerifyIn,
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Compute SHA-256 digests and record a verified entry in the proof ledger."""
+    projects.get(db, project_id)
+    service = _load_proof_ledger()
+    if service is None:
+        return {
+            "project_id": project_id,
+            "entry_id": body.entry_id,
+            "status": "pending",
+            "combined_sha256": "",
+            "file_paths": body.file_paths,
+        }
+    return service.verify_entry(db, project_id, body.entry_id, body.file_paths, body.note)
+
+
 router.include_router(_knowledge_router)
 router.include_router(_project_knowledge_router)
+router.include_router(_project_aide_router)

@@ -18,11 +18,45 @@ FORBIDDEN_OPTIONS = ("--force", "-f", "--hard", "--exec", "--upload-pack", "--re
                      "--git-dir", "--work-tree", "--amend", "--force-with-lease", "-D")
 
 
+def _resolved_gitdir(workspace: Workspace) -> Path | None:
+    """Resolve the target directory from a `.git` file (`gitdir: ...`), if it exists."""
+    dot_git = workspace.root / ".git"
+    if not dot_git.is_file():
+        return None
+    try:
+        content = dot_git.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    for line in content.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("gitdir:"):
+            target_raw = stripped.split(":", 1)[1].strip()
+            if not target_raw:
+                return None
+            target = Path(target_raw)
+            if not target.is_absolute():
+                target = workspace.root / target
+            try:
+                resolved = target.resolve()
+                return resolved if resolved.exists() else None
+            except OSError:
+                return None
+    return None
+
+
 def git_env(settings: Settings, workspace: Workspace) -> dict[str, str]:
     """Hooks, fsmonitor and pagers are off, and the worktree is the only safe directory."""
     env = settings.child_env()
-    config = (("core.hooksPath", "/dev/null"), ("core.fsmonitor", "false"),
-              ("safe.directory", str(workspace.root)))
+    config: list[tuple[str, str]] = [
+        ("core.hooksPath", "/dev/null"),
+        ("core.fsmonitor", "false"),
+        ("safe.directory", str(workspace.root)),
+    ]
+    gitdir = _resolved_gitdir(workspace)
+    if gitdir is not None:
+        config.append(("safe.directory", str(gitdir)))
+        if gitdir.parent.name == "worktrees":
+            config.append(("safe.directory", str(gitdir.parent.parent)))
     env["GIT_CONFIG_COUNT"] = str(len(config))
     for index, (key, value) in enumerate(config):
         env[f"GIT_CONFIG_KEY_{index}"] = key
@@ -47,26 +81,7 @@ def has_local_git_repo(workspace: Workspace) -> bool:
     dot_git = workspace.root / ".git"
     if dot_git.is_dir():
         return True
-    if not dot_git.is_file():
-        return False
-    try:
-        content = dot_git.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return False
-    for line in content.splitlines():
-        stripped = line.strip()
-        if stripped.startswith("gitdir:"):
-            target_raw = stripped.split(":", 1)[1].strip()
-            if not target_raw:
-                return False
-            target = Path(target_raw)
-            if not target.is_absolute():
-                target = workspace.root / target
-            try:
-                return target.resolve().exists()
-            except OSError:
-                return False
-    return False
+    return _resolved_gitdir(workspace) is not None
 
 
 def run_git(args: list[str], settings: Settings, workspace: Workspace,

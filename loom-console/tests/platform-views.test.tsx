@@ -3,8 +3,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { setState } from "../src/core/store.ts";
 import {
-  ActivityView, CredentialsView, MessagesView, SchedulerView, ScreenshotsView, SettingsView, SkillsView, TerminalView,
+  ActivityView, CredentialsView, MessagesView, SchedulerView, ScreenshotsView, SkillsView, TerminalView,
 } from "../src/views/platform-views.tsx";
+import { SettingsView } from "../src/views/settings-view.tsx";
 import { fail, lastToast, ok, stubFetch } from "./support/fetch-stub.ts";
 
 beforeEach(() => {
@@ -20,24 +21,54 @@ afterEach(() => {
 });
 
 describe("TerminalView", () => {
-  it("echoes a submitted command as queued for the active project and ignores blank input", () => {
+  it("loads containers/sessions and executes a command via real terminal APIs", async () => {
+    let buffer = "$ ready\n";
+    const calls = stubFetch((url, init) => {
+      if (url === "/api/projects/p1/containers") {
+        return ok([{ id: "ctr-1", name: "sandbox-1", status: "running" }]);
+      }
+      if (url === "/api/projects/p1/terminal/sessions") {
+        return ok([{ id: "sess-1", project_id: "p1", container_id: "ctr-1", cwd: "/a", status: "active", buffer }]);
+      }
+      if (url === "/api/events?project_id=p1&limit=12") {
+        return ok([{ id: "ev-1", kind: "terminal.exec", summary: "Ran ls -la" }]);
+      }
+      if (url === "/api/projects/p1/terminal/sessions/sess-1/exec" && init?.method === "POST") {
+        buffer = "$ ready\n$ ls -la\nREADME.md\nsrc\n";
+        return ok({ output: "README.md\nsrc\n", buffer, exit_code: 0 });
+      }
+      return undefined;
+    });
     const { container } = render(<TerminalView />);
-    expect(screen.getByText("Alpha - Sandbox Shell")).toBeTruthy();
+    expect(await screen.findByText("Alpha - Sandbox Shell")).toBeTruthy();
+    await waitFor(() => expect(container.querySelector(".ide-terminal")?.textContent).toContain("$ ready"));
     const input = screen.getByPlaceholderText(/Enter command/);
     fireEvent.submit(input.closest("form") as HTMLFormElement);
-    expect(container.querySelector(".ide-terminal")?.textContent).not.toContain("[queued");
+    expect(calls.some((c) => c.startsWith("POST "))).toBe(false);
     fireEvent.change(input, { target: { value: "ls -la" } });
     fireEvent.submit(input.closest("form") as HTMLFormElement);
-    expect(container.querySelector(".ide-terminal")?.textContent).toContain("$ ls -la\n[queued for p1]");
+    await waitFor(() => expect(calls).toContain("POST /api/projects/p1/terminal/sessions/sess-1/exec"));
+    await waitFor(() => expect(container.querySelector(".ide-terminal")?.textContent).toContain("README.md"));
     expect((input as HTMLInputElement).value).toBe("");
   });
 });
 
 describe("ScreenshotsView", () => {
-  it("shows the empty state scoped to the selected project", () => {
+  it("lists project screenshots and shows empty state fallback when none exist", async () => {
+    const calls = stubFetch((url) => {
+      if (url === "/api/projects/p1/screenshots") {
+        return ok([{ id: "shot-1", project_id: "p1", source: "qa", storage_ref: "/a/.loom/screenshots/shot-1.png" }]);
+      }
+      return undefined;
+    });
+    const { unmount } = render(<ScreenshotsView />);
+    expect(await screen.findByText("shot-1")).toBeTruthy();
+    expect(calls).toContain("GET /api/projects/p1/screenshots");
+    unmount();
+
+    stubFetch(() => ok([]));
     render(<ScreenshotsView />);
-    expect(screen.getByText("p1")).toBeTruthy();
-    expect(screen.getByText("No screenshots captured yet")).toBeTruthy();
+    expect(await screen.findByText("No screenshots captured yet")).toBeTruthy();
   });
 });
 
@@ -116,13 +147,31 @@ describe("SkillsView", () => {
 });
 
 describe("SchedulerView", () => {
-  it("lists jobs with their status, and the empty state on failure", async () => {
-    stubFetch((url) => (url === "/scheduler/jobs" ? ok([{ id: "j1", name: "reaper", status: "paused" }, { id: "j2" }]) : undefined));
+  it("lists jobs from /api/scheduler/jobs, triggers cycle/dispatch, and shows empty state on failure", async () => {
+    const calls = stubFetch((url, init) => {
+      if (url === "/api/scheduler/jobs") {
+        return ok({
+          jobs: [{ id: "j1", name: "reaper", paused: true }, { id: "j2", status: "active" }],
+          last_tick_age_seconds: 4,
+        });
+      }
+      if (url === "/api/orchestrator/cycle" && init?.method === "POST") {
+        return ok({ queued: true });
+      }
+      if (url === "/api/orchestrator/dispatch" && init?.method === "POST") {
+        return ok({ dispatch: "runs=1 ide=0 sandbox=1" });
+      }
+      return undefined;
+    });
     const { unmount } = render(<SchedulerView />);
     expect(await screen.findByText("reaper")).toBeTruthy();
     expect(screen.getByText("paused")).toBeTruthy();
     expect(screen.getByText("j2")).toBeTruthy();
     expect(screen.getByText("active")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Run Cycle" }));
+    await waitFor(() => expect(calls).toContain("POST /api/orchestrator/cycle"));
+    fireEvent.click(screen.getByRole("button", { name: "Dispatch Now" }));
+    await waitFor(() => expect(calls).toContain("POST /api/orchestrator/dispatch"));
     unmount();
     stubFetch(() => fail("x", 500));
     render(<SchedulerView />);
@@ -186,19 +235,15 @@ describe("ActivityView", () => {
   });
 });
 
-describe("SettingsView (platform)", () => {
-  it("lists settings and pushes the verify toast", async () => {
-    stubFetch((url) => (url === "/api/settings" ? ok({ max_agents: 4, autonomy: "supervised" }) : undefined));
-    render(<SettingsView />);
-    expect(await screen.findByText("max_agents")).toBeTruthy();
-    expect(screen.getByText("supervised")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Verify" }));
-    expect(lastToast()).toMatch(/Estimated budget/);
-  });
-
-  it("shows the empty state when settings cannot load", async () => {
+describe("SettingsView (from settings-view)", () => {
+  it("renders settings values and handles fallback gracefully", async () => {
+    stubFetch((url) => (url === "/api/settings" ? ok({ values: { max_parallel_runs: 4, orchestrator_model: "nvidia/nemotron" }, ranges: { max_parallel_runs: [1, 16] } }) : undefined));
+    const { unmount } = render(<SettingsView />);
+    expect(await screen.findByText(/max_parallel_runs/)).toBeTruthy();
+    expect(screen.getByText("Platform Configuration")).toBeTruthy();
+    unmount();
     stubFetch(() => fail("x", 500));
     render(<SettingsView />);
-    expect(await screen.findByText("No settings loaded")).toBeTruthy();
+    expect(await screen.findByText("No matching settings")).toBeTruthy();
   });
 });

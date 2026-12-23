@@ -21,6 +21,7 @@ from models.coordination import Attempt, Claim
 from models.work import Task
 from services import agents, events, projects, scope_plan, settings_store, tasks
 from services.serialize import task_json
+from workspace import attempt_db
 
 logger = logging.getLogger(__name__)
 
@@ -104,6 +105,11 @@ def end_attempt(db: Session, task: Task, outcome: str, counted: bool = True) -> 
     row.ended_at, row.outcome, row.retry_counted = utcnow(), outcome[:24], counted
     if not counted:
         task.attempts = max(0, task.attempts - 1)
+    if attempt_db.is_postgresql_session(db):
+        try:
+            attempt_db.drop_attempt_database(row.id)
+        except Exception:  # noqa: BLE001
+            logger.warning("attempt database cleanup failed for %s", row.id, exc_info=True)
 
 
 def _holder(store: LeaseStore, task_id: str) -> str | None:
