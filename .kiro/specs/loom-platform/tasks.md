@@ -1447,6 +1447,26 @@ Ordering principles:
     - _Prerequisites: 24.1, 24.2, 24.3, 24.4, 24.5_
     - _Requirements: 41.1, 41.3_
 
+- [x] 25. M24: Clean IDE Welcome Home, Fast Atlas Cache, Live Multi-Agent Roundtable, Integrated Browser & Extensions
+  - [x] 25.1 Redesign Command Center as a clean, brand-first IDE Welcome Home with Setup Pending checklist, Start actions, Recent Workspaces, subtle CSS animations, and collapsible Full Telemetry
+    - Incorporates brand-first layout principles (single hero focus, clutter removal, restrained accent) and `prefers-reduced-motion` UI animations
+    - _Prerequisites: 24.4_
+    - _Requirements: 37.4_
+  - [x] 25.2 Speed up Atlas Explorer with SWR in-memory/sessionStorage caching, lazy per-folder loading cache, debounced filtering, and non-blocking git status/timeline refresh
+    - Eliminates slow repeated folder/RepoMap reloads when switching projects or expanding nested directories
+    - _Prerequisites: 24.4_
+    - _Requirements: 37.4_
+  - [x] 25.3 Implement real live multi-agent orchestration roundtable (`POST /api/orchestrator/team-roundtable`) writing SSE `AgentGroupThread` handoffs, plus `GET /api/orchestrator/integrations` (Gemini, Kiro, Copilot, Nemotron, Antigravity MCP, Chrome CDP status)
+    - _Prerequisites: 24.2_
+    - _Requirements: 16.5, 18.8_
+  - [x] 25.4 Build sandboxed Integrated Browser & Live Preview pane (localhost URL guard, responsive presets, Chrome CDP status) and Open VSX / Skill Extensions browser with license/signature policy checks
+    - Honors `ADR-011` zero external IDE bridge policy (no host PTY or external LSP/DAP daemons in sandboxes)
+    - _Prerequisites: 24.4_
+    - _Requirements: 28.3, 44.4_
+  - [x] 25.5 Wire Integrated Browser & Extensions into Workbench tabs/routes, connect Team Roundtable button in Chat/Threads, run full verification, rebuild containers + desktop binary, commit & push
+    - _Prerequisites: 25.1, 25.2, 25.3, 25.4_
+    - _Requirements: 41.1, 41.3_
+
 ## Notes
 
 - Tasks marked with `*` are optional test sub-tasks and can be skipped for a faster MVP, but every correctness property from the design (Properties 1 to 16, plus Property 17 added for the IDE tool catalog) has its own property-test sub-task.

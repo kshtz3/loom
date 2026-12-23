@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { MessageSquarePlus, RefreshCw, Send } from "lucide-react";
+import { MessageSquarePlus, RefreshCw, Send, Users } from "lucide-react";
 import { api } from "../core/api-client.ts";
 import { relTime } from "../core/format.ts";
 import { pushToast, useConsoleStore } from "../core/store.ts";
@@ -111,6 +111,30 @@ export function ThreadsPanel({ projectId }: { projectId: string }) {
     }
   };
 
+  const runRoundtable = async () => {
+    const topic = newTitle.trim() || threads.find((t) => t.id === selectedId)?.title || "Coordinate next milestone";
+    if (!projectId) return;
+    setBusy(true);
+    try {
+      const res = await api.post<{ thread_id?: string; total_turns?: number }>("/api/orchestrator/team-roundtable", {
+        project_id: projectId,
+        topic,
+        max_turns: 4,
+      });
+      setNewTitle("");
+      await loadThreads();
+      if (res?.thread_id) {
+        setSelectedId(res.thread_id);
+        await loadMessages(res.thread_id);
+      }
+      pushToast(`Roundtable completed (${res?.total_turns ?? 0} turns)`, "good");
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Roundtable failed", "bad");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const postMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     const content = draft.trim();
@@ -155,6 +179,16 @@ export function ThreadsPanel({ projectId }: { projectId: string }) {
         <button type="submit" className="btn small" disabled={busy || !newTitle.trim()}>
           <MessageSquarePlus size={13} />
           <span>New</span>
+        </button>
+        <button
+          type="button"
+          className="btn small"
+          title="Run live multi-agent roundtable (@architect, @backend, @frontend, @challenger)"
+          disabled={busy || !projectId}
+          onClick={() => void runRoundtable()}
+        >
+          <Users size={13} />
+          <span>Roundtable</span>
         </button>
         <button
           type="button"

@@ -30,6 +30,8 @@ export const ROUTES: RouteDef[] = [
   { path: "/ide", label: "Artifact Inspector", group: "ide", nav: false, keywords: "files tree diff conflicts" },
   { path: "/git", label: "Git & Diffs", group: "ide", nav: false, keywords: "branches commits merge rollback" },
   { path: "/terminal", label: "Terminal", group: "ide", nav: false, keywords: "shell sandbox logs" },
+  { path: "/browser", label: "Browser Preview", group: "ide", nav: false, keywords: "browser preview localhost chrome cdp web" },
+  { path: "/extensions", label: "Extensions & Skills", group: "ide", nav: false, keywords: "extensions vsix openvsx plugins gemini antigravity mcp" },
   { path: "/screenshots", label: "Screenshots", group: "ide", nav: false, keywords: "visual qa preview compare" },
 
   { path: "/credentials", label: "Credentials & Cost", group: "platform", nav: false, keywords: "api keys pools usage budget" },

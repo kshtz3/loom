@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
   ChevronRight,
@@ -198,6 +198,194 @@ function joinRel(parent: string, name: string): string {
   return `${parent.replace(/\/+$/, "")}/${cleanName}`;
 }
 
+const CACHE_TTL_MS = 30_000;
+const FILTER_DEBOUNCE_MS = 120;
+const SESSION_CACHE_PREFIX = "aide_atlas_cache_v1:";
+
+type ExplorerSource = "local" | "atlas-rust" | "api-valkey" | null;
+
+interface WorkspaceCacheEntry {
+  updatedAt: number;
+  gitUpdatedAt?: number;
+  files: AtlasFileEntry[];
+  localEntries: WorkspaceDirEntry[];
+  loadedDirs: string[];
+  expandedDirs?: string[];
+  symbols: AtlasSymbolEntry[];
+  gitMap: Record<string, GitBadgeKind>;
+  gitBranch?: string;
+  commits: CommitEntry[];
+  cacheHit: boolean | null;
+  source: ExplorerSource;
+  transportRef?: unknown;
+}
+
+const SWR_CACHE = new Map<string, WorkspaceCacheEntry>();
+
+function getCurrentTransportRef(desktop: boolean): unknown {
+  if (desktop && typeof window !== "undefined") {
+    return (window as unknown as { __TAURI_INTERNALS__?: { invoke?: unknown } }).__TAURI_INTERNALS__?.invoke;
+  }
+  return typeof globalThis.fetch === "function" ? globalThis.fetch : undefined;
+}
+
+function isTransportChanged(entry: WorkspaceCacheEntry, desktop: boolean): boolean {
+  if (entry.transportRef === undefined) return false;
+  return entry.transportRef !== getCurrentTransportRef(desktop);
+}
+
+function computeWorkspaceKey(usingLocal: boolean, localWorkspaceRoot: string, projectId: string): string {
+  if (usingLocal && localWorkspaceRoot) return `local:${localWorkspaceRoot}`;
+  if (projectId) return `api:${projectId}`;
+  return "";
+}
+
+function computeTopLevelDirs(files: AtlasFileEntry[]): Set<string> {
+  const next = new Set<string>();
+  for (const f of files) {
+    const slash = f.path.indexOf("/");
+    if (slash > 0) next.add(f.path.slice(0, slash));
+  }
+  return next;
+}
+
+function mergeLocalDirEntries(
+  prev: WorkspaceDirEntry[],
+  relDir: string | undefined,
+  rows: WorkspaceDirEntry[],
+): WorkspaceDirEntry[] {
+  if (!relDir) return rows;
+  const prefix = `${relDir.replace(/\/+$/, "")}/`;
+  const keep = prev.filter((item) => {
+    const clean = item.path.replace(/^\/+/, "");
+    return !clean.startsWith(prefix);
+  });
+  return [...keep, ...rows];
+}
+
+function mergeMultiDirEntries(base: WorkspaceDirEntry[], extra: WorkspaceDirEntry[]): WorkspaceDirEntry[] {
+  if (extra.length === 0) return base;
+  const seen = new Set<string>();
+  const out: WorkspaceDirEntry[] = [];
+  for (const item of [...base, ...extra]) {
+    const key = item.path.replace(/\\/g, "/").replace(/^\/+/, "");
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
+}
+
+function readSessionCache(key: string): WorkspaceCacheEntry | null {
+  if (typeof sessionStorage === "undefined" || !key) return null;
+  try {
+    const raw = sessionStorage.getItem(`${SESSION_CACHE_PREFIX}${key}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<WorkspaceCacheEntry>;
+    if (typeof parsed.updatedAt !== "number" || !Array.isArray(parsed.files)) return null;
+    return {
+      updatedAt: parsed.updatedAt,
+      gitUpdatedAt: typeof parsed.gitUpdatedAt === "number" ? parsed.gitUpdatedAt : undefined,
+      files: parsed.files,
+      localEntries: Array.isArray(parsed.localEntries) ? parsed.localEntries : [],
+      loadedDirs: Array.isArray(parsed.loadedDirs) ? parsed.loadedDirs : [],
+      expandedDirs: Array.isArray(parsed.expandedDirs) ? parsed.expandedDirs : undefined,
+      symbols: Array.isArray(parsed.symbols) ? parsed.symbols : [],
+      gitMap: parsed.gitMap && typeof parsed.gitMap === "object" ? parsed.gitMap : {},
+      gitBranch: typeof parsed.gitBranch === "string" ? parsed.gitBranch : undefined,
+      commits: Array.isArray(parsed.commits) ? parsed.commits : [],
+      cacheHit: typeof parsed.cacheHit === "boolean" ? parsed.cacheHit : null,
+      source: parsed.source ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionCache(key: string, entry: WorkspaceCacheEntry): void {
+  if (typeof sessionStorage === "undefined" || !key) return;
+  try {
+    const { transportRef: _ignored, ...serializable } = entry;
+    sessionStorage.setItem(`${SESSION_CACHE_PREFIX}${key}`, JSON.stringify(serializable));
+  } catch {
+    // Ignore storage quota or private-mode errors.
+  }
+}
+
+function readWorkspaceCache(key: string, desktop: boolean): WorkspaceCacheEntry | null {
+  if (!key) return null;
+  const mem = SWR_CACHE.get(key);
+  if (mem) {
+    if (isTransportChanged(mem, desktop)) {
+      invalidateWorkspaceCache(key);
+      return null;
+    }
+    return mem;
+  }
+  const restored = readSessionCache(key);
+  if (restored) SWR_CACHE.set(key, restored);
+  return restored;
+}
+
+function writeWorkspaceCache(key: string, entry: WorkspaceCacheEntry): void {
+  if (!key) return;
+  SWR_CACHE.set(key, entry);
+  writeSessionCache(key, entry);
+}
+
+function patchWorkspaceCache(key: string, desktop: boolean, patch: Partial<WorkspaceCacheEntry>): void {
+  if (!key) return;
+  const existing = readWorkspaceCache(key, desktop);
+  const base: WorkspaceCacheEntry = existing ?? {
+    updatedAt: 0,
+    files: [],
+    localEntries: [],
+    loadedDirs: [],
+    symbols: [],
+    gitMap: {},
+    commits: [],
+    cacheHit: null,
+    source: null,
+  };
+  const next: WorkspaceCacheEntry = { ...base, ...patch };
+  writeWorkspaceCache(key, next);
+}
+
+function invalidateWorkspaceCache(key: string): void {
+  if (!key) return;
+  SWR_CACHE.delete(key);
+  if (typeof sessionStorage !== "undefined") {
+    try {
+      sessionStorage.removeItem(`${SESSION_CACHE_PREFIX}${key}`);
+    } catch {
+      // Ignore storage access errors.
+    }
+  }
+}
+
+export function clearAtlasExplorerCache(): void {
+  SWR_CACHE.clear();
+  if (typeof sessionStorage !== "undefined") {
+    try {
+      const toRemove: string[] = [];
+      for (let i = 0; i < sessionStorage.length; i += 1) {
+        const k = sessionStorage.key(i);
+        if (k && k.startsWith(SESSION_CACHE_PREFIX)) toRemove.push(k);
+      }
+      for (const k of toRemove) sessionStorage.removeItem(k);
+    } catch {
+      // Ignore storage access errors.
+    }
+  }
+}
+
+function initialExpandedFromCache(cached: WorkspaceCacheEntry | null, usingLocal: boolean): Set<string> {
+  if (!cached) return new Set();
+  if (cached.expandedDirs) return new Set(cached.expandedDirs);
+  if (!usingLocal && cached.files.length > 0) return computeTopLevelDirs(cached.files);
+  return new Set();
+}
+
 export interface AtlasExplorerPaneProps {
   projectId: string;
   projectName?: string;
@@ -208,24 +396,61 @@ export function AtlasExplorerPane({ projectId, projectName, rootPath }: AtlasExp
   const { token, desktopSessionActive } = useConsoleStore();
   const { tabs, activeTabId, localWorkspaceRoot, localWorkspaceName } = useWorkbenchStore();
 
-  const [files, setFiles] = useState<AtlasFileEntry[]>([]);
-  const [localEntries, setLocalEntries] = useState<WorkspaceDirEntry[]>([]);
-  const [symbols, setSymbols] = useState<AtlasSymbolEntry[]>([]);
-  const [gitMap, setGitMap] = useState<Record<string, GitBadgeKind>>({});
-  const [commits, setCommits] = useState<CommitEntry[]>([]);
-  const [cacheHit, setCacheHit] = useState<boolean | null>(null);
-  const [source, setSource] = useState<"local" | "atlas-rust" | "api-valkey" | null>(null);
+  const desktop = isDesktopApp();
+  const usingLocal = desktop && Boolean(localWorkspaceRoot);
+  const workspaceKey = computeWorkspaceKey(usingLocal, localWorkspaceRoot, projectId);
+  const [initialCache] = useState<WorkspaceCacheEntry | null>(() =>
+    workspaceKey ? readWorkspaceCache(workspaceKey, desktop) : null,
+  );
+
+  const [renderedKey, setRenderedKey] = useState(workspaceKey);
+  const [files, setFiles] = useState<AtlasFileEntry[]>(() => initialCache?.files ?? []);
+  const [localEntries, setLocalEntries] = useState<WorkspaceDirEntry[]>(() => initialCache?.localEntries ?? []);
+  const [symbols, setSymbols] = useState<AtlasSymbolEntry[]>(() => initialCache?.symbols ?? []);
+  const [gitMap, setGitMap] = useState<Record<string, GitBadgeKind>>(() => initialCache?.gitMap ?? {});
+  const [commits, setCommits] = useState<CommitEntry[]>(() => initialCache?.commits ?? []);
+  const [cacheHit, setCacheHit] = useState<boolean | null>(() => initialCache?.cacheHit ?? null);
+  const [source, setSource] = useState<ExplorerSource>(() => initialCache?.source ?? null);
   const [filter, setFilter] = useState("");
+  const [debouncedFilter, setDebouncedFilter] = useState("");
   const [loading, setLoading] = useState(false);
+  const [dirLoading, setDirLoading] = useState<Set<string>>(() => new Set());
 
   const [rootExpanded, setRootExpanded] = useState(true);
-  const [expandedDirs, setExpandedDirs] = useState<Set<string>>(() => new Set());
+  const [expandedDirs, setExpandedDirs] = useState<Set<string>>(() =>
+    initialExpandedFromCache(initialCache, usingLocal),
+  );
   const [outlineOpen, setOutlineOpen] = useState(true);
   const [timelineOpen, setTimelineOpen] = useState(false);
   const [draft, setDraft] = useState<InlineDraft | null>(null);
 
-  const desktop = isDesktopApp();
-  const usingLocal = desktop && Boolean(localWorkspaceRoot);
+  const loadedDirsRef = useRef<Set<string>>(new Set(initialCache?.loadedDirs ?? []));
+  const activeKeyRef = useRef(workspaceKey);
+  activeKeyRef.current = workspaceKey;
+  const localEntriesRef = useRef(localEntries);
+  localEntriesRef.current = localEntries;
+  const expandedDirsRef = useRef(expandedDirs);
+  expandedDirsRef.current = expandedDirs;
+  const scanSeqRef = useRef(0);
+  const gitSeqRef = useRef(0);
+
+  if (renderedKey !== workspaceKey) {
+    setRenderedKey(workspaceKey);
+    const cached = workspaceKey ? readWorkspaceCache(workspaceKey, desktop) : null;
+    setFiles(cached?.files ?? []);
+    setLocalEntries(cached?.localEntries ?? []);
+    setSymbols(cached?.symbols ?? []);
+    setGitMap(cached?.gitMap ?? {});
+    setCommits(cached?.commits ?? []);
+    setCacheHit(cached?.cacheHit ?? null);
+    setSource(cached?.source ?? null);
+    setLoading(false);
+    setDirLoading(new Set());
+    setDraft(null);
+    loadedDirsRef.current = new Set(cached?.loadedDirs ?? []);
+    setExpandedDirs(initialExpandedFromCache(cached, usingLocal));
+  }
+
   const effectiveName = usingLocal
     ? localWorkspaceName || localWorkspaceRoot.split(/[\\/]/).pop() || "Workspace"
     : projectName || projectId || "Workspace";
@@ -236,126 +461,267 @@ export function AtlasExplorerPane({ projectId, projectName, rootPath }: AtlasExp
     return tab && tab.kind === "file" ? tab : null;
   }, [tabs, activeTabId]);
 
-  const loadLocalDir = useCallback(async (relDir?: string) => {
-    if (!localWorkspaceRoot) return;
-    const rows = await workspaceListDir(localWorkspaceRoot, relDir);
-    setLocalEntries((prev) => {
-      if (!relDir) return rows;
-      const prefix = `${relDir.replace(/\/+$/, "")}/`;
-      const keep = prev.filter((item) => {
-        const clean = item.path.replace(/^\/+/, "");
-        return !clean.startsWith(prefix);
-      });
-      return [...keep, ...rows];
-    });
-  }, [localWorkspaceRoot]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedFilter(filter);
+    }, FILTER_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [filter]);
 
-  const scan = useCallback(async (refresh = false) => {
-    if (usingLocal) {
-      setLoading(true);
-      try {
-        await loadLocalDir();
-        setSource("local");
-        setCacheHit(null);
-        setSymbols([]);
-      } catch (err) {
-        pushToast(err instanceof Error ? err.message : "Failed to list local folder", "bad");
-        setLocalEntries([]);
-      } finally {
-        setLoading(false);
-      }
-      return;
-    }
+  const loadLocalDir = useCallback(
+    async (relDir?: string): Promise<WorkspaceDirEntry[] | null> => {
+      if (!localWorkspaceRoot) return null;
+      const targetKey = `local:${localWorkspaceRoot}`;
+      const rows = await workspaceListDir(localWorkspaceRoot, relDir);
+      if (activeKeyRef.current !== targetKey) return null;
+      const nextEntries = mergeLocalDirEntries(localEntriesRef.current, relDir, rows);
+      localEntriesRef.current = nextEntries;
+      setLocalEntries(nextEntries);
+      return nextEntries;
+    },
+    [localWorkspaceRoot],
+  );
 
-    if (!projectId || (!token && !desktopSessionActive)) {
-      setFiles([]);
-      setSymbols([]);
-      return;
-    }
+  const scan = useCallback(
+    async (refresh = false, extraDirs: string[] = []) => {
+      const targetKey = workspaceKey;
+      const reqSeq = ++scanSeqRef.current;
 
-    setLoading(true);
-    try {
-      if (desktop && rootPath) {
-        try {
-          const native = await atlasScanWorkspace(rootPath, 1000);
-          setFiles(native.files);
-          setSymbols(native.symbols);
-          setCacheHit(native.cache_hit);
-          setSource("atlas-rust");
-          setExpandedDirs((prev) => {
-            if (prev.size > 0) return prev;
-            const next = new Set<string>();
-            for (const f of native.files) {
-              const slash = f.path.indexOf("/");
-              if (slash > 0) next.add(f.path.slice(0, slash));
-            }
-            return next;
-          });
+      if (usingLocal) {
+        const cached = !refresh ? readWorkspaceCache(targetKey, desktop) : null;
+        const age = cached && cached.updatedAt > 0 ? Date.now() - cached.updatedAt : Infinity;
+        if (!refresh && cached && age <= CACHE_TTL_MS) {
+          setLoading(false);
           return;
-        } catch {
-          // Fall back to API Valkey RepoMap when native command is unavailable.
         }
+        const isBackground = Boolean(cached && !refresh);
+        if (!isBackground) setLoading(true);
+        if (refresh) {
+          invalidateWorkspaceCache(targetKey);
+          loadedDirsRef.current.clear();
+        }
+        try {
+          const dirsToReload = refresh
+            ? Array.from(new Set([...expandedDirsRef.current, ...extraDirs].filter(Boolean)))
+            : Array.from(loadedDirsRef.current).filter(Boolean);
+          const rootRows = await workspaceListDir(localWorkspaceRoot);
+          if (scanSeqRef.current !== reqSeq || activeKeyRef.current !== targetKey) return;
+          const extraEntries: WorkspaceDirEntry[] = [];
+          const reloadedDirs: string[] = [""];
+          if (dirsToReload.length > 0) {
+            const subResults = await Promise.all(
+              dirsToReload.map(async (dir) => {
+                try {
+                  const subRows = await workspaceListDir(localWorkspaceRoot, dir);
+                  return { dir, subRows, ok: true };
+                } catch {
+                  return { dir, subRows: [] as WorkspaceDirEntry[], ok: false };
+                }
+              }),
+            );
+            if (scanSeqRef.current !== reqSeq || activeKeyRef.current !== targetKey) return;
+            for (const item of subResults) {
+              if (item.ok) {
+                reloadedDirs.push(item.dir);
+                extraEntries.push(...item.subRows);
+              }
+            }
+          }
+          const merged = mergeMultiDirEntries(rootRows, extraEntries);
+          loadedDirsRef.current = new Set(reloadedDirs);
+          localEntriesRef.current = merged;
+          setLocalEntries(merged);
+          setSource("local");
+          setCacheHit(null);
+          setSymbols([]);
+          patchWorkspaceCache(targetKey, desktop, {
+            updatedAt: Date.now(),
+            localEntries: merged,
+            loadedDirs: reloadedDirs,
+            expandedDirs: Array.from(expandedDirsRef.current),
+            files: [],
+            symbols: [],
+            cacheHit: null,
+            source: "local",
+            transportRef: getCurrentTransportRef(desktop),
+          });
+        } catch (err) {
+          if (scanSeqRef.current !== reqSeq || activeKeyRef.current !== targetKey) return;
+          if (!isBackground) {
+            pushToast(err instanceof Error ? err.message : "Failed to list local folder", "bad");
+            setLocalEntries([]);
+          }
+        } finally {
+          if (scanSeqRef.current === reqSeq && activeKeyRef.current === targetKey) {
+            setLoading(false);
+          }
+        }
+        return;
       }
-      const qs = refresh ? "?refresh=true" : "";
-      const res = await api.get<{
-        cache_hit?: boolean;
-        files?: AtlasFileEntry[];
-        symbols?: AtlasSymbolEntry[];
-      }>(`/api/projects/${encodeURIComponent(projectId)}/files/map${qs}`);
-      const nextFiles = Array.isArray(res?.files) ? res.files : [];
-      setFiles(nextFiles);
-      setSymbols(Array.isArray(res?.symbols) ? res.symbols : []);
-      setCacheHit(Boolean(res?.cache_hit));
-      setSource("api-valkey");
-      setExpandedDirs((prev) => {
-        if (prev.size > 0) return prev;
-        const next = new Set<string>();
-        for (const f of nextFiles) {
-          const slash = f.path.indexOf("/");
-          if (slash > 0) next.add(f.path.slice(0, slash));
-        }
-        return next;
-      });
-    } catch {
-      setFiles([]);
-      setSymbols([]);
-      setCacheHit(null);
-      setSource(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [usingLocal, loadLocalDir, projectId, rootPath, token, desktopSessionActive, desktop]);
 
-  const loadGitMeta = useCallback(async () => {
-    if (!projectId || (!token && !desktopSessionActive)) {
-      setGitMap({});
-      setCommits([]);
-      return;
-    }
-    const pid = encodeURIComponent(projectId);
-    const [stRes, cmRes] = await Promise.all([
-      api.get<GitStatusResp>(`/api/projects/${pid}/git/status`).catch(() => null),
-      api.get<CommitEntry[]>(`/api/projects/${pid}/git/commits?limit=15`).catch(() => []),
-    ]);
-    if (stRes) {
-      const nextMap: Record<string, GitBadgeKind> = {};
-      for (const p of stRes.unstaged || []) nextMap[p] = "M";
-      for (const p of stRes.untracked || []) nextMap[p] = "U";
-      for (const p of stRes.staged || []) nextMap[p] = "S";
-      setGitMap(nextMap);
-      if (stRes.branch) {
-        updateStatusMeta({ branch: stRes.branch });
+      if (!projectId || (!token && !desktopSessionActive)) {
+        setFiles([]);
+        setSymbols([]);
+        setLoading(false);
+        return;
       }
-    }
-    setCommits(Array.isArray(cmRes) ? cmRes : []);
-  }, [projectId, token, desktopSessionActive]);
+
+      const cached = !refresh ? readWorkspaceCache(targetKey, desktop) : null;
+      const age = cached && cached.updatedAt > 0 ? Date.now() - cached.updatedAt : Infinity;
+      if (!refresh && cached && age <= CACHE_TTL_MS) {
+        setLoading(false);
+        return;
+      }
+
+      const isBackground = Boolean(cached && !refresh);
+      if (!isBackground) setLoading(true);
+      if (refresh) {
+        invalidateWorkspaceCache(targetKey);
+      }
+
+      try {
+        if (desktop && rootPath) {
+          try {
+            const native = await atlasScanWorkspace(rootPath, 1000);
+            if (scanSeqRef.current !== reqSeq || activeKeyRef.current !== targetKey) return;
+            setFiles(native.files);
+            setSymbols(native.symbols);
+            setCacheHit(native.cache_hit);
+            setSource("atlas-rust");
+            const nextExpanded =
+              expandedDirsRef.current.size > 0 ? expandedDirsRef.current : computeTopLevelDirs(native.files);
+            if (expandedDirsRef.current.size === 0 && nextExpanded.size > 0) {
+              setExpandedDirs(nextExpanded);
+            }
+            patchWorkspaceCache(targetKey, desktop, {
+              updatedAt: Date.now(),
+              files: native.files,
+              symbols: native.symbols,
+              cacheHit: native.cache_hit,
+              source: "atlas-rust",
+              expandedDirs: Array.from(nextExpanded),
+              transportRef: getCurrentTransportRef(desktop),
+            });
+            return;
+          } catch {
+            // Fall back to API Valkey RepoMap when native command is unavailable.
+          }
+        }
+        const qs = refresh ? "?refresh=true" : "";
+        const res = await api.get<{
+          cache_hit?: boolean;
+          files?: AtlasFileEntry[];
+          symbols?: AtlasSymbolEntry[];
+        }>(`/api/projects/${encodeURIComponent(projectId)}/files/map${qs}`);
+        if (scanSeqRef.current !== reqSeq || activeKeyRef.current !== targetKey) return;
+        const nextFiles = Array.isArray(res?.files) ? res.files : [];
+        const nextSymbols = Array.isArray(res?.symbols) ? res.symbols : [];
+        const nextCacheHit = Boolean(res?.cache_hit);
+        setFiles(nextFiles);
+        setSymbols(nextSymbols);
+        setCacheHit(nextCacheHit);
+        setSource("api-valkey");
+        const nextExpanded =
+          expandedDirsRef.current.size > 0 ? expandedDirsRef.current : computeTopLevelDirs(nextFiles);
+        if (expandedDirsRef.current.size === 0 && nextExpanded.size > 0) {
+          setExpandedDirs(nextExpanded);
+        }
+        patchWorkspaceCache(targetKey, desktop, {
+          updatedAt: Date.now(),
+          files: nextFiles,
+          symbols: nextSymbols,
+          cacheHit: nextCacheHit,
+          source: "api-valkey",
+          expandedDirs: Array.from(nextExpanded),
+          transportRef: getCurrentTransportRef(desktop),
+        });
+      } catch {
+        if (scanSeqRef.current !== reqSeq || activeKeyRef.current !== targetKey) return;
+        if (!isBackground) {
+          setFiles([]);
+          setSymbols([]);
+          setCacheHit(null);
+          setSource(null);
+        }
+      } finally {
+        if (scanSeqRef.current === reqSeq && activeKeyRef.current === targetKey) {
+          setLoading(false);
+        }
+      }
+    },
+    [workspaceKey, usingLocal, localWorkspaceRoot, projectId, rootPath, token, desktopSessionActive, desktop],
+  );
+
+  const loadGitMeta = useCallback(
+    async (refresh = false) => {
+      const targetKey = workspaceKey;
+      const reqSeq = ++gitSeqRef.current;
+
+      if (!projectId || (!token && !desktopSessionActive)) {
+        setGitMap({});
+        setCommits([]);
+        return;
+      }
+
+      const cached = !refresh ? readWorkspaceCache(targetKey, desktop) : null;
+      if (cached?.gitBranch) {
+        updateStatusMeta({ branch: cached.gitBranch });
+      }
+      const gitAge = cached && typeof cached.gitUpdatedAt === "number" ? Date.now() - cached.gitUpdatedAt : Infinity;
+      if (!refresh && cached && gitAge <= CACHE_TTL_MS) {
+        return;
+      }
+
+      const pid = encodeURIComponent(projectId);
+      const [stRes, cmRes] = await Promise.all([
+        api.get<GitStatusResp>(`/api/projects/${pid}/git/status`).catch(() => null),
+        api.get<CommitEntry[]>(`/api/projects/${pid}/git/commits?limit=15`).catch(() => null),
+      ]);
+      if (gitSeqRef.current !== reqSeq || activeKeyRef.current !== targetKey) return;
+
+      const nextMap: Record<string, GitBadgeKind> = {};
+      let nextBranch = cached?.gitBranch;
+      if (stRes) {
+        for (const p of stRes.unstaged || []) nextMap[p] = "M";
+        for (const p of stRes.untracked || []) nextMap[p] = "U";
+        for (const p of stRes.staged || []) nextMap[p] = "S";
+        setGitMap(nextMap);
+        if (stRes.branch) {
+          nextBranch = stRes.branch;
+          updateStatusMeta({ branch: stRes.branch });
+        }
+      } else if (!cached) {
+        setGitMap({});
+      }
+
+      const nextCommits = Array.isArray(cmRes) ? cmRes : cached?.commits ?? [];
+      if (Array.isArray(cmRes) || !cached) {
+        setCommits(nextCommits);
+      }
+
+      patchWorkspaceCache(targetKey, desktop, {
+        gitMap: stRes ? nextMap : cached?.gitMap ?? {},
+        gitBranch: nextBranch,
+        commits: nextCommits,
+        gitUpdatedAt: Date.now(),
+        transportRef: getCurrentTransportRef(desktop),
+      });
+    },
+    [workspaceKey, projectId, token, desktopSessionActive, desktop],
+  );
 
   useEffect(() => {
     void scan(false);
+    return () => {
+      scanSeqRef.current += 1;
+    };
   }, [scan]);
 
   useEffect(() => {
-    void loadGitMeta();
+    void loadGitMeta(false);
+    return () => {
+      gitSeqRef.current += 1;
+    };
   }, [loadGitMeta]);
 
   const handleOpenFolder = useCallback(async () => {
@@ -367,7 +733,6 @@ export function AtlasExplorerPane({ projectId, projectName, rootPath }: AtlasExp
       const picked = await workspacePickFolder();
       if (picked) {
         setLocalWorkspace(picked);
-        setExpandedDirs(new Set());
         pushToast(`Opened workspace ${picked}`, "good");
       }
     } catch (err) {
@@ -404,17 +769,37 @@ export function AtlasExplorerPane({ projectId, projectName, rootPath }: AtlasExp
 
   const toggleDir = async (dirPath: string) => {
     const willExpand = !expandedDirs.has(dirPath);
-    setExpandedDirs((prev) => {
-      const next = new Set(prev);
-      if (willExpand) next.add(dirPath);
-      else next.delete(dirPath);
-      return next;
-    });
+    const nextExpanded = new Set(expandedDirs);
+    if (willExpand) nextExpanded.add(dirPath);
+    else nextExpanded.delete(dirPath);
+    setExpandedDirs(nextExpanded);
+    if (workspaceKey) {
+      patchWorkspaceCache(workspaceKey, desktop, { expandedDirs: Array.from(nextExpanded) });
+    }
     if (willExpand && usingLocal) {
+      if (loadedDirsRef.current.has(dirPath) || dirLoading.has(dirPath)) {
+        return;
+      }
+      const targetKey = workspaceKey;
+      setDirLoading((prev) => new Set(prev).add(dirPath));
       try {
-        await loadLocalDir(dirPath);
+        const nextEntries = await loadLocalDir(dirPath);
+        if (activeKeyRef.current === targetKey && nextEntries) {
+          loadedDirsRef.current.add(dirPath);
+          patchWorkspaceCache(targetKey, desktop, {
+            localEntries: nextEntries,
+            loadedDirs: Array.from(loadedDirsRef.current),
+            expandedDirs: Array.from(expandedDirsRef.current),
+          });
+        }
       } catch (err) {
         pushToast(err instanceof Error ? err.message : "Failed to read folder", "bad");
+      } finally {
+        setDirLoading((prev) => {
+          const next = new Set(prev);
+          next.delete(dirPath);
+          return next;
+        });
       }
     }
   };
@@ -428,6 +813,7 @@ export function AtlasExplorerPane({ projectId, projectName, rootPath }: AtlasExp
       return;
     }
     try {
+      const extraDirs: string[] = [];
       if (draft.mode === "rename" && draft.targetPath) {
         if (!usingLocal) {
           pushToast("Rename requires a local Desktop workspace.", "info");
@@ -437,6 +823,7 @@ export function AtlasExplorerPane({ projectId, projectName, rootPath }: AtlasExp
         const parent = draft.parentPath;
         const nextRel = joinRel(parent, rawName);
         await workspaceRenameEntry(localWorkspaceRoot, draft.targetPath, nextRel);
+        if (parent) extraDirs.push(parent);
         pushToast(`Renamed to ${rawName}`, "good");
       } else {
         const rel = joinRel(draft.parentPath, rawName);
@@ -451,6 +838,7 @@ export function AtlasExplorerPane({ projectId, projectName, rootPath }: AtlasExp
           });
         }
         if (draft.parentPath) {
+          extraDirs.push(draft.parentPath);
           setExpandedDirs((prev) => new Set(prev).add(draft.parentPath));
         }
         pushToast(`Created ${rawName}`, "good");
@@ -459,7 +847,9 @@ export function AtlasExplorerPane({ projectId, projectName, rootPath }: AtlasExp
         }
       }
       setDraft(null);
-      await scan(true);
+      invalidateWorkspaceCache(workspaceKey);
+      loadedDirsRef.current.clear();
+      await scan(true, extraDirs);
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Workspace operation failed", "bad");
     }
@@ -473,13 +863,15 @@ export function AtlasExplorerPane({ projectId, projectName, rootPath }: AtlasExp
     try {
       await workspaceDeleteEntry(localWorkspaceRoot, node.path);
       pushToast(`Deleted ${node.name}`, "good");
+      invalidateWorkspaceCache(workspaceKey);
+      loadedDirsRef.current.clear();
       await scan(true);
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Delete failed", "bad");
     }
   };
 
-  const q = filter.trim().toLowerCase();
+  const q = debouncedFilter.trim().toLowerCase();
 
   const treeNodes = useMemo(() => {
     if (usingLocal) {
@@ -530,6 +922,7 @@ export function AtlasExplorerPane({ projectId, projectName, rootPath }: AtlasExp
       }
 
       if (node.isDir) {
+        const isDirLoading = dirLoading.has(node.path);
         return (
           <div key={node.path} role="treeitem" aria-expanded={isExpanded}>
             <div className="wb-tree-row">
@@ -546,6 +939,9 @@ export function AtlasExplorerPane({ projectId, projectName, rootPath }: AtlasExp
                   <Folder size={13} className="wb-ico-folder" aria-hidden="true" />
                 )}
                 <span className="wb-tree-name">{node.name}</span>
+                {isDirLoading ? (
+                  <RefreshCw size={11} className="step-icon-active" aria-label={`Loading ${node.name}`} />
+                ) : null}
               </button>
               <div className="wb-tree-row-actions">
                 <button
@@ -601,6 +997,11 @@ export function AtlasExplorerPane({ projectId, projectName, rootPath }: AtlasExp
                       }}
                     />
                   </form>
+                ) : null}
+                {isDirLoading && node.children.length === 0 ? (
+                  <div className={`muted small wb-tree-note wb-depth-${Math.min(depth + 1, 10)}`}>
+                    Loading...
+                  </div>
                 ) : null}
                 {renderNodes(node.children, depth + 1)}
               </div>
@@ -721,7 +1122,10 @@ export function AtlasExplorerPane({ projectId, projectName, rootPath }: AtlasExp
             className="wb-tiny-btn"
             aria-label="Collapse All"
             title="Collapse All Folders"
-            onClick={() => setExpandedDirs(new Set())}
+            onClick={() => {
+              setExpandedDirs(new Set());
+              if (workspaceKey) patchWorkspaceCache(workspaceKey, desktop, { expandedDirs: [] });
+            }}
           >
             <ChevronsDownUp size={13} />
           </button>
@@ -731,8 +1135,10 @@ export function AtlasExplorerPane({ projectId, projectName, rootPath }: AtlasExp
             aria-label="Refresh Atlas Explorer"
             title="Refresh"
             onClick={() => {
+              invalidateWorkspaceCache(workspaceKey);
+              loadedDirsRef.current.clear();
               void scan(true);
-              void loadGitMeta();
+              void loadGitMeta(true);
             }}
           >
             <RefreshCw size={12} />

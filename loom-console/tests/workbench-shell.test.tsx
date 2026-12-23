@@ -254,7 +254,7 @@ describe("AIDE Branding, MCP Port 7061 & PTY Elevation", () => {
 });
 
 describe("5-Region AIDE Workbench Shell, Atlas Explorer, Topology & Voice Bar", () => {
-  it("keeps all 18 route tabs alive, opens Atlas file into Monaco tab, and switches Bottom/Right docks", async () => {
+  it("keeps all 20 route tabs alive, opens Atlas file into Monaco tab, and switches Bottom/Right docks", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
@@ -294,7 +294,7 @@ describe("5-Region AIDE Workbench Shell, Atlas Explorer, Topology & Voice Bar", 
       }),
     );
 
-    expect(ROUTES).toHaveLength(18);
+    expect(ROUTES).toHaveLength(20);
 
     const { container } = render(
       <AppShell

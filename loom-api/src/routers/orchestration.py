@@ -17,7 +17,7 @@ from lib.schemas import ChatIn
 from lib.timeutil import utcnow
 from models.comms import Decision
 from models.credential import Credential, CredentialPool, CredentialPoolMember, CredentialUsage
-from orchestrator import capacity, chat, dispatcher, llm, llm_fallback, loop_engine, policy, watchdog, workflows
+from orchestrator import capacity, chat, dispatcher, llm, llm_fallback, loop_engine, policy, roundtable, watchdog, workflows
 from scheduler import engine
 from services import settings_store, system
 from services.serialize import decision_json
@@ -304,34 +304,19 @@ def list_workflows(project_id: str | None = None, db: Session = Depends(get_db))
 
 @router.post("/workflows", response_model=DynamicDictOut,
              summary="Create or update a custom workflow playbook")
-def save_workflow(
-    body: WorkflowSaveIn,
-    request: Request,
-    db: Session = Depends(get_db),
-) -> dict[str, Any]:
+def save_workflow(body: WorkflowSaveIn, request: Request, db: Session = Depends(get_db)) -> dict[str, Any]:
     wf_id = (body.id or body.workflow_id or body.name).strip()
     return workflows.save_workflow(
-        db,
-        body.project_id,
-        workflow_id=wf_id,
-        name=body.name,
-        description=body.description,
-        slash_command=body.slash_command,
-        steps=body.steps,
-        prompt_template=body.prompt_template,
-        mode=body.mode,
-        actor=_actor(request),
+        db, body.project_id, workflow_id=wf_id, name=body.name, description=body.description,
+        slash_command=body.slash_command, steps=body.steps, prompt_template=body.prompt_template,
+        mode=body.mode, actor=_actor(request),
     )
 
 
 @router.delete("/workflows/{workflow_id}", response_model=WorkflowDeleteOut,
                summary="Delete a custom workflow playbook")
-def delete_workflow(
-    workflow_id: str,
-    request: Request,
-    project_id: str | None = None,
-    db: Session = Depends(get_db),
-) -> dict[str, Any]:
+def delete_workflow(workflow_id: str, request: Request, project_id: str | None = None,
+                    db: Session = Depends(get_db)) -> dict[str, Any]:
     deleted = workflows.delete_workflow(db, project_id, workflow_id, actor=_actor(request))
     return {"deleted": deleted, "workflow_id": workflow_id}
 
@@ -342,25 +327,15 @@ def _run_workflow(workflow_id: str, body: WorkflowRunIn) -> dict[str, Any]:
         user_input = body.input.strip() or str(wf.get("name") or workflow_id)
         mode = body.mode or str(wf.get("mode") or "agent")
         return chat.reply(
-            db,
-            body.project_id,
-            user_input,
-            provider=body.provider,
-            model=body.model,
-            mode=mode,
-            reasoning_effort=body.reasoning_effort,
-            temperature=body.temperature,
-            max_tokens=body.max_tokens,
-            workflow_id=wf["id"],
+            db, body.project_id, user_input, provider=body.provider, model=body.model,
+            mode=mode, reasoning_effort=body.reasoning_effort, temperature=body.temperature,
+            max_tokens=body.max_tokens, workflow_id=wf["id"],
         )
 
 
 @router.post("/workflows/{workflow_id}/run", response_model=DynamicDictOut,
              summary="Expand and execute a workflow through orchestrator chat")
-async def run_workflow(
-    workflow_id: str,
-    body: WorkflowRunIn = Body(default_factory=WorkflowRunIn),
-) -> dict[str, Any]:
+async def run_workflow(workflow_id: str, body: WorkflowRunIn = Body(default_factory=WorkflowRunIn)) -> dict[str, Any]:
     return await asyncio.to_thread(_run_workflow, workflow_id, body)
 
 
@@ -372,26 +347,38 @@ def chat_history(project_id: str | None = None, db: Session = Depends(get_db)) -
 def _chat(body: ChatIn) -> dict[str, Any]:
     with session_scope() as db:
         return chat.reply(
-            db,
-            body.project_id,
-            body.message,
-            provider=body.provider,
-            model=body.model,
-            mode=body.mode,
-            reasoning_effort=body.reasoning_effort,
-            temperature=body.temperature,
-            max_tokens=body.max_tokens,
-            workflow_id=body.workflow_id,
-            thread_id=body.thread_id,
-            mentions=body.mentions,
-            attachments=body.attachments,
-            ai_settings=body.ai_settings,
+            db, body.project_id, body.message, provider=body.provider, model=body.model,
+            mode=body.mode, reasoning_effort=body.reasoning_effort, temperature=body.temperature,
+            max_tokens=body.max_tokens, workflow_id=body.workflow_id, thread_id=body.thread_id,
+            mentions=body.mentions, attachments=body.attachments, ai_settings=body.ai_settings,
         )
 
 
 @router.post("/chat", response_model=DynamicDictOut, summary="Send a message to the orchestrator chat")
 async def chat_send(body: ChatIn) -> dict[str, Any]:
     return await asyncio.to_thread(_chat, body)
+
+
+def _team_roundtable(body: roundtable.TeamRoundtableIn) -> dict[str, Any]:
+    with session_scope() as db:
+        return roundtable.run_roundtable(
+            db, body.project_id, body.topic, roles=body.roles,
+            provider=body.provider, model=body.model, max_turns=body.max_turns,
+        )
+
+
+@router.post("/team-roundtable", response_model=DynamicDictOut,
+             summary="Run a live multi-agent roundtable persisted to a group thread")
+async def team_roundtable(body: roundtable.TeamRoundtableIn) -> dict[str, Any]:
+    """Execute sequential role turns in a group thread and emit live SSE thread events."""
+    return await asyncio.to_thread(_team_roundtable, body)
+
+
+@router.get("/integrations", response_model=DynamicDictOut,
+            summary="Get live readiness status for providers, MCP, Chrome CDP and Antigravity")
+def integrations(project_id: str | None = None, db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Return provider catalog, MCP snippet without secrets, Chrome CDP and Antigravity status."""
+    return roundtable.integrations_status(db, project_id)
 
 
 @router.get("/decisions", response_model=list[DynamicDictOut], summary="List recent orchestrator decisions")
@@ -438,18 +425,11 @@ def dispatch_now(
              summary="Start a 10-phase autonomous loop for a project")
 def loop_start(body: LoopStartIn, request: Request, db: Session = Depends(get_db)) -> dict[str, Any]:
     cfg = loop_engine.LoopConfig(
-        max_iterations=body.max_iterations,
-        no_progress_limit=body.no_progress_limit,
-        failure_limit=body.failure_limit,
-        actor=_actor(request),
+        max_iterations=body.max_iterations, no_progress_limit=body.no_progress_limit,
+        failure_limit=body.failure_limit, actor=_actor(request),
     )
     return loop_engine.start_loop(
-        db,
-        body.project_id,
-        goal=body.goal,
-        mode=body.autonomy_mode,
-        config=cfg,
-        loop_id=body.loop_id,
+        db, body.project_id, goal=body.goal, mode=body.autonomy_mode, config=cfg, loop_id=body.loop_id,
     )
 
 
@@ -457,10 +437,7 @@ def loop_start(body: LoopStartIn, request: Request, db: Session = Depends(get_db
              summary="Advance the autonomous loop by one phase")
 def loop_step(body: LoopStepIn, request: Request, db: Session = Depends(get_db)) -> dict[str, Any]:
     return loop_engine.step(
-        db,
-        body.project_id,
-        loop_id=body.loop_id,
-        operator_action=body.operator_action,
+        db, body.project_id, loop_id=body.loop_id, operator_action=body.operator_action,
         config=loop_engine.LoopConfig(actor=_actor(request)),
     )
 
@@ -469,27 +446,18 @@ def loop_step(body: LoopStepIn, request: Request, db: Session = Depends(get_db))
              summary="Run the autonomous loop until paused, completed, or escalated")
 def loop_run(body: LoopStepIn, request: Request, db: Session = Depends(get_db)) -> dict[str, Any]:
     return loop_engine.run(
-        db,
-        body.project_id,
-        loop_id=body.loop_id,
-        operator_action=body.operator_action,
+        db, body.project_id, loop_id=body.loop_id, operator_action=body.operator_action,
         config=loop_engine.LoopConfig(actor=_actor(request)),
     )
 
 
 @router.get("/loop/status", response_model=DynamicDictOut,
             summary="Get autonomous loop status and checkpoints for a project")
-def loop_status(
-    project_id: str, loop_id: str | None = None, db: Session = Depends(get_db)
-) -> dict[str, Any]:
+def loop_status(project_id: str, loop_id: str | None = None, db: Session = Depends(get_db)) -> dict[str, Any]:
     return loop_engine.get_status(db, project_id, loop_id=loop_id)
 
 
 @router.put("/loop/mode", response_model=DynamicDictOut,
             summary="Set the autonomy mode for a project")
-def loop_set_mode(
-    body: AutonomyModeIn, request: Request, db: Session = Depends(get_db)
-) -> dict[str, Any]:
-    return loop_engine.set_autonomy_mode(
-        db, body.project_id, body.autonomy_mode, actor=_actor(request)
-    )
+def loop_set_mode(body: AutonomyModeIn, request: Request, db: Session = Depends(get_db)) -> dict[str, Any]:
+    return loop_engine.set_autonomy_mode(db, body.project_id, body.autonomy_mode, actor=_actor(request))

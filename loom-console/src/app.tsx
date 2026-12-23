@@ -35,6 +35,8 @@ import {
   TerminalView,
 } from "./views/platform-views.tsx";
 import { SettingsView } from "./views/settings-view.tsx";
+import { ExtensionsDrawer } from "./views/extensions-drawer.tsx";
+import { BrowserPreviewPane } from "./workbench/browser-preview-pane.tsx";
 
 export function renderRouteView(path: string, param?: string) {
   switch (path) {
@@ -58,6 +60,10 @@ export function renderRouteView(path: string, param?: string) {
       return <GitWorkbenchView />;
     case "/terminal":
       return <TerminalView />;
+    case "/browser":
+      return <BrowserPreviewPane />;
+    case "/extensions":
+      return <ExtensionsDrawer />;
     case "/screenshots":
       return <ScreenshotsView />;
     case "/credentials":
