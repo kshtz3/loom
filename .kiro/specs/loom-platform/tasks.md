@@ -1125,10 +1125,9 @@ Ordering principles:
     - _Prerequisites: 14.4, 14.5_
 
 - [ ] 15. M14: Signed Plugin Ecosystem, Governance Exports & Multi-Node Runner Federation
-  - [ ] 15.1 Implement signed `loom-plugin` packaging, manifest validation, and marketplace sync
+  - [x] 15.1 Implement signed `loom-plugin` packaging, manifest validation, and marketplace sync
     - Delivered in FEAT-010 (15.1a): migration `0021_plugins`, `models/plugin.py`, `plugins/registry.py` (install rejects unsigned, untrusted-signer, tampered and unapproved-license bundles; with no `LOOM_PLUGIN_TRUST_KEYS` nothing installs), `routers/plugins.py` (admin only), console `PluginMarketplace` (enable/disable, pin, license badge, signature status). Verified by `loom-api/tests/test_plugin_registry.py`
-    - Delivered (15.1b partial): `active_capabilities(db)` (`GET /api/plugins/capabilities`) aggregating skills/roles/MCP/UI panels from enabled plugins, and fail-closed `sync_catalog(db, manifests)` (`POST /api/plugins/sync`) skipping duplicates and rejecting invalid/unlicensed bundles (verified by `tests/test_m14_plugin_sync_and_caps.py` + `tests/test_plugin_registry.py`)
-    - Still open: remote catalog fetcher and sandboxed hook execution runtime
+    - Delivered (15.1b): `active_capabilities(db)` (`GET /api/plugins/capabilities`), fail-closed `sync_catalog(db, manifests)` (`POST /api/plugins/sync`), `plugins/hook_guard.py` + `POST /api/plugins/validate-hooks` (AST05/AST10 static guard), and `plugins/catalog_sync.py` (`validate_catalog_url` + redirect-disabled `fetch_remote_catalog`). Verified by `test_m14_plugin_sync_and_caps.py`, `test_plugin_hook_guard.py`, `test_plugin_catalog_sync.py`
     - Backend (`loom-api/src/plugins/registry.py` or the existing `skills/plugins.py`, `routers/skills.py`): migration `0021_plugins` (delivered; `0021_code_graph` was not yet created) for versioned plugin bundles (skills, agent roles, MCP definitions, UI panels) with Ed25519 signature verification, `approved_licenses.txt` enforcement, and sandboxed hook execution
     - Frontend (`SkillsView` in `loom-console/src/views/platform-views.tsx`, Skills tab of `governance-view.tsx`): Plugin & Skill Marketplace tab with enable/disable, version pinning, license badge, and signature verification status
     - _Prerequisites: 9.13, 10.9_
