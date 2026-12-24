@@ -16,6 +16,7 @@ from lib.exceptions import NotFoundError
 from lib.timeutil import utcnow
 from models.run import Runner
 from scheduler.federation import VALID_STATUSES, FederationRegistry, RunnerNode
+from scheduler.federation_bind import select_runner_node
 from services import audit
 
 router = APIRouter(tags=["federation", "audit"])
@@ -200,6 +201,30 @@ def _collect_audit_records(db: Session, body: AuditExportIn) -> list[dict[str, A
         rows.extend(audit.entry_json(row) for row in page)
         before_id = page[-1].id
     return sorted(rows[: evidence.MAX_EXPORT_ROWS], key=lambda item: item["id"])
+
+
+@router.get(
+    "/api/runners/select",
+    response_model=RunnerNodeOut | None,
+    summary="Select the least-loaded ready runner matching capability filters",
+)
+def select_best_runner(
+    arch: str | None = None,
+    gpu: bool = False,
+    tag: list[str] = Query(default_factory=list),
+    db: Session = Depends(get_db),
+) -> dict[str, Any] | None:
+    """Return the best eligible persisted runner node, or null when none qualify."""
+    node = select_runner_node(
+        db,
+        required_arch=arch,
+        requires_gpu=gpu,
+        required_tags=tag or None,
+    )
+    if node is None:
+        return None
+    row = db.get(Runner, node.node_id)
+    return _node_view(node, row)
 
 
 @router.get(

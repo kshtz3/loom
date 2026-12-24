@@ -40,3 +40,15 @@ def test_validate_hooks_rejects_unknown_event_and_bad_timeout() -> None:
     ])
     assert all_ok is False
     assert len(verdicts[0].reasons) == 2
+
+
+def test_validate_hooks_http_endpoint_contract() -> None:
+    from routers.plugins import HookAuditItemIn, validate_plugin_hooks
+
+    payload = [
+        HookAuditItemIn(name="ok", event="task.verified", entrypoint="h:run", content="return True"),
+        HookAuditItemIn(name="bad", event="task.created", entrypoint="h:bad", content="eval(x)"),
+    ]
+    res = validate_plugin_hooks(payload)
+    assert res["all_allowed"] is False
+    assert [v["allowed"] for v in res["verdicts"]] == [True, False]
