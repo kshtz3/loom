@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
+  Globe,
   ListChecks,
   Maximize2,
   Minimize2,
+  Plus,
   Radio,
   RefreshCw,
   ScrollText,
@@ -14,12 +16,14 @@ import { api } from "../core/api-client.ts";
 import { relTime, shortId } from "../core/format.ts";
 import { pushToast, useConsoleStore } from "../core/store.ts";
 import {
+  addPtyTab,
   setBottomTab,
   setWorkbenchState,
   toggleBottomPanel,
   useWorkbenchStore,
   type BottomDrawerTab,
 } from "../core/workbench-store.ts";
+import { navigate } from "../routes.ts";
 import { PtyTerminalPane } from "../ui/pty-terminal-pane.tsx";
 import { Badge, EmptyState } from "../ui/shared.tsx";
 
@@ -174,6 +178,27 @@ export function BottomDrawer() {
           ))}
         </div>
         <div className="wb-drawer-actions">
+          <button
+            type="button"
+            className="wb-tiny-btn"
+            aria-label="New Terminal"
+            title="New Terminal"
+            onClick={() => {
+              addPtyTab();
+              setBottomTab("pty", true);
+            }}
+          >
+            <Plus size={13} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="wb-tiny-btn"
+            aria-label="Browser"
+            title="Integrated Browser Preview"
+            onClick={() => navigate("/browser")}
+          >
+            <Globe size={12} aria-hidden="true" />
+          </button>
           <button
             type="button"
             className="wb-tiny-btn"

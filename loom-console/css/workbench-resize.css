@@ -1,0 +1,110 @@
+/*
+  workbench-resize.css: Resizable pane handles and custom-property-driven dimensions
+  for .wb-left-sidebar, .wb-right-dock, and .wb-bottom-drawer.
+*/
+
+.wb-resize-handle {
+  position: relative;
+  flex: 0 0 auto;
+  z-index: 12;
+  background: transparent;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+  transition: background 0.14s var(--ease-out);
+}
+
+.wb-resize-handle::after {
+  content: "";
+  position: absolute;
+  background: var(--line-subtle);
+  transition: background 0.14s var(--ease-out);
+}
+
+.wb-resize-handle.vertical {
+  width: 5px;
+  height: 100%;
+  cursor: col-resize;
+}
+
+.wb-resize-handle.vertical::after {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+}
+
+.wb-resize-handle.horizontal {
+  height: 5px;
+  width: 100%;
+  cursor: row-resize;
+}
+
+.wb-resize-handle.horizontal::after {
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  transform: translateY(-50%);
+}
+
+.wb-resize-handle:hover,
+.wb-resize-handle:focus-visible,
+.wb-resize-handle.active {
+  background: var(--accent-soft);
+}
+
+.wb-resize-handle:hover::after,
+.wb-resize-handle:focus-visible::after,
+.wb-resize-handle.active::after {
+  background: var(--accent);
+}
+
+.wb-resize-handle.vertical:hover::after,
+.wb-resize-handle.vertical:focus-visible::after,
+.wb-resize-handle.vertical.active::after {
+  width: 2px;
+}
+
+.wb-resize-handle.horizontal:hover::after,
+.wb-resize-handle.horizontal:focus-visible::after,
+.wb-resize-handle.horizontal.active::after {
+  height: 2px;
+}
+
+/* Custom-property-driven pane dimensions with safe defaults */
+.wb-left-sidebar {
+  width: var(--wb-left-w, 272px);
+  min-width: 180px;
+  max-width: 520px;
+}
+
+.wb-right-dock {
+  width: var(--wb-right-w, 368px);
+  min-width: 260px;
+  max-width: 640px;
+}
+
+.wb-bottom-drawer,
+.wb-bottom-drawer.tall {
+  flex: 0 0 var(--wb-bottom-h, 240px);
+  height: var(--wb-bottom-h, 240px);
+  min-height: 120px;
+  max-height: 560px;
+}
+
+/* Disable text selection and transitions during active drag */
+body.wb-resizing {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body.wb-resizing *,
+body.wb-resizing .wb-left-sidebar,
+body.wb-resizing .wb-right-dock,
+body.wb-resizing .wb-bottom-drawer,
+body.wb-resizing .wb-resize-handle,
+body.wb-resizing .wb-resize-handle::after {
+  transition: none;
+}

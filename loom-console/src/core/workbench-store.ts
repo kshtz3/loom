@@ -69,10 +69,51 @@ export interface WorkbenchState {
   fileNavIndex: number;
   revealRequest: RevealRequest | null;
   statusMeta: WorkbenchStatusMeta;
+  leftWidth: number;
+  rightWidth: number;
+  bottomHeight: number;
 }
+
+export const DEFAULT_LEFT_WIDTH = 272;
+export const MIN_LEFT_WIDTH = 180;
+export const MAX_LEFT_WIDTH = 520;
+export const DEFAULT_RIGHT_WIDTH = 368;
+export const MIN_RIGHT_WIDTH = 260;
+export const MAX_RIGHT_WIDTH = 640;
+export const DEFAULT_BOTTOM_HEIGHT = 240;
+export const MIN_BOTTOM_HEIGHT = 120;
+export const MAX_BOTTOM_HEIGHT = 560;
 
 const STORAGE_PINNED = "aide_pinned_agents";
 const STORAGE_LOCAL_ROOT = "aide_local_workspace_root";
+const STORAGE_LEFT_WIDTH = "aide_wb_left_w";
+const STORAGE_RIGHT_WIDTH = "aide_wb_right_w";
+const STORAGE_BOTTOM_HEIGHT = "aide_wb_bottom_h";
+
+function clampDimension(value: number, min: number, max: number, fallback: number): number {
+  if (!Number.isFinite(value)) return fallback;
+  return Math.round(Math.min(max, Math.max(min, value)));
+}
+
+function loadDimension(key: string, fallback: number, min: number, max: number): number {
+  if (typeof localStorage === "undefined") return fallback;
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    return clampDimension(Number(raw), min, max, fallback);
+  } catch {
+    return fallback;
+  }
+}
+
+function saveDimension(key: string, value: number): void {
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(key, String(value));
+  } catch {
+    // Ignore storage quota or security errors.
+  }
+}
 
 function loadPinnedAgents(): string[] {
   if (typeof localStorage === "undefined") return [];
@@ -140,6 +181,15 @@ function makeInitialState(preserveStorage = false): WorkbenchState {
       sandboxFree: 0,
       sandboxCapacity: 0,
     },
+    leftWidth: preserveStorage
+      ? loadDimension(STORAGE_LEFT_WIDTH, DEFAULT_LEFT_WIDTH, MIN_LEFT_WIDTH, MAX_LEFT_WIDTH)
+      : DEFAULT_LEFT_WIDTH,
+    rightWidth: preserveStorage
+      ? loadDimension(STORAGE_RIGHT_WIDTH, DEFAULT_RIGHT_WIDTH, MIN_RIGHT_WIDTH, MAX_RIGHT_WIDTH)
+      : DEFAULT_RIGHT_WIDTH,
+    bottomHeight: preserveStorage
+      ? loadDimension(STORAGE_BOTTOM_HEIGHT, DEFAULT_BOTTOM_HEIGHT, MIN_BOTTOM_HEIGHT, MAX_BOTTOM_HEIGHT)
+      : DEFAULT_BOTTOM_HEIGHT,
   };
 }
 
@@ -196,6 +246,35 @@ export function toggleBottomPanel(): void {
 
 export function toggleRightPanel(): void {
   setWorkbenchState({ rightOpen: !wbState.rightOpen });
+}
+
+export function setLeftWidth(px: number): void {
+  const next = clampDimension(px, MIN_LEFT_WIDTH, MAX_LEFT_WIDTH, wbState.leftWidth);
+  saveDimension(STORAGE_LEFT_WIDTH, next);
+  if (next !== wbState.leftWidth) setWorkbenchState({ leftWidth: next });
+}
+
+export function setRightWidth(px: number): void {
+  const next = clampDimension(px, MIN_RIGHT_WIDTH, MAX_RIGHT_WIDTH, wbState.rightWidth);
+  saveDimension(STORAGE_RIGHT_WIDTH, next);
+  if (next !== wbState.rightWidth) setWorkbenchState({ rightWidth: next });
+}
+
+export function setBottomHeight(px: number): void {
+  const next = clampDimension(px, MIN_BOTTOM_HEIGHT, MAX_BOTTOM_HEIGHT, wbState.bottomHeight);
+  saveDimension(STORAGE_BOTTOM_HEIGHT, next);
+  if (next !== wbState.bottomHeight) setWorkbenchState({ bottomHeight: next });
+}
+
+export function resetWorkbenchLayout(): void {
+  saveDimension(STORAGE_LEFT_WIDTH, DEFAULT_LEFT_WIDTH);
+  saveDimension(STORAGE_RIGHT_WIDTH, DEFAULT_RIGHT_WIDTH);
+  saveDimension(STORAGE_BOTTOM_HEIGHT, DEFAULT_BOTTOM_HEIGHT);
+  setWorkbenchState({
+    leftWidth: DEFAULT_LEFT_WIDTH,
+    rightWidth: DEFAULT_RIGHT_WIDTH,
+    bottomHeight: DEFAULT_BOTTOM_HEIGHT,
+  });
 }
 
 export function setSessionFilter(filter: SessionFilter): void {

@@ -24,7 +24,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' http://127.0.0.1:7060 http://localhost:7060 http://127.0.0.1:7061 http://localhost:7061 ws://127.0.0.1:7060 ws://localhost:7060; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none';"
+      "csp": "default-src 'self'; script-src 'self'; worker-src 'self' blob:; connect-src 'self' http://127.0.0.1:7060 http://localhost:7060 http://127.0.0.1:7061 http://localhost:7061 ws://127.0.0.1:7060 ws://localhost:7060 https://open-vsx.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; frame-src 'self' http://127.0.0.1:* http://localhost:*; object-src 'none'; base-uri 'self'; frame-ancestors 'none';"
     }
   },
   "bundle": {

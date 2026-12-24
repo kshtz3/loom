@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getState, setState } from "../src/core/store.ts";
+import { getWorkbenchState, openFileTab, resetWorkbenchState } from "../src/core/workbench-store.ts";
 import { CommandPalette } from "../src/shell/command-palette.tsx";
 
 function pressCtrlK(): void {
@@ -10,8 +11,27 @@ function pressCtrlK(): void {
   });
 }
 
+function pressCtrlShiftP(): void {
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "P", ctrlKey: true, shiftKey: true }));
+  });
+}
+
+function pressCtrlP(): void {
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "p", ctrlKey: true }));
+  });
+}
+
+function pressF1(): void {
+  act(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "F1" }));
+  });
+}
+
 beforeEach(() => {
   window.location.hash = "";
+  resetWorkbenchState();
   setState({ paletteOpen: false, projectId: "", projects: [{ id: "p1", name: "Alpha", root_path: "/work/alpha" }] });
 });
 
@@ -72,5 +92,117 @@ describe("CommandPalette", () => {
     expect(screen.getByText("No matching commands")).toBeTruthy();
     fireEvent.keyDown(screen.getByPlaceholderText(/Jump to view/), { key: "Enter" });
     expect(getState().paletteOpen).toBe(true);
+  });
+
+  it("opens in command mode with Ctrl+Shift+P and F1, hiding file candidates", () => {
+    openFileTab("src/main.tsx", "main.tsx", "console.log(1);");
+    render(<CommandPalette />);
+
+    pressCtrlShiftP();
+    const input = screen.getByPlaceholderText(/Jump to view/) as HTMLInputElement;
+    expect(input.value).toBe(">");
+    expect(screen.queryByRole("option", { name: /main\.tsx/ })).toBeNull();
+
+    fireEvent.change(input, { target: { value: ">main.tsx" } });
+    expect(screen.getByText("No matching commands")).toBeTruthy();
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    expect(getState().paletteOpen).toBe(false);
+
+    pressF1();
+    const f1Input = screen.getByPlaceholderText(/Jump to view/) as HTMLInputElement;
+    expect(f1Input.value).toBe(">");
+  });
+
+  it("opens in file quick-open mode with Ctrl+P and ranks files first", () => {
+    openFileTab("src/app.tsx", "app.tsx", "export const App = () => null;");
+    render(<CommandPalette />);
+
+    pressCtrlP();
+    const input = screen.getByPlaceholderText(/Jump to view/) as HTMLInputElement;
+    expect(input.value).toBe("");
+    const options = screen.getAllByRole("option");
+    expect(options[0].textContent).toContain("app.tsx");
+  });
+
+  it("runs Browser, Extensions, and Terminal IDE commands", () => {
+    render(<CommandPalette />);
+
+    pressCtrlShiftP();
+    const input = screen.getByPlaceholderText(/Jump to view/);
+    fireEvent.change(input, { target: { value: ">Browser: Open Integrated Preview" } });
+    fireEvent.click(screen.getByRole("option", { name: /Browser: Open Integrated Preview/ }));
+    expect(window.location.hash).toBe("#/browser");
+
+    pressCtrlShiftP();
+    fireEvent.change(screen.getByPlaceholderText(/Jump to view/), { target: { value: ">Extensions: Open Marketplace" } });
+    fireEvent.click(screen.getByRole("option", { name: /Extensions: Open Marketplace & Skills/ }));
+    expect(window.location.hash).toBe("#/extensions");
+
+    const beforePtyCount = getWorkbenchState().ptyTabIds.length;
+    pressCtrlShiftP();
+    fireEvent.change(screen.getByPlaceholderText(/Jump to view/), { target: { value: ">Terminal: New Integrated Terminal" } });
+    fireEvent.click(screen.getByRole("option", { name: /Terminal: New Integrated Terminal/ }));
+    expect(getWorkbenchState().ptyTabIds.length).toBe(beforePtyCount + 1);
+    expect(getWorkbenchState().bottomOpen).toBe(true);
+    expect(getWorkbenchState().bottomTab).toBe("pty");
+  });
+
+  it("runs AI, Governance, Explorer, Reset Layout, and Shortcuts IDE commands", () => {
+    const refreshSpy = vi.fn();
+    const resetSpy = vi.fn();
+    const shortcutsSpy = vi.fn();
+    window.addEventListener("aide:atlas-refresh", refreshSpy);
+    window.addEventListener("aide:reset-layout", resetSpy);
+    window.addEventListener("aide:open-shortcuts", shortcutsSpy);
+
+    try {
+      render(<CommandPalette />);
+
+      pressCtrlShiftP();
+      fireEvent.change(screen.getByPlaceholderText(/Jump to view/), { target: { value: ">AI: Run Multi-Agent Team Roundtable" } });
+      fireEvent.click(screen.getByRole("option", { name: /AI: Run Multi-Agent Team Roundtable/ }));
+      expect(getWorkbenchState().rightOpen).toBe(true);
+      expect(getWorkbenchState().rightTab).toBe("threads");
+
+      pressCtrlShiftP();
+      fireEvent.change(screen.getByPlaceholderText(/Jump to view/), { target: { value: ">AI: Switch Provider & Model" } });
+      fireEvent.click(screen.getByRole("option", { name: /AI: Switch Provider & Model/ }));
+      expect(getWorkbenchState().rightTab).toBe("chat");
+      expect(getWorkbenchState().aiSettingsOpen).toBe(true);
+
+      pressCtrlShiftP();
+      fireEvent.change(screen.getByPlaceholderText(/Jump to view/), { target: { value: ">Terminal: Toggle Terminal Panel" } });
+      fireEvent.click(screen.getByRole("option", { name: /Terminal: Toggle Terminal Panel/ }));
+      expect(getWorkbenchState().bottomOpen).toBe(true);
+      expect(getWorkbenchState().bottomTab).toBe("pty");
+
+      pressCtrlShiftP();
+      fireEvent.change(screen.getByPlaceholderText(/Jump to view/), { target: { value: ">Settings: Open Governance & Settings" } });
+      fireEvent.click(screen.getByRole("option", { name: /Settings: Open Governance & Settings/ }));
+      expect(window.location.hash).toBe("#/governance");
+
+      pressCtrlShiftP();
+      fireEvent.change(screen.getByPlaceholderText(/Jump to view/), { target: { value: ">Explorer: Refresh Atlas Tree" } });
+      fireEvent.click(screen.getByRole("option", { name: /Explorer: Refresh Atlas Tree/ }));
+      expect(getWorkbenchState().activitySection).toBe("explorer");
+      expect(refreshSpy).toHaveBeenCalledTimes(1);
+
+      pressCtrlShiftP();
+      fireEvent.change(screen.getByPlaceholderText(/Jump to view/), { target: { value: ">View: Reset Panel Layout Sizes" } });
+      fireEvent.click(screen.getByRole("option", { name: /View: Reset Panel Layout Sizes/ }));
+      expect(resetSpy).toHaveBeenCalledTimes(1);
+
+      pressCtrlShiftP();
+      fireEvent.change(screen.getByPlaceholderText(/Jump to view/), { target: { value: ">Help: Keyboard Shortcuts" } });
+      fireEvent.click(screen.getByRole("option", { name: /Help: Keyboard Shortcuts/ }));
+      expect(shortcutsSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      window.removeEventListener("aide:atlas-refresh", refreshSpy);
+      window.removeEventListener("aide:reset-layout", resetSpy);
+      window.removeEventListener("aide:open-shortcuts", shortcutsSpy);
+    }
   });
 });

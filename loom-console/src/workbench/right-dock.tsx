@@ -15,6 +15,7 @@ import { ChatPanel } from "../ui/chat-panel.tsx";
 import { EmptyState } from "../ui/shared.tsx";
 import { TrajectoryPanel } from "../ui/trajectory-panel.tsx";
 import { AgentTopologyCanvas } from "./agent-topology-canvas.tsx";
+import { AiActivityStrip } from "./ai-activity-strip.tsx";
 import { ThreadsPanel } from "./threads-panel.tsx";
 import { VoiceBar, speakReply } from "./voice-bar.tsx";
 
@@ -202,6 +203,7 @@ export function RightDock() {
 
         {rightTab === "trajectory" ? (
           <div className="wb-dock-pad">
+            <AiActivityStrip projectId={projectId} compact />
             <TrajectoryPanel
               projectId={projectId}
               compact

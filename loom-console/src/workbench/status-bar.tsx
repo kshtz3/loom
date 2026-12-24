@@ -1,24 +1,109 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Cpu,
   GitBranch,
   Palette,
   Radio,
+  Settings,
   Shield,
   ShieldAlert,
 } from "lucide-react";
+import { api } from "../core/api-client.ts";
 import { isDesktopApp } from "../core/desktop-bridge.ts";
-import { THEME_OPTIONS, setTheme, useConsoleStore } from "../core/store.ts";
+import {
+  THEME_OPTIONS,
+  isAuthenticated,
+  pushToast,
+  setTheme,
+  useConsoleStore,
+} from "../core/store.ts";
 import {
   setAiSettingsOpen,
   setBottomTab,
   setRightTab,
   useWorkbenchStore,
 } from "../core/workbench-store.ts";
+import { navigate } from "../routes.ts";
 import { detectLanguage } from "../ui/monaco-code-pane.tsx";
 
+const AUTONOMY_MODES: { value: string; label: string }[] = [
+  { value: "manual", label: "Manual" },
+  { value: "assisted", label: "Assisted" },
+  { value: "supervised_autonomous", label: "Supervised" },
+  { value: "autonomous_within_policy", label: "Autonomous" },
+];
+
+function AutonomyModeSelect({ projectId, enabled }: { projectId?: string; enabled: boolean }) {
+  const [mode, setMode] = useState<string>("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!projectId || !enabled) {
+      setMode("");
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await api.get<{ autonomy_mode?: string }>(
+          `/api/projects/${encodeURIComponent(projectId)}`,
+        );
+        if (!cancelled && res && typeof res === "object" && typeof res.autonomy_mode === "string") {
+          setMode(res.autonomy_mode);
+        }
+      } catch {
+        // Mode stays unset until fetched.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, enabled]);
+
+  if (!projectId || !enabled) return null;
+
+  const handleChange = async (next: string) => {
+    if (!next) return;
+    setBusy(true);
+    try {
+      await api.patch(`/api/projects/${encodeURIComponent(projectId)}/autonomy-mode`, {
+        autonomy_mode: next,
+      });
+      setMode(next);
+      pushToast(`Autonomy mode set to ${next.replace(/_/g, " ")}`, "good");
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Failed to set autonomy mode", "bad");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="autonomy-toggle wb-tb-autonomy">
+      <span
+        className={`autonomy-dot ${mode === "autonomous_within_policy" ? "good" : mode === "supervised_autonomous" ? "warn" : "muted"}`}
+        aria-hidden="true"
+      />
+      <select
+        className="autonomy-select wb-tb-autonomy-select"
+        aria-label="Autonomy mode"
+        title="Project autonomy mode"
+        value={mode}
+        disabled={busy}
+        onChange={(e) => void handleChange(e.target.value)}
+      >
+        {!mode ? <option value="">Autonomy...</option> : null}
+        {AUTONOMY_MODES.map((m) => (
+          <option key={m.value} value={m.value}>{m.label}</option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 export function StatusBar() {
-  const { projectId, projects, sseConnected, theme } = useConsoleStore();
+  const store = useConsoleStore();
+  const { projectId, projects, sseConnected, theme } = store;
   const {
     statusMeta,
     tabs,
@@ -32,6 +117,7 @@ export function StatusBar() {
   } = useWorkbenchStore();
   const [themeOpen, setThemeOpen] = useState(false);
   const desktop = isDesktopApp();
+  const authed = isAuthenticated(store);
   const activeProject = projects.find((p) => p.id === projectId);
   const activeTab = tabs.find((t) => t.id === activeTabId);
   const isFileTab = activeTab?.kind === "file";
@@ -43,6 +129,15 @@ export function StatusBar() {
   return (
     <footer className="wb-status-bar" aria-label="IDE Status Bar">
       <div className="wb-status-group">
+        <button
+          type="button"
+          className="wb-status-btn wb-status-settings"
+          aria-label="Settings"
+          title="Open Settings & Governance"
+          onClick={() => navigate("/governance")}
+        >
+          <Settings size={13} aria-hidden="true" />
+        </button>
         <span className="wb-status-item" title={localWorkspaceRoot || activeProject?.root_path || "Combined control plane"}>
           <strong>{workspaceLabel}</strong>
         </span>
@@ -57,6 +152,7 @@ export function StatusBar() {
           <Radio size={11} aria-hidden="true" />
           <span>{sseConnected ? "Stream Live" : "Polling"}</span>
         </span>
+        <AutonomyModeSelect projectId={projectId || undefined} enabled={authed} />
       </div>
 
       <div className="wb-status-group">

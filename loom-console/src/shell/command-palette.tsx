@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Command, FileCode2 } from "lucide-react";
 import { ROUTES, navigate } from "../routes.ts";
 import { api } from "../core/api-client.ts";
 import { isDesktopApp, workspaceListDir, workspacePickFolder, workspaceReadFile } from "../core/desktop-bridge.ts";
 import { THEME_OPTIONS, pushToast, setProjectId, setState, setTheme, useConsoleStore } from "../core/store.ts";
 import {
+  type WorkbenchTab,
+  addPtyTab,
   openFileTab,
   selectActivitySection,
   setAiSettingsOpen,
@@ -26,19 +28,172 @@ interface PaletteEntry {
   run: () => void;
 }
 
+function buildFileEntries(
+  tabs: WorkbenchTab[],
+  fileCandidates: string[],
+  localWorkspaceRoot: string,
+  projectId: string,
+  firstProjectId?: string,
+): PaletteEntry[] {
+  const tabFileItems: PaletteEntry[] = tabs
+    .filter((t) => t.kind === "file")
+    .map((t) => ({
+      id: `tab:${t.path}`,
+      label: t.title,
+      meta: `Open editor · ${t.path}`,
+      keywords: `file ${t.title} ${t.path}`,
+      run: () => openFileTab(t.path, t.title, t.content ?? "", Boolean(t.readOnly), t.source || "local"),
+    }));
+  const openPaths = new Set(tabs.filter((t) => t.kind === "file").map((t) => t.path));
+  const quickFileItems: PaletteEntry[] = fileCandidates
+    .filter((p) => !openPaths.has(p))
+    .map((relPath) => {
+      const title = relPath.split(/[\\/]/).pop() || relPath;
+      return {
+        id: `file:${relPath}`,
+        label: title,
+        meta: `Go to file · ${relPath}`,
+        keywords: `file ${title} ${relPath}`,
+        run: () => {
+          if (localWorkspaceRoot && isDesktopApp()) {
+            void workspaceReadFile(localWorkspaceRoot, relPath)
+              .then((res) => openFileTab(relPath, title, res.content, false, "local"))
+              .catch((err) => pushToast(err instanceof Error ? err.message : "Failed to open file", "bad"));
+          } else {
+            const pid = projectId || firstProjectId;
+            if (!pid) return;
+            void api
+              .get<{ content?: string }>(`/api/projects/${encodeURIComponent(pid)}/files/content?path=${encodeURIComponent(relPath)}`)
+              .then((res) => openFileTab(relPath, title, res?.content ?? "", false, "api"))
+              .catch((err) => pushToast(err instanceof Error ? err.message : "Failed to open file", "bad"));
+          }
+        },
+      };
+    });
+  return [...tabFileItems, ...quickFileItems];
+}
+
+function buildWorkbenchEntries(): PaletteEntry[] {
+  return [
+    {
+      id: "wb:open-folder",
+      label: "Open Local Workspace Folder...",
+      meta: "Explorer & Disk FS",
+      keywords: "open folder local workspace browse directory",
+      run: () => {
+        void workspacePickFolder()
+          .then((picked) => {
+            if (!picked) return;
+            setLocalWorkspace(picked);
+            selectActivitySection("explorer");
+          })
+          .catch((err) => pushToast(err instanceof Error ? err.message : "Open folder failed", "bad"));
+      },
+    },
+    { id: "wb:save", label: "Save Active Editor File (Ctrl+S)", meta: "Editor", keywords: "save file write ctrl+s", run: () => window.dispatchEvent(new CustomEvent("aide:save-active-tab")) },
+    { id: "wb:left", label: "Toggle Primary Sidebar (Ctrl+B)", meta: "Layout", keywords: "toggle left sidebar explorer", run: () => toggleLeftPanel() },
+    { id: "wb:explorer", label: "Open Atlas Explorer", meta: "Left sidebar", keywords: "atlas files explorer tree", run: () => selectActivitySection("explorer") },
+    { id: "wb:explorer-refresh", label: "Explorer: Refresh Atlas Tree", meta: "Explorer", keywords: "explorer refresh atlas tree reload files", run: () => { selectActivitySection("explorer"); window.dispatchEvent(new CustomEvent("aide:atlas-refresh")); } },
+    { id: "wb:browser-preview", label: "Browser: Open Integrated Preview", meta: "IDE", keywords: "browser open integrated preview localhost web", run: () => navigate("/browser") },
+    { id: "wb:extensions", label: "Extensions: Open Marketplace & Skills", meta: "IDE", keywords: "extensions marketplace skills vsix openvsx plugins", run: () => navigate("/extensions") },
+    { id: "wb:ai-roundtable", label: "AI: Run Multi-Agent Team Roundtable", meta: "Right AI dock", keywords: "ai run multi-agent team roundtable threads discussion", run: () => setRightTab("threads", true) },
+    { id: "wb:ai-switch-model", label: "AI: Switch Provider & Model", meta: "Gemini / Kiro / Copilot / Nemotron", keywords: "ai switch provider model gemini kiro copilot nemotron settings", run: () => { setRightTab("chat", true); setAiSettingsOpen(true); } },
+    { id: "wb:ai-settings", label: "AI Provider & Model Switcher", meta: "Gemini / Kiro / Copilot / Nemotron", keywords: "ai provider model gemini kiro copilot nemotron settings", run: () => { setRightTab("chat", true); setAiSettingsOpen(true); } },
+    { id: "wb:terminal-new", label: "Terminal: New Integrated Terminal", meta: "Bottom drawer", keywords: "terminal new integrated pty shell create", run: () => { addPtyTab(); setBottomTab("pty", true); } },
+    { id: "wb:terminal-toggle", label: "Terminal: Toggle Terminal Panel", meta: "Bottom drawer", keywords: "terminal toggle panel pty shell", run: () => setBottomTab("pty", true) },
+    { id: "wb:governance-settings", label: "Settings: Open Governance & Settings", meta: "Platform", keywords: "settings open governance cells credentials policies", run: () => navigate("/governance") },
+    { id: "wb:reset-layout", label: "View: Reset Panel Layout Sizes", meta: "Layout", keywords: "view reset panel layout sizes restore default", run: () => window.dispatchEvent(new CustomEvent("aide:reset-layout")) },
+    { id: "wb:keyboard-shortcuts", label: "Help: Keyboard Shortcuts", meta: "Help", keywords: "help keyboard shortcuts keybindings hotkeys", run: () => window.dispatchEvent(new CustomEvent("aide:open-shortcuts")) },
+    { id: "wb:topology", label: "Open Animated Topology", meta: "Right AI dock", keywords: "topology graph flow xyflow", run: () => setRightTab("topology", true) },
+    { id: "wb:threads", label: "Open Agent Group Threads", meta: "Right AI dock", keywords: "threads social feed discussion", run: () => setRightTab("threads", true) },
+    { id: "wb:ledger", label: "Open Proof Ledger Drawer", meta: "Bottom drawer", keywords: "ledger verify proofs tsv", run: () => setBottomTab("ledger", true) },
+    { id: "wb:bottom", label: "Toggle Bottom Drawer (Ctrl+J)", meta: "PTY & Logs", keywords: "toggle bottom drawer pty terminal", run: () => toggleBottomPanel() },
+    { id: "wb:right", label: "Toggle Right AI Dock (Ctrl+Alt+B)", meta: "AIDE Orchestrator", keywords: "toggle right dock chat voice", run: () => toggleRightPanel() },
+  ];
+}
+
+function buildNavigationEntries(
+  projects: { id: string; name: string; root_path: string }[],
+  theme: string,
+): PaletteEntry[] {
+  const routeItems: PaletteEntry[] = ROUTES.map((r) => ({
+    id: `route:${r.path}`,
+    label: r.label,
+    meta: `Go to ${r.path}`,
+    keywords: `${r.label} ${r.path} ${r.keywords}`,
+    run: () => navigate(r.path),
+  }));
+  const projectItems: PaletteEntry[] = projects.map((p) => ({
+    id: `proj:${p.id}`,
+    label: `Switch workspace: ${p.name}`,
+    meta: p.root_path,
+    keywords: `${p.id} ${p.name} ${p.root_path} workspace project`,
+    run: () => {
+      setProjectId(p.id);
+      navigate(`/projects/${encodeURIComponent(p.id)}`);
+    },
+  }));
+  const themeItems: PaletteEntry[] = THEME_OPTIONS.map((t) => ({
+    id: `theme:${t.id}`,
+    label: `Theme: ${t.label}`,
+    meta: t.id === theme ? "Current" : t.subtitle,
+    keywords: `theme color ${t.id} ${t.label}`,
+    run: () => setTheme(t.id),
+  }));
+  return [...routeItems, ...projectItems, ...themeItems];
+}
+
+function filterPaletteEntries(entries: PaletteEntry[], query: string): PaletteEntry[] {
+  const raw = query.trim();
+  const isCommandMode = raw.startsWith(">");
+  const q = (isCommandMode ? raw.slice(1).trim() : raw).toLowerCase();
+  const pool = isCommandMode
+    ? entries.filter((item) => !item.id.startsWith("file:") && !item.id.startsWith("tab:"))
+    : entries;
+  if (!q) return pool.slice(0, 12);
+  return pool
+    .filter((item) => item.label.toLowerCase().includes(q) || item.keywords.toLowerCase().includes(q))
+    .slice(0, 12);
+}
+
 export function CommandPalette() {
   const { paletteOpen, projects, projectId, theme } = useConsoleStore();
   const { tabs, localWorkspaceRoot } = useWorkbenchStore();
   const [query, setQuery] = useState("");
   const [activeIdx, setActiveIdx] = useState(0);
   const [fileCandidates, setFileCandidates] = useState<string[]>([]);
+  const pendingQueryRef = useRef<string | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
-      if ((e.ctrlKey || e.metaKey) && (key === "k" || key === "p")) {
+      const mod = e.ctrlKey || e.metaKey;
+      if ((mod && e.shiftKey && !e.altKey && key === "p") || (e.key === "F1" && !mod && !e.altKey && !e.shiftKey)) {
         e.preventDefault();
-        setState({ paletteOpen: !paletteOpen });
+        if (paletteOpen) {
+          setQuery(">");
+          setActiveIdx(0);
+        } else {
+          pendingQueryRef.current = ">";
+          setState({ paletteOpen: true });
+        }
+      } else if (mod && !e.shiftKey && !e.altKey && key === "p") {
+        e.preventDefault();
+        if (paletteOpen) {
+          setQuery("");
+          setActiveIdx(0);
+        } else {
+          pendingQueryRef.current = "";
+          setState({ paletteOpen: true });
+        }
+      } else if (mod && !e.shiftKey && !e.altKey && key === "k") {
+        e.preventDefault();
+        if (paletteOpen) {
+          setState({ paletteOpen: false });
+        } else {
+          pendingQueryRef.current = "";
+          setState({ paletteOpen: true });
+        }
       } else if (e.key === "Escape" && paletteOpen) {
         setState({ paletteOpen: false });
       }
@@ -49,8 +204,14 @@ export function CommandPalette() {
 
   useEffect(() => {
     if (!paletteOpen) return;
-    setQuery("");
+    const pending = pendingQueryRef.current;
+    pendingQueryRef.current = null;
+    setQuery(pending ?? "");
     setActiveIdx(0);
+  }, [paletteOpen]);
+
+  useEffect(() => {
+    if (!paletteOpen) return;
     if (localWorkspaceRoot && isDesktopApp()) {
       void workspaceListDir(localWorkspaceRoot)
         .then((rows) => setFileCandidates(rows.filter((r) => !r.is_dir).map((r) => r.path)))
@@ -67,99 +228,13 @@ export function CommandPalette() {
   }, [paletteOpen, localWorkspaceRoot, projectId, projects]);
 
   const entries = useMemo<PaletteEntry[]>(() => {
-    const tabFileItems: PaletteEntry[] = tabs
-      .filter((t) => t.kind === "file")
-      .map((t) => ({
-        id: `tab:${t.path}`,
-        label: t.title,
-        meta: `Open editor · ${t.path}`,
-        keywords: `file ${t.title} ${t.path}`,
-        run: () => openFileTab(t.path, t.title, t.content ?? "", Boolean(t.readOnly), t.source || "local"),
-      }));
-    const openPaths = new Set(tabs.filter((t) => t.kind === "file").map((t) => t.path));
-    const quickFileItems: PaletteEntry[] = fileCandidates
-      .filter((p) => !openPaths.has(p))
-      .map((relPath) => {
-        const title = relPath.split(/[\\/]/).pop() || relPath;
-        return {
-          id: `file:${relPath}`,
-          label: title,
-          meta: `Go to file · ${relPath}`,
-          keywords: `file ${title} ${relPath}`,
-          run: () => {
-            if (localWorkspaceRoot && isDesktopApp()) {
-              void workspaceReadFile(localWorkspaceRoot, relPath)
-                .then((res) => openFileTab(relPath, title, res.content, false, "local"))
-                .catch((err) => pushToast(err instanceof Error ? err.message : "Failed to open file", "bad"));
-            } else {
-              const pid = projectId || projects[0]?.id;
-              if (!pid) return;
-              void api
-                .get<{ content?: string }>(`/api/projects/${encodeURIComponent(pid)}/files/content?path=${encodeURIComponent(relPath)}`)
-                .then((res) => openFileTab(relPath, title, res?.content ?? "", false, "api"))
-                .catch((err) => pushToast(err instanceof Error ? err.message : "Failed to open file", "bad"));
-            }
-          },
-        };
-      });
-    const routeItems: PaletteEntry[] = ROUTES.map((r) => ({
-      id: `route:${r.path}`,
-      label: r.label,
-      meta: `Go to ${r.path}`,
-      keywords: `${r.label} ${r.path} ${r.keywords}`,
-      run: () => navigate(r.path),
-    }));
-    const projectItems: PaletteEntry[] = projects.map((p) => ({
-      id: `proj:${p.id}`,
-      label: `Switch workspace: ${p.name}`,
-      meta: p.root_path,
-      keywords: `${p.id} ${p.name} ${p.root_path} workspace project`,
-      run: () => {
-        setProjectId(p.id);
-        navigate(`/projects/${encodeURIComponent(p.id)}`);
-      },
-    }));
-    const themeItems: PaletteEntry[] = THEME_OPTIONS.map((t) => ({
-      id: `theme:${t.id}`,
-      label: `Theme: ${t.label}`,
-      meta: t.id === theme ? "Current" : t.subtitle,
-      keywords: `theme color ${t.id} ${t.label}`,
-      run: () => setTheme(t.id),
-    }));
-    const workbenchItems: PaletteEntry[] = [
-      {
-        id: "wb:open-folder",
-        label: "Open Local Workspace Folder...",
-        meta: "Explorer & Disk FS",
-        keywords: "open folder local workspace browse directory",
-        run: () => {
-          void workspacePickFolder()
-            .then((picked) => {
-              if (!picked) return;
-              setLocalWorkspace(picked);
-              selectActivitySection("explorer");
-            })
-            .catch((err) => pushToast(err instanceof Error ? err.message : "Open folder failed", "bad"));
-        },
-      },
-      { id: "wb:save", label: "Save Active Editor File (Ctrl+S)", meta: "Editor", keywords: "save file write ctrl+s", run: () => window.dispatchEvent(new CustomEvent("aide:save-active-tab")) },
-      { id: "wb:left", label: "Toggle Primary Sidebar (Ctrl+B)", meta: "Layout", keywords: "toggle left sidebar explorer", run: () => toggleLeftPanel() },
-      { id: "wb:explorer", label: "Open Atlas Explorer", meta: "Left sidebar", keywords: "atlas files explorer tree", run: () => selectActivitySection("explorer") },
-      { id: "wb:ai-settings", label: "AI Provider & Model Switcher", meta: "Gemini / Kiro / Copilot / Nemotron", keywords: "ai provider model gemini kiro copilot nemotron settings", run: () => { setRightTab("chat", true); setAiSettingsOpen(true); } },
-      { id: "wb:topology", label: "Open Animated Topology", meta: "Right AI dock", keywords: "topology graph flow xyflow", run: () => setRightTab("topology", true) },
-      { id: "wb:threads", label: "Open Agent Group Threads", meta: "Right AI dock", keywords: "threads social feed discussion", run: () => setRightTab("threads", true) },
-      { id: "wb:ledger", label: "Open Proof Ledger Drawer", meta: "Bottom drawer", keywords: "ledger verify proofs tsv", run: () => setBottomTab("ledger", true) },
-      { id: "wb:bottom", label: "Toggle Bottom Drawer (Ctrl+J)", meta: "PTY & Logs", keywords: "toggle bottom drawer pty terminal", run: () => toggleBottomPanel() },
-      { id: "wb:right", label: "Toggle Right AI Dock (Ctrl+Alt+B)", meta: "AIDE Orchestrator", keywords: "toggle right dock chat voice", run: () => toggleRightPanel() },
-    ];
-    return [...tabFileItems, ...quickFileItems, ...workbenchItems, ...routeItems, ...projectItems, ...themeItems];
+    const fileEntries = buildFileEntries(tabs, fileCandidates, localWorkspaceRoot, projectId, projects[0]?.id);
+    const workbenchEntries = buildWorkbenchEntries();
+    const navigationEntries = buildNavigationEntries(projects, theme);
+    return [...fileEntries, ...workbenchEntries, ...navigationEntries];
   }, [projects, projectId, theme, tabs, fileCandidates, localWorkspaceRoot]);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return entries.slice(0, 12);
-    return entries.filter((item) => item.keywords.toLowerCase().includes(q)).slice(0, 12);
-  }, [entries, query]);
+  const filtered = useMemo(() => filterPaletteEntries(entries, query), [entries, query]);
 
   if (!paletteOpen) return null;
 
@@ -176,7 +251,7 @@ export function CommandPalette() {
           <input
             ref={focusOnMount}
             type="search"
-            placeholder="Jump to view, workspace, or action..."
+            placeholder="Jump to view, workspace, or action... (prefix > for commands)"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);

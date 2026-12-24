@@ -1467,6 +1467,23 @@ Ordering principles:
     - _Prerequisites: 25.1, 25.2, 25.3, 25.4_
     - _Requirements: 41.1, 41.3_
 
+- [x] 26. M25: Decluttered IDE Chrome, Resizable Panes, Command Palette Modes, Browser/Terminal Access & Live AI Activity
+  - [x] 26.1 Declutter Title Bar (search icon only, remove duplicate SSE/Settings/Autonomy pills), move Settings gear to bottom-left of StatusBar footer with compact Autonomy selector, and add Browser Preview tab in BottomDrawer & ActivityBar
+    - _Prerequisites: 25.5_
+    - _Requirements: 37.4_
+  - [x] 26.2 Add persisted resizable sidebar/drawer dimensions (`leftWidth`, `rightWidth`, `bottomHeight`) and accessible `ResizeHandle` component (drag, keyboard arrow resize, double-click reset) with zero inline JSX styles
+    - _Prerequisites: 25.5_
+    - _Requirements: 37.4_
+  - [x] 26.3 Upgrade Command Palette with `Ctrl+Shift+P` / `F1` Command Mode (`>`) vs `Ctrl+P` File Quick Open vs `Ctrl+K` unified mode and add Browser, Extensions, Roundtable, Terminal, Reset Layout, and Settings commands
+    - _Prerequisites: 25.5_
+    - _Requirements: 37.4_
+  - [x] 26.4 Build Live AI Activity Visualizer (`ai-activity-strip.tsx`) showing real agent lanes, phase rail, tool-call pulse, and elapsed status from live SSE/runs, plus Desktop CSP support for localhost `frame-src` and `https://open-vsx.org`
+    - _Prerequisites: 25.5_
+    - _Requirements: 37.4, 28.3_
+  - [x] 26.5 Wire ResizeHandles and Live AI Activity Strip into the shell/workbench, run full verification, rebuild Docker + `loom-desktop.exe`, verify `hygiene: 0 finding(s)`, commit & push
+    - _Prerequisites: 26.1, 26.2, 26.3, 26.4_
+    - _Requirements: 41.1, 41.3_
+
 ## Notes
 
 - Tasks marked with `*` are optional test sub-tasks and can be skipped for a faster MVP, but every correctness property from the design (Properties 1 to 16, plus Property 17 added for the IDE tool catalog) has its own property-test sub-task.

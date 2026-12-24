@@ -351,12 +351,12 @@ describe("App SSE Lifecycle & Status Pill", () => {
       expect(sseCalls).toHaveLength(1);
     });
     expect(sseCalls[0].path).toBe("/api/v1/events?project_id=proj-1");
-    expect(screen.getByText("SSE: Polling")).toBeTruthy();
+    expect(screen.getByText("Polling")).toBeTruthy();
 
     act(() => {
       sseCalls[0].opts.onOpen?.();
     });
-    expect(screen.getByText("SSE: Live")).toBeTruthy();
+    expect(screen.getByText("Stream Live")).toBeTruthy();
 
     act(() => {
       setState({ projectId: "proj-2" });

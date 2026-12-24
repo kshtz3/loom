@@ -5,6 +5,8 @@ import "../css/base.css";
 import "../css/components.css";
 import "../css/views.css";
 import "../css/workbench.css";
+import "../css/workbench-resize.css";
+import "../css/ai-activity.css";
 import "../css/chat-ide.css";
 import "../css/ide-home.css";
 import "../css/browser-extensions.css";

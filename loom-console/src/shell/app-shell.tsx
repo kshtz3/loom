@@ -5,7 +5,6 @@ import {
   PanelLeft,
   PanelRight,
   Search,
-  Settings,
   ShieldAlert,
   Square,
   X,
@@ -21,7 +20,6 @@ import {
   windowToggleMaximize,
 } from "../core/desktop-bridge.ts";
 import {
-  isAuthenticated,
   pushToast,
   setDesktopAuthenticated,
   setProjectId,
@@ -30,14 +28,27 @@ import {
   useConsoleStore,
 } from "../core/store.ts";
 import {
+  DEFAULT_BOTTOM_HEIGHT,
+  DEFAULT_LEFT_WIDTH,
+  DEFAULT_RIGHT_WIDTH,
+  MAX_BOTTOM_HEIGHT,
+  MAX_LEFT_WIDTH,
+  MAX_RIGHT_WIDTH,
+  MIN_BOTTOM_HEIGHT,
+  MIN_LEFT_WIDTH,
+  MIN_RIGHT_WIDTH,
   addPtyTab,
   closeWorkbenchTab,
   createWorkbenchKeyHandler,
   openFileAndNavigateBack,
   openFileAndNavigateForward,
+  resetWorkbenchLayout,
   selectActivitySection,
+  setBottomHeight,
   setBottomTab,
+  setLeftWidth,
   setRightTab,
+  setRightWidth,
   toggleBottomPanel,
   toggleFileTabReadOnly,
   toggleLeftPanel,
@@ -51,6 +62,7 @@ import { ActivityBar } from "../workbench/activity-bar.tsx";
 import { BottomDrawer } from "../workbench/bottom-drawer.tsx";
 import { CenterWorkbench } from "../workbench/center-workbench.tsx";
 import { LeftSidebar } from "../workbench/left-sidebar.tsx";
+import { ResizeHandle } from "../workbench/resize-handle.tsx";
 import { RightDock } from "../workbench/right-dock.tsx";
 import { StatusBar } from "../workbench/status-bar.tsx";
 import { CommandPalette } from "./command-palette.tsx";
@@ -83,72 +95,6 @@ function AideBrandMark() {
       <path d="M12.2 17.5h7.6" stroke="#C7D2FE" strokeWidth="2" strokeLinecap="round" fill="none" />
       <circle cx="16" cy="12.5" r="1.8" fill="#A5B4FC" />
     </svg>
-  );
-}
-
-function AutonomyModeToggle({ projectId, enabled }: { projectId?: string; enabled: boolean }) {
-  const [mode, setMode] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!projectId || !enabled) {
-      setMode(null);
-      return;
-    }
-    (async () => {
-      try {
-        const res = await api.get<{ autonomy_mode?: string }>(
-          `/api/projects/${encodeURIComponent(projectId)}`,
-        );
-        if (res?.autonomy_mode) setMode(res.autonomy_mode);
-      } catch {
-        // Mode displays empty until fetched.
-      }
-    })();
-  }, [projectId, enabled]);
-
-  const MODES: { value: string; label: string }[] = [
-    { value: "manual", label: "Manual" },
-    { value: "assisted", label: "Assisted" },
-    { value: "supervised_autonomous", label: "Supervised Autonomous" },
-    { value: "autonomous_within_policy", label: "Autonomous Within Policy" },
-  ];
-
-  const setModeAction = async (next: string) => {
-    if (!projectId) return;
-    setBusy(true);
-    try {
-      await api.patch(`/api/projects/${encodeURIComponent(projectId)}/autonomy-mode`, {
-        autonomy_mode: next,
-      });
-      setMode(next);
-      pushToast(`Autonomy mode set to ${next.replace(/_/g, " ")}`, "good");
-    } catch (err) {
-      pushToast(err instanceof Error ? err.message : "Failed to set autonomy mode", "bad");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (!projectId) return null;
-
-  return (
-    <div className="autonomy-toggle wb-tb-autonomy">
-      <span
-        className={`autonomy-dot ${mode === "autonomous_within_policy" ? "good" : mode === "supervised_autonomous" ? "warn" : "muted"}`}
-      />
-      <select
-        className="autonomy-select wb-tb-autonomy-select"
-        aria-label="Autonomy mode"
-        value={mode || ""}
-        disabled={busy}
-        onChange={(e) => void setModeAction(e.target.value)}
-      >
-        {MODES.map((m) => (
-          <option key={m.value} value={m.value}>{m.label}</option>
-        ))}
-      </select>
-    </div>
   );
 }
 
@@ -211,9 +157,11 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
     leftOpen,
     bottomOpen,
     rightOpen,
+    leftWidth,
+    rightWidth,
+    bottomHeight,
     tabs,
     activeTabId,
-    localWorkspaceName,
   } = useWorkbenchStore();
   const [serverInput, setServerInput] = useState(store.serverUrl || "http://127.0.0.1:7060");
   const [loginInput, setLoginInput] = useState("");
@@ -225,11 +173,8 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
   const [maximized, setMaximized] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
-  const authed = isAuthenticated(store);
   const desktop = isDesktopApp();
-  const activeProject = store.projects.find((p) => p.id === store.projectId);
   const activeTab = tabs.find((t) => t.id === activeTabId) || tabs[0];
-  const workspaceTitle = localWorkspaceName || activeProject?.name || "All workspaces";
 
   useEffect(() => {
     const keyHandler = createWorkbenchKeyHandler(() => {
@@ -243,6 +188,30 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
     if (!desktop) return;
     void windowIsMaximized().then(setMaximized);
   }, [desktop]);
+
+  useEffect(() => {
+    const css = `:root { --wb-left-w: ${leftWidth}px; --wb-right-w: ${rightWidth}px; --wb-bottom-h: ${bottomHeight}px; }`;
+    if (typeof document === "undefined") return;
+    const sheetId = "aide-wb-layout-vars";
+    let tag = document.getElementById(sheetId) as HTMLStyleElement | null;
+    if (!tag) {
+      tag = document.createElement("style");
+      tag.id = sheetId;
+      document.head.appendChild(tag);
+    }
+    tag.textContent = css;
+  }, [leftWidth, rightWidth, bottomHeight]);
+
+  useEffect(() => {
+    const onReset = () => resetWorkbenchLayout();
+    const onShortcuts = () => setShortcutsOpen(true);
+    window.addEventListener("aide:reset-layout", onReset);
+    window.addEventListener("aide:open-shortcuts", onShortcuts);
+    return () => {
+      window.removeEventListener("aide:reset-layout", onReset);
+      window.removeEventListener("aide:open-shortcuts", onShortcuts);
+    };
+  }, []);
 
   useEffect(() => {
     if (!openMenu) return;
@@ -319,7 +288,7 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
         {
           id: "palette-edit",
           label: "Command Palette...",
-          shortcut: "Ctrl+K",
+          shortcut: "Ctrl+Shift+P",
           action: () => setState({ paletteOpen: true }),
         },
       ],
@@ -328,7 +297,7 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
       id: "view",
       label: "View",
       items: [
-        { id: "cmd-palette", label: "Command Palette...", shortcut: "Ctrl+K", action: () => setState({ paletteOpen: true }) },
+        { id: "cmd-palette", label: "Command Palette...", shortcut: "Ctrl+Shift+P", action: () => setState({ paletteOpen: true }) },
         { id: "toggle-left", label: "Toggle Left Sidebar", shortcut: "Ctrl+B", action: toggleLeftPanel },
         { id: "toggle-bottom", label: "Toggle Bottom Panel", shortcut: "Ctrl+J", action: toggleBottomPanel },
         { id: "toggle-right", label: "Toggle AI Chat", shortcut: "Ctrl+Alt+B", action: toggleRightPanel },
@@ -380,7 +349,7 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
       items: [
         { id: "help-shortcuts", label: "Keyboard Shortcuts", action: () => setShortcutsOpen(true) },
         { id: "help-theme", label: "Theme & Appearance...", action: () => navigate("/governance") },
-        { id: "help-palette", label: "Search Commands...", shortcut: "Ctrl+K", action: () => setState({ paletteOpen: true }) },
+        { id: "help-palette", label: "Search Commands...", shortcut: "Ctrl+Shift+P", action: () => setState({ paletteOpen: true }) },
       ],
     },
   ];
@@ -543,29 +512,18 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
             />
           </div>
           <button
-            className="cmd-trigger wb-cmd-trigger"
+            className="wb-tb-icon-btn wb-tb-search-icon"
             type="button"
+            aria-label="Search or run command (Ctrl+Shift+P)"
+            title="Search or Command Palette (Ctrl+Shift+P)"
             onClick={() => setState({ paletteOpen: true })}
-            title={`${workspaceTitle} (Workspace) - ${activeTab?.title || "Command Center"}`}
           >
-            <Search size={12} aria-hidden="true" />
-            <span className="wb-cmd-label">
-              {`Search or jump... (${workspaceTitle})`}
-            </span>
-            <span className="kbd wb-tb-kbd">Ctrl+K</span>
+            <Search size={14} aria-hidden="true" />
           </button>
         </div>
 
         <div className="wb-titlebar-right">
-          <AutonomyModeToggle projectId={store.projectId || undefined} enabled={authed} />
           <SystemStatusPill health={store.health} />
-          <span
-            className={`pill wb-tb-pill wb-tb-sse ${store.sseConnected ? "good" : ""}`}
-            title={store.sseConnected ? "Authenticated SSE event stream active" : "Polling fallback active"}
-          >
-            <span className={`dot ${store.sseConnected ? "good pulse" : "warn"}`} />
-            <span>{store.sseConnected ? "SSE: Live" : "SSE: Polling"}</span>
-          </span>
 
           <div className="wb-tb-toggles">
             <button
@@ -603,15 +561,6 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
               onClick={toggleRightPanel}
             >
               <PanelRight size={14} />
-            </button>
-            <button
-              type="button"
-              className="wb-tb-icon-btn"
-              aria-label="Open governance settings"
-              title="Governance & Settings"
-              onClick={() => navigate("/governance")}
-            >
-              <Settings size={14} />
             </button>
           </div>
 
@@ -667,12 +616,47 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
       <div className="wb-body">
         <ActivityBar />
         <LeftSidebar activePath={activePath} />
+        {leftOpen ? (
+          <ResizeHandle
+            orientation="vertical"
+            ariaLabel="Resize left sidebar"
+            value={leftWidth}
+            min={MIN_LEFT_WIDTH}
+            max={MAX_LEFT_WIDTH}
+            onChange={setLeftWidth}
+            onReset={() => setLeftWidth(DEFAULT_LEFT_WIDTH)}
+          />
+        ) : null}
         <div className="wb-center-col">
           <CenterWorkbench activePath={activePath} renderRoute={renderRoute}>
             {children}
           </CenterWorkbench>
+          {bottomOpen ? (
+            <ResizeHandle
+              orientation="horizontal"
+              ariaLabel="Resize bottom drawer"
+              value={bottomHeight}
+              min={MIN_BOTTOM_HEIGHT}
+              max={MAX_BOTTOM_HEIGHT}
+              inverted
+              onChange={setBottomHeight}
+              onReset={() => setBottomHeight(DEFAULT_BOTTOM_HEIGHT)}
+            />
+          ) : null}
           <BottomDrawer />
         </div>
+        {rightOpen ? (
+          <ResizeHandle
+            orientation="vertical"
+            ariaLabel="Resize right AI dock"
+            value={rightWidth}
+            min={MIN_RIGHT_WIDTH}
+            max={MAX_RIGHT_WIDTH}
+            inverted
+            onChange={setRightWidth}
+            onReset={() => setRightWidth(DEFAULT_RIGHT_WIDTH)}
+          />
+        ) : null}
         <RightDock />
       </div>
 
@@ -737,7 +721,7 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
       {shortcutsOpen ? (
         <Modal title="Keyboard Shortcuts" onClose={() => setShortcutsOpen(false)}>
           <div className="wb-shortcuts-grid">
-            <div className="wb-shortcut-row"><span>Command Palette</span><span className="kbd">Ctrl+K</span></div>
+            <div className="wb-shortcut-row"><span>Command Palette</span><span className="kbd">Ctrl+Shift+P</span></div>
             <div className="wb-shortcut-row"><span>Toggle Left Sidebar</span><span className="kbd">Ctrl+B</span></div>
             <div className="wb-shortcut-row"><span>Toggle Bottom Panel</span><span className="kbd">Ctrl+J</span></div>
             <div className="wb-shortcut-row"><span>Toggle AI Chat Dock</span><span className="kbd">Ctrl+Alt+B</span></div>

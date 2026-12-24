@@ -106,7 +106,7 @@ describe("AppShell emergency stop", () => {
   it("opens the palette and the mobile drawer from the top bar", () => {
     stubFetch(() => undefined);
     renderShell();
-    fireEvent.click(screen.getByRole("button", { name: /Search or jump/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Search or run command/ }));
     expect(getState().paletteOpen).toBe(true);
     setState({ paletteOpen: false });
     const width = window.innerWidth;

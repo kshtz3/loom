@@ -1,7 +1,9 @@
 import {
+  Blocks,
   Bot,
   FolderTree,
   GitBranch,
+  Globe,
   LayoutDashboard,
   PanelBottom,
   PanelLeft,
@@ -18,6 +20,7 @@ import {
   useWorkbenchStore,
   type ActivitySection,
 } from "../core/workbench-store.ts";
+import { navigate } from "../routes.ts";
 
 interface ActivityItem {
   id: ActivitySection;
@@ -57,6 +60,24 @@ export function ActivityBar() {
             </button>
           );
         })}
+        <button
+          type="button"
+          className="wb-activity-btn"
+          aria-label="Browser Preview"
+          title="Integrated Browser Preview"
+          onClick={() => navigate("/browser")}
+        >
+          <Globe size={17} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="wb-activity-btn"
+          aria-label="Extensions & Skills"
+          title="Extensions & Skills (Open VSX)"
+          onClick={() => navigate("/extensions")}
+        >
+          <Blocks size={17} aria-hidden="true" />
+        </button>
       </div>
 
       <div className="wb-activity-group wb-activity-bottom">
