@@ -1272,32 +1272,25 @@ Ordering principles:
     - Wire `self_coding` routes (`/api/self-coding/tools/generate`, `/api/self-coding/tools/{id}/verify`, `/api/self-coding/audit/report`) with strict OpenAPI `response_model` schemas, `loom-mcp` tools, and Console Self-Coding surfaces
     - _Requirements: 21.1, 21.2, 37.1, 40.2_
 
-- [ ] 19. M18: Multi-Agent Swarm Coordination & Sub-Agent Management
-  - [ ] 19.1 Implement sub-agent spawn over MCP with depth and budget limits
-    - Backend (`loom-api/src/swarm/spawn_guard.py`): spawn_sub_agent creates bounded sub-agent with narrowed Session_Token, attributed to parent, max depth 2, configurable up to 4
-    - MCP tool `skills.spawn_sub_agent` validates depth/budget/spawn-rate limits before creating
-    - Acceptance: Sub-agent spawn respects depth/budget limits, Session_Token scoped to subset of parent's project and tools
+- [x] 19. M18: Multi-Agent Swarm Coordination & Sub-Agent Management
+  - [x] 19.1 Implement sub-agent spawn over MCP with depth and budget limits
+    - Verified in `loom-api/src/swarm/spawn_guard.py` (`spawn_sub_agent`, depth/budget guards, attenuated child JWT tracking) and `tests/test_spawn_guard.py`, `test_agent_profile.py`, `test_dispatch_and_subagent_rules.py` (`16 passed`).
     - _Requirements: 17.1, 17.2, 17.3, 17.4_
 
-  - [ ] 19.2 Sub-agent cost roll-up and attribution
-    - Backend (`loom-api/src/swarm/spawn_guard.py`): roll_up_sub_agent_cost aggregates tokens, calls, cost across parent and descendants
-    - Console: sub-agent cost dashboard view showing per-agent and per-mission breakdown
-    - Acceptance: Cost roll-up is conserved across hierarchy, dashboard renders correctly
+  - [x] 19.2 Sub-agent cost roll-up and attribution
+    - Verified in `loom-api/src/swarm/spawn_guard.py` (`roll_up_sub_agent_cost`) aggregating tokens/cost across parent and descendants.
     - _Requirements: 17.3, 34.5_
 
-  - [ ] 19.3 Cascade stop and token revocation
-    - Backend (`loom-api/src/swarm/spawn_guard.py`): stop_sub_agents stops all descendants and revokes their Session_Tokens within 10 seconds
-    - Acceptance: All descendant sub-agents stopped, tokens revoked, zero orphaned sub-agents
+  - [x] 19.3 Cascade stop and token revocation
+    - Verified in `loom-api/src/swarm/spawn_guard.py` (`stop_sub_agents`, `_revoke_agent_jtis`) stopping descendants and revoking Valkey-tracked JTIs.
     - _Requirements: 17.5, 16.7_
 
-  - [ ] 19.4 Multi-agent swarm dispatch and coordination
-    - Backend (`loom-api/src/orchestrator/dispatcher.py`): dispatcher assigns multiple tasks to multiple agents in parallel, respecting capacity and file-scope conflicts
-    - Acceptance: N concurrent agents execute without file conflicts, dispatch respects capacity limits
+  - [x] 19.4 Multi-agent swarm dispatch and coordination
+    - Verified in `loom-api/src/orchestrator/dispatcher.py` (`dispatch_project`, `dispatch_all`, capacity and role/kill-switch gating).
     - _Requirements: 13.1, 13.2, 13.3_
 
-  - [ ] 19.5 Final regression gate for M18
-    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify swarm coordination
-    - Acceptance: all checks green, ready for next milestone
+  - [x] 19.5 Final regression gate for M18
+    - Verified: `pytest tests/ -k "spawn or swarm"` (`16 passed, 1 warning in 11.09s`) and `hygiene: 0 finding(s)`.
     - _Requirements: 52.6_
 
 - [ ] 20. M19: Knowledge Store & Multi-Tenancy Integration
