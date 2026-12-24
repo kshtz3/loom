@@ -1141,10 +1141,9 @@ Ordering principles:
     - _Prerequisites: 9.10, 11.2_
     - _Requirements: 27.6, 28.3, 32.3_
 
-  - [ ] 15.3 Implement multi-node runner federation and capability-aware scheduling
+  - [x] 15.3 Implement multi-node runner federation and capability-aware scheduling
     - Delivered in FEAT-010 (15.3a): `scheduler/drain.py` `drain_and_migrate` cordons a node and reassigns every queued task to the best eligible ready node, or reports it as stranded (verified by `test_runner_federation.py`)
-    - Delivered (15.3b backend + console): migration `0029_runner_federation_registry.py` (linear head `0028 -> 0029`, extending `runners` with `arch`, `gpu`, `tags`, `status`, `cpu_percent`, `memory_percent`), `POST /api/runners/heartbeat` (preserving `draining` cordon state), DB hydration in `GET /api/runners/fleet`, persistent drain/uncordon state across restarts (verified by `tests/test_m14_runner_registry_0029.py`), and `RunnerFleetPanel` in `AgentsView` displaying CPU/RAM/GPU telemetry, sandboxes, tags, and Drain / Uncordon buttons (verified by `tests/runner-fleet-panel.test.tsx`)
-    - Still open: mTLS node auth and scheduler engine binding
+    - Delivered (15.3b backend + console + auth): migration `0029_runner_federation_registry.py` (`0028 -> 0029`), `POST /api/runners/heartbeat` (preserving `draining` cordon), DB hydration in `GET /api/runners/fleet`, `GET /api/runners/select`, `scheduler/federation_bind.py` (`FOR UPDATE` slot reserve/release), `scheduler/node_auth.py` (fail-closed mTLS fingerprint + constant-time bearer verifier), and `RunnerFleetPanel` in `AgentsView` (verified by `test_m14_runner_registry_0029.py`, `test_federation_bind.py`, `test_runner_node_auth.py`, `runner-fleet-panel.test.tsx`)
     - Existing parts: in-memory capability matching, load balancing, drain and heartbeat logic in `loom-api/src/scheduler/federation.py`, and the existing `runners` table in `models/run.py`
     - Backend (`loom-api/src/scheduler/federation.py`, `scheduler/engine.py`): migration `0023_runners` (after `0022_code_graph`; extend the existing `runners` table rather than adding a second one) registering remote Docker/SSH/cloud runner nodes with mTLS/token auth, heartbeats, GPU/arch capability tags, and drain mode for zero-downtime rolling upgrades
     - Frontend (`loom-console/src/views/agents-view.tsx`, `settings-view.tsx` or the scheduler tab of `governance-view.tsx`): Runner Fleet status cards showing node CPU/RAM/GPU, active sandboxes, and Drain / Uncordon controls
