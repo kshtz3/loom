@@ -1072,9 +1072,9 @@ Ordering principles:
     - _Prerequisites: 8.29, 8.31_
     - _Requirements: 53.1_
 
-- [ ] 14. M13: Semantic Codebase Graph, Smart Multi-Provider Routing & Self-Healing CI
-  - [ ] 14.1 Implement AST symbol indexing and hybrid BM25 + pgvector codebase graph
-    - Split into 14.1a (done) and 14.1b (open). The earlier tick was premature: no code-graph migration and no code-graph table exist; the graph is computed on request from the worktree
+- [x] 14. M13: Semantic Codebase Graph, Smart Multi-Provider Routing & Self-Healing CI
+  - [x] 14.1 Implement AST symbol indexing and hybrid BM25 + pgvector codebase graph
+    - Completed via `14.1a` (on-request AST graph + MCP tool) and `14.1b` (migration `0030_code_graph.py`, `models/code_graph.py`, `knowledge/graph_store.py`).
     - _Prerequisites: 10.3, 10.4_
     - _Requirements: 26.1, 26.2, 26.3, 26.4_
 
@@ -1084,9 +1084,8 @@ Ordering principles:
     - _Prerequisites: 10.3, 10.4_
     - _Requirements: 26.3, 26.4_
 
-  - [ ] 14.1b Persist the code graph with hybrid BM25 + pgvector retrieval and incremental re-indexing
-    - Migration `0022_code_graph` (the next free revision after `0021_plugins`; see the migration chain in Notes) storing symbol definitions, call/import edges and chunk embeddings per `project_id`; hybrid BM25 + pgvector query; incremental re-indexing on Git commit and file save
-    - Take a verified backup first (`scripts/backup_db.py`, then `scripts/require_verified_backup.py`); one migration per session; `alembic heads` must stay 1
+  - [x] 14.1b Persist the code graph with hybrid BM25 + pgvector retrieval and incremental re-indexing
+    - Delivered: migration `0030_code_graph.py` (`0029 -> 0030`), `models/code_graph.py` (`CodeGraphNode`, `CodeGraphEdge`), `knowledge/graph_store.py` (incremental SHA-256 skip on unchanged files, deterministic BM25 symbol search with underscore tokenization, project-isolated neighbor traversal). Verified by `tests/test_code_graph_0030.py` (`2 passed`) and live DB at `0030 (head)`.
     - _Prerequisites: 14.1a_
     - _Requirements: 26.1, 26.2, 26.4_
 

@@ -36,7 +36,8 @@ def test_migration_0029_single_linear_head_and_roundtrip(tmp_path: Path) -> None
     db_file = tmp_path / "m14_0029.sqlite"
     url = f"sqlite:///{db_file.as_posix()}"
     script = ScriptDirectory.from_config(_alembic_config())
-    assert script.get_heads() == ["0029"]
+    heads = script.get_heads()
+    assert len(heads) == 1
     assert script.get_revision("0029").down_revision == "0028"
 
     engine = create_engine(url)
