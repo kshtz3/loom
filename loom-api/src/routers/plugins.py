@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from lib.db import get_db
-from plugins import registry
+from plugins import hook_guard, registry
 router = APIRouter(tags=["plugins"])
 class PluginOut(BaseModel):
     id: str
@@ -40,8 +40,31 @@ class PluginCapabilitiesOut(BaseModel):
     roles: list[str]
     mcp_servers: list[dict]
     ui_panels: list[dict]
+class HookAuditItemIn(BaseModel):
+    name: str = Field(min_length=1, max_length=128)
+    event: str = Field(min_length=1, max_length=64)
+    entrypoint: str = Field(min_length=1, max_length=256)
+    content: str = Field(default="", max_length=100_000)
+    timeout_seconds: int = Field(default=30, ge=1, le=300)
+    network_allowed: bool = False
+class HookVerdictOut(BaseModel):
+    name: str
+    allowed: bool
+    reasons: list[str]
+class HookAuditOut(BaseModel):
+    all_allowed: bool
+    verdicts: list[HookVerdictOut]
 def _actor(request: Request) -> str | None:
     return getattr(request.state, "user_id", None)
+@router.post("/api/plugins/validate-hooks", response_model=HookAuditOut,
+             summary="Validate plugin hooks against AST05/AST10 static safety rules")
+def validate_plugin_hooks(body: list[HookAuditItemIn]) -> dict:
+    specs = [hook_guard.HookSpec(**item.model_dump()) for item in body]
+    verdicts, all_allowed = hook_guard.validate_hooks(specs)
+    return {
+        "all_allowed": all_allowed,
+        "verdicts": [{"name": v.name, "allowed": v.allowed, "reasons": list(v.reasons)} for v in verdicts],
+    }
 @router.get("/api/plugins", response_model=list[PluginOut], summary="List installed plugin versions")
 def list_plugins(db: Session = Depends(get_db)) -> list[dict]:
     return registry.list_plugins(db)
