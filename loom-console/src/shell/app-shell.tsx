@@ -391,11 +391,11 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
     setEstopBusy(true);
     try {
       if (store.estopActive) {
-        await api.post("/api/kill-switches/release", { scope: "platform" });
+        await api.post("/api/system/kill-switch/release", { scope: "platform" });
         setState({ estopActive: false });
         pushToast("Emergency stop released", "good");
       } else {
-        await api.post("/api/kill-switches", {
+        await api.post("/api/system/kill-switch/activate", {
           scope: "platform",
           mode: "stop",
           reason: "Operator emergency stop",

@@ -83,12 +83,12 @@ describe("AppShell emergency stop", () => {
     fireEvent.click(screen.getByRole("button", { name: /Emergency stop/ }));
     fireEvent.click(screen.getByRole("button", { name: "Stop All" }));
     await waitFor(() => expect(getState().estopActive).toBe(true));
-    expect(calls).toContain("POST /api/kill-switches");
+    expect(calls).toContain("POST /api/system/kill-switch/activate");
     expect(screen.getByText(/Emergency stop is active/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Release stop/ }));
     fireEvent.click(screen.getByRole("button", { name: "Release" }));
     await waitFor(() => expect(getState().estopActive).toBe(false));
-    expect(calls).toContain("POST /api/kill-switches/release");
+    expect(calls).toContain("POST /api/system/kill-switch/release");
     expect(lastToast()).toBe("Emergency stop released");
   });
 
