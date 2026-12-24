@@ -429,9 +429,14 @@ export function TrajectoryPanel({ projectId, compact = false, onSteerPrompt }: T
 
   const spawnSubAgent = async () => {
     if (!projectId) return;
+    const parentAgent = agents[0];
+    if (!parentAgent) {
+      pushToast("No active parent agent available to spawn a sub-agent", "info");
+      return;
+    }
     setBusyLoop(true);
     try {
-      await api.post(`/api/projects/${encodeURIComponent(projectId)}/spawn-sub-agent`, {
+      await api.post(`/api/agents/${encodeURIComponent(parentAgent.id)}/spawn`, {
         project_id: projectId,
       });
       pushToast("Sub-agent spawned", "good");

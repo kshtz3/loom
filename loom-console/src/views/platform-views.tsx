@@ -24,6 +24,7 @@ interface SchedulerJobRow {
 }
 
 export function CredentialsView() {
+  const { projectId } = useConsoleStore();
   const [creds, setCreds] = useState<{ id: string; provider: string; masked: string }[]>([]);
   const [pools, setPools] = useState<{ id: string; name: string; project_id: string }[]>([]);
   const [loading, setLoading] = useState(true);
@@ -34,7 +35,13 @@ export function CredentialsView() {
     try {
       const [c, p] = await Promise.all([
         api.get<{ id: string; provider: string; masked: string }[]>("/api/credentials").catch(() => []),
-        api.get<{ id: string; name: string; project_id: string }[]>("/api/credential-pools").catch(() => []),
+        projectId
+          ? api
+              .get<{ id: string; name: string; project_id: string }[]>(
+                `/api/projects/${encodeURIComponent(projectId)}/credential-pools`,
+              )
+              .catch(() => [])
+          : Promise.resolve([]),
       ]);
       setCreds(Array.isArray(c) ? c : []);
       setPools(Array.isArray(p) ? p : []);
@@ -43,7 +50,7 @@ export function CredentialsView() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [projectId]);
 
   useEffect(() => {
     void load();
