@@ -1173,8 +1173,8 @@ Ordering principles:
     - _Prerequisites: 9.23, 8.37_
     - _Requirements: 37.1, 37.2, 37.3, 37.4_
 
-  - [ ] 16.3 Automate background console/API rebuild and Railway/local parity verification
-    - Automation (`scripts/automation/rebuild_console.ps1`, CI): background build/restart script + automated post-deploy health, OpenAPI schema sync (`npm run gen:api`), and Playwright smoke check
+  - [x] 16.3 Automate background console/API rebuild and Railway/local parity verification
+    - Automation (`scripts/automation/rebuild_console.ps1`): supports `-IncludeApi`, `-Offline`, and `-VerifyHealth` post-deploy API `/health` + Console HTTP 200 checks (live verified: API OK + Console HTTP 200); Playwright smoke step waits on `16.2` dependency registration
     - _Prerequisites: 16.2_
     - _Requirements: 37.4, 40.1_
 

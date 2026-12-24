@@ -1,7 +1,10 @@
-# Rebuild and restart local loom-console container (supports online Compose build or offline local-base layer).
+# Rebuild and restart local loom-console container (supports online Compose build, offline local-base layer, and post-deploy health checks).
 param(
     [switch]$IncludeApi,
-    [switch]$Offline
+    [switch]$Offline,
+    [switch]$VerifyHealth,
+    [string]$ApiBaseUrl = "http://127.0.0.1:7060",
+    [string]$ConsoleUrl = "http://127.0.0.1:7062"
 )
 
 $ErrorActionPreference = "Stop"
@@ -69,6 +72,16 @@ try {
         Write-Warning "Compose build could not pull base image cleanly; falling back to -Offline host dist build..."
         $buildOutput | ForEach-Object { Write-Verbose $_ }
         Invoke-OfflineConsoleBuild
+    }
+
+    if ($VerifyHealth) {
+        $apiHealth = Invoke-RestMethod -Uri "$ApiBaseUrl/health" -TimeoutSec 10
+        Write-Host "API health: $($apiHealth | ConvertTo-Json -Compress)"
+        $consoleResp = Invoke-WebRequest -Uri $ConsoleUrl -UseBasicParsing -TimeoutSec 10
+        if ($consoleResp.StatusCode -ne 200) {
+            throw "Console health check failed with status $($consoleResp.StatusCode)"
+        }
+        Write-Host "Console health: HTTP $($consoleResp.StatusCode) ($ConsoleUrl)"
     }
 } finally {
     Pop-Location
