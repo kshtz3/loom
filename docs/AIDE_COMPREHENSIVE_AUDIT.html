@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AIDE / Loom - Comprehensive Platform Audit &amp; Readiness Blueprint</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #121722;
+      --surface-2: #182030;
+      --border: #253047;
+      --text: #e6ecf5;
+      --muted: #93a2b8;
+      --accent: #6366f1;
+      --accent-soft: rgba(99, 102, 241, 0.16);
+      --good: #22c55e;
+      --good-soft: rgba(34, 197, 94, 0.14);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.14);
+      --bad: #ef4444;
+      --bad-soft: rgba(239, 68, 68, 0.14);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    html[data-theme="light"] {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --surface-2: #eef2f7;
+      --border: #d5dce6;
+      --text: #111827;
+      --muted: #4b5563;
+      --accent: #4f46e5;
+      --accent-soft: rgba(79, 70, 229, 0.1);
+      --good: #15803d;
+      --good-soft: rgba(21, 128, 61, 0.1);
+      --warn: #b45309;
+      --warn-soft: rgba(180, 83, 9, 0.1);
+      --bad: #b91c1c;
+      --bad-soft: rgba(185, 28, 28, 0.1);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    .wrap { max-width: 1240px; margin: 0 auto; padding: 28px 20px 64px; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start;
+      justify-content: space-between; margin-bottom: 24px;
+      padding-bottom: 18px; border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.02em; }
+    h2 { margin: 28px 0 12px; font-size: 18px; letter-spacing: -0.01em; }
+    h3 { margin: 0 0 6px; font-size: 14px; }
+    p { margin: 0 0 10px; color: var(--muted); font-size: 14px; }
+    .sub { color: var(--muted); font-size: 13px; max-width: 780px; }
+    .mono { font-family: var(--mono); font-size: 12px; }
+    .btn {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      padding: 7px 12px; border-radius: 7px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover, .btn.active { border-color: var(--accent); background: var(--accent-soft); }
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px; margin-bottom: 20px;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px 16px;
+    }
+    .kpi-val { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; margin-top: 2px; }
+    .kpi-lbl { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .kpi-note { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px;
+      font-size: 11px; font-weight: 600; white-space: nowrap;
+    }
+    .pill.good { background: var(--good-soft); color: var(--good); }
+    .pill.warn { background: var(--warn-soft); color: var(--warn); }
+    .pill.bad { background: var(--bad-soft); color: var(--bad); }
+    .pill.info { background: var(--accent-soft); color: var(--accent); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
+    .score-row { display: grid; grid-template-columns: 220px 1fr 54px 86px; gap: 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+    .score-row:last-child { border-bottom: 0; }
+    .bar { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+    .bar > i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+    .bar.good > i { background: var(--good); }
+    .bar.warn > i { background: var(--warn); }
+    .arch-box { overflow-x: auto; padding: 14px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+    input[type="search"] {
+      background: var(--surface); color: var(--text); border: 1px solid var(--border);
+      border-radius: 7px; padding: 7px 10px; font-size: 13px; min-width: 240px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); background: var(--surface-2); }
+    tr:last-child td { border-bottom: 0; }
+    .vision-quote {
+      border-left: 3px solid var(--accent); padding: 10px 14px; margin: 0 0 18px;
+      background: var(--surface); border-radius: 0 8px 8px 0; font-size: 13.5px; color: var(--text);
+    }
+    .roadmap-step { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .roadmap-step:last-child { border-bottom: 0; }
+    .step-num {
+      flex: 0 0 28px; height: 28px; border-radius: 7px; background: var(--accent-soft);
+      color: var(--accent); display: grid; place-items: center; font-weight: 700; font-size: 12px;
+    }
+    footer { margin-top: 32px; padding-top: 14px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+    @media (max-width: 720px) {
+      .score-row { grid-template-columns: 1fr 60px; }
+      .score-row .bar, .score-row .pill { display: none; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>AIDE / Loom - Comprehensive Platform Audit</h1>
+      <p class="sub">
+        Grounded audit of repository commit <span class="mono">3147a91</span> (<span class="mono">master</span>),
+        live DB revision <span class="mono">0030 (head)</span>, 9/9 healthy Compose services, and desktop binary
+        <span class="mono">loom-desktop.exe</span>. Generated 2026-12-24.
+      </p>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button class="btn" id="themeBtn" type="button">Toggle Light/Dark</button>
+    </div>
+  </header>
+
+  <div class="vision-quote">
+    <strong>Problem Statement Audited:</strong> Build an IDE for AI Agents where any agent (internal or external IDE agents) can connect directly or indirectly via MCP/extensions to orchestrate large-scale development - with the strongest agent acting as the main thinking tank &amp; research engine, running a continuous self-improvement loop until an objective international-standards weight is achieved.
+  </div>
+
+  <section class="kpi-grid" aria-label="Verified repository metrics">
+    <div class="card">
+      <div class="kpi-lbl">Task Completion</div>
+      <div class="kpi-val">208 / 245</div>
+      <div class="kpi-note">84.9% checked in tasks.md (37 open)</div>
+    </div>
+    <div class="card">
+      <div class="kpi-lbl">Live OpenAPI Paths</div>
+      <div class="kpi-val">228</div>
+      <div class="kpi-note">Synced to docs/openapi.json &amp; TS types</div>
+    </div>
+    <div class="card">
+      <div class="kpi-lbl">DB Migrations</div>
+      <div class="kpi-val">30</div>
+      <div class="kpi-note">Linear chain, head = 0030_code_graph.py</div>
+    </div>
+    <div class="card">
+      <div class="kpi-lbl">Console Tests</div>
+      <div class="kpi-val">170 / 170</div>
+      <div class="kpi-note">30 Vitest files passing, tsc exit 0</div>
+    </div>
+    <div class="card">
+      <div class="kpi-lbl">API /health p95</div>
+      <div class="kpi-val">14.2 ms</div>
+      <div class="kpi-note">Target &lt; 500 ms (10 live samples)</div>
+    </div>
+    <div class="card">
+      <div class="kpi-lbl">Hygiene Gate</div>
+      <div class="kpi-val">0 Findings</div>
+      <div class="kpi-note">python -m hygiene.run_all exit 0</div>
+    </div>
+  </section>
+
+  <h2>1. Architecture Alignment: Vision vs. Live System</h2>
+  <div class="card arch-box">
+    <svg viewBox="0 0 1120 270" width="100%" role="img" aria-label="AIDE multi-agent MCP and orchestration architecture">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#6366f1"></path>
+        </marker>
+      </defs>
+      <rect x="12" y="20" width="210" height="230" rx="10" fill="rgba(99,102,241,0.08)" stroke="#6366f1" stroke-width="1.2"/>
+      <text x="26" y="46" fill="currentColor" font-size="13" font-weight="700">External &amp; Local Agents</text>
+      <text x="26" y="72" fill="#93a2b8" font-size="11.5">- Antigravity IDE</text>
+      <text x="26" y="94" fill="#93a2b8" font-size="11.5">- Claude Code / Codex</text>
+      <text x="26" y="116" fill="#93a2b8" font-size="11.5">- Cline-Nemotron CLI (-y)</text>
+      <text x="26" y="138" fill="#93a2b8" font-size="11.5">- Gemini / Copilot / Kiro</text>
+      <text x="26" y="160" fill="#93a2b8" font-size="11.5">- Local Ollama Fallback</text>
+      <text x="26" y="196" fill="#22c55e" font-size="11" font-weight="600">ADR-011 Compliant:</text>
+      <text x="26" y="214" fill="#93a2b8" font-size="10.5">No LSP/DAP/PTY bridge</text>
+      <text x="26" y="230" fill="#93a2b8" font-size="10.5">inside worker sandboxes</text>
+
+      <line x1="222" y1="88" x2="278" y2="88" stroke="#6366f1" stroke-width="1.8" marker-end="url(#arr)"/>
+      <line x1="222" y1="185" x2="278" y2="185" stroke="#6366f1" stroke-width="1.8" marker-end="url(#arr)"/>
+
+      <rect x="280" y="20" width="235" height="106" rx="10" fill="rgba(34,197,94,0.08)" stroke="#22c55e" stroke-width="1.2"/>
+      <text x="294" y="46" fill="currentColor" font-size="13" font-weight="700">loom-mcp (Streamable HTTP)</text>
+      <text x="294" y="68" fill="#93a2b8" font-size="11.5">Layer 1 Scoped API Keys</text>
+      <text x="294" y="88" fill="#93a2b8" font-size="11.5">OAuth 2.1 + Audience Check</text>
+      <text x="294" y="108" fill="#93a2b8" font-size="11.5">Zero token passthrough (36 .py)</text>
+
+      <rect x="280" y="144" width="235" height="106" rx="10" fill="rgba(245,158,11,0.08)" stroke="#f59e0b" stroke-width="1.2"/>
+      <text x="294" y="170" fill="currentColor" font-size="13" font-weight="700">loom-gateway (7-Step Proxy)</text>
+      <text x="294" y="192" fill="#93a2b8" font-size="11.5">Placeholder -&gt; Vault Swap</text>
+      <text x="294" y="212" fill="#93a2b8" font-size="11.5">Fail-Closed Audit + Echo Screen</text>
+      <text x="294" y="232" fill="#93a2b8" font-size="11.5">EWMA Circuit Breaker (36 .py)</text>
+
+      <line x1="515" y1="73" x2="572" y2="115" stroke="#6366f1" stroke-width="1.8" marker-end="url(#arr)"/>
+      <line x1="515" y1="197" x2="572" y2="155" stroke="#6366f1" stroke-width="1.8" marker-end="url(#arr)"/>
+
+      <rect x="574" y="20" width="250" height="230" rx="10" fill="rgba(99,102,241,0.08)" stroke="#6366f1" stroke-width="1.2"/>
+      <text x="588" y="46" fill="currentColor" font-size="13" font-weight="700">Thinking Tank &amp; Orchestrator</text>
+      <text x="588" y="70" fill="#93a2b8" font-size="11.5">10-Phase Autonomous Loop</text>
+      <text x="588" y="92" fill="#93a2b8" font-size="11.5">Live Roundtable + SSE Threads</text>
+      <text x="588" y="114" fill="#93a2b8" font-size="11.5">5-Tier Rulebook/Skill Compiler</text>
+      <text x="588" y="136" fill="#93a2b8" font-size="11.5">Code Graph 0030 (BM25 + AST)</text>
+      <text x="588" y="158" fill="#93a2b8" font-size="11.5">Spawn Guard + Cost Roll-Up</text>
+      <text x="588" y="180" fill="#93a2b8" font-size="11.5">Knowledge Store + Token Budget</text>
+      <text x="588" y="202" fill="#93a2b8" font-size="11.5">Plugin Guard (AST05 / AST10)</text>
+      <text x="588" y="226" fill="#22c55e" font-size="11" font-weight="600">loom-api: 245 .py | 228 paths</text>
+
+      <line x1="824" y1="88" x2="878" y2="88" stroke="#6366f1" stroke-width="1.8" marker-end="url(#arr)"/>
+      <line x1="824" y1="185" x2="878" y2="185" stroke="#6366f1" stroke-width="1.8" marker-end="url(#arr)"/>
+
+      <rect x="880" y="20" width="228" height="106" rx="10" fill="rgba(34,197,94,0.08)" stroke="#22c55e" stroke-width="1.2"/>
+      <text x="894" y="46" fill="currentColor" font-size="13" font-weight="700">4-Gate Quality &amp; Standards</text>
+      <text x="894" y="68" fill="#93a2b8" font-size="11.5">Critic / Challenger / Auditor</text>
+      <text x="894" y="88" fill="#93a2b8" font-size="11.5">Success Auditor + Proof Ledger</text>
+      <text x="894" y="108" fill="#93a2b8" font-size="11.5">hygiene.run_all + Sonar Rules</text>
+
+      <rect x="880" y="144" width="228" height="106" rx="10" fill="rgba(99,102,241,0.08)" stroke="#6366f1" stroke-width="1.2"/>
+      <text x="894" y="170" fill="currentColor" font-size="13" font-weight="700">AIDE Desktop IDE &amp; Fleet</text>
+      <text x="894" y="192" fill="#93a2b8" font-size="11.5">Tauri + Monaco + xterm + xyflow</text>
+      <text x="894" y="212" fill="#93a2b8" font-size="11.5">Resizable Panes + Ctrl+Shift+P</text>
+      <text x="894" y="232" fill="#93a2b8" font-size="11.5">Runner Fleet 0029 + CetusGuard</text>
+    </svg>
+  </div>
+
+  <h2>2. International Standards Readiness Scorecard</h2>
+  <div class="card">
+    <div class="score-row">
+      <strong>Multi-Agent MCP Interop</strong>
+      <div class="bar good"><i style="width:92%"></i></div>
+      <span class="mono">92 / 100</span>
+      <span class="pill good">Strong</span>
+    </div>
+    <div class="score-row">
+      <strong>Security &amp; Zero-Key Cells</strong>
+      <div class="bar good"><i style="width:90%"></i></div>
+      <span class="mono">90 / 100</span>
+      <span class="pill good">Strong</span>
+    </div>
+    <div class="score-row">
+      <strong>IDE UX &amp; Agent Visibility</strong>
+      <div class="bar good"><i style="width:86%"></i></div>
+      <span class="mono">86 / 100</span>
+      <span class="pill good">Ready</span>
+    </div>
+    <div class="score-row">
+      <strong>Thinking Tank &amp; Memory</strong>
+      <div class="bar good"><i style="width:85%"></i></div>
+      <span class="mono">85 / 100</span>
+      <span class="pill good">Ready</span>
+    </div>
+    <div class="score-row">
+      <strong>Verification &amp; Hygiene</strong>
+      <div class="bar good"><i style="width:88%"></i></div>
+      <span class="mono">88 / 100</span>
+      <span class="pill good">Strong</span>
+    </div>
+    <div class="score-row">
+      <strong>Federation &amp; Scalability</strong>
+      <div class="bar warn"><i style="width:76%"></i></div>
+      <span class="mono">76 / 100</span>
+      <span class="pill warn">Partial</span>
+    </div>
+    <div class="score-row">
+      <strong>E2E Browser &amp; Chaos Proof</strong>
+      <div class="bar warn"><i style="width:62%"></i></div>
+      <span class="mono">62 / 100</span>
+      <span class="pill warn">Open Gap</span>
+    </div>
+    <div class="score-row">
+      <strong>Cross-OS Release Matrix</strong>
+      <div class="bar warn"><i style="width:58%"></i></div>
+      <span class="mono">58 / 100</span>
+      <span class="pill warn">Windows Live</span>
+    </div>
+  </div>
+
+  <h2>3. Codebase Footprint by Component</h2>
+  <div class="card" style="overflow-x:auto;">
+    <table>
+      <thead>
+        <tr><th>Component</th><th>Language</th><th>Source Files</th><th>Test Files</th><th>Key Verified State</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="mono">loom-api</td><td>Python 3.12 / FastAPI</td><td>245</td><td>126</td><td>228 OpenAPI paths, DB head <span class="mono">0030</span>, healthy</td></tr>
+        <tr><td class="mono">loom-console</td><td>React 18 / TypeScript</td><td>67</td><td>30</td><td>170/170 Vitest passing, <span class="mono">api-schema.d.ts</span> synced</td></tr>
+        <tr><td class="mono">loom-mcp</td><td>Python 3.12</td><td>36</td><td>-</td><td>Streamable HTTP, OAuth 2.1, scoped keys, healthy</td></tr>
+        <tr><td class="mono">loom-gateway</td><td>Python 3.12</td><td>36</td><td>-</td><td>7-step proxy, circuit breaker, multi-provider, healthy</td></tr>
+        <tr><td class="mono">loom-agent</td><td>Python 3.12</td><td>24</td><td>-</td><td>Zero-key worker + <span class="mono">cline_worker.py</span> (1..5 shards)</td></tr>
+        <tr><td class="mono">loom-desktop</td><td>Rust / Tauri v2</td><td>7</td><td>-</td><td><span class="mono">loom-desktop.exe</span> built &amp; running (custom-protocol)</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>4. All 26 Milestones (Exact tasks.md Audit)</h2>
+  <div class="controls">
+    <button class="btn active" data-filter="all" type="button">All (26)</button>
+    <button class="btn" data-filter="done" type="button">Complete (16)</button>
+    <button class="btn" data-filter="open" type="button">Has Open Items (10)</button>
+    <input type="search" id="msSearch" placeholder="Filter milestone title..." aria-label="Filter milestones">
+  </div>
+  <div class="card" style="overflow-x:auto;">
+    <table id="msTable">
+      <thead>
+        <tr><th>#</th><th>Milestone</th><th>Done</th><th>Open</th><th>Status</th></tr>
+      </thead>
+      <tbody id="msBody"></tbody>
+    </table>
+  </div>
+
+  <h2>5. Critical Gap Analysis &amp; Path to International Standards</h2>
+  <div class="grid-2">
+    <div class="card">
+      <h3>What Is Production-Grade Today</h3>
+      <p><span class="pill good">Verified</span> Universal external-agent interop via <strong>loom-mcp Streamable HTTP</strong> (Layer 1 keys + OAuth 2.1) without leaking host PTY/keychain into agent sandboxes.</p>
+      <p><span class="pill good">Verified</span> Zero-plaintext-key execution cells, CetusGuard mTLS proxy, 7-step <strong>loom-gateway</strong> broker, AST05/AST10 plugin hook guard, and SSRF-hardened remote catalog sync.</p>
+      <p><span class="pill good">Verified</span> Persisted <strong>AST Code Graph (0030)</strong> with incremental SHA-256 skip &amp; BM25 search, <strong>Runner Fleet Federation (0029)</strong> with mTLS/token auth &amp; Drain/Uncordon UI.</p>
+      <p><span class="pill good">Verified</span> Decluttered <strong>AIDE Desktop IDE</strong>: icon-only search, bottom-left Settings footer, resizable panes, <span class="mono">Ctrl+Shift+P</span> modes, Browser Preview, Open VSX Extensions, Live AI Activity Strip, and all 3 OpenAPI route mismatches fixed.</p>
+    </div>
+    <div class="card">
+      <h3>Honest Gaps Preventing 100% Certification</h3>
+      <p><span class="pill warn">Config</span> Register live <strong>google (Gemini)</strong>, <strong>github_copilot</strong>, and <strong>kiro</strong> API keys in Governance &amp; Cells so multi-provider fallback routes beyond Nvidia/Ollama run live.</p>
+      <p><span class="pill warn">Dep Approval</span> <strong>Task 16.2:</strong> <span class="mono">@playwright/test</span> is not registered in <span class="mono">DEPENDENCY_REGISTER.md</span> or <span class="mono">loom-console/package.json</span>, leaving browser E2E automated checks open.</p>
+      <p><span class="pill warn">Chaos / Load</span> <strong>M20 / 15.5 / 11.6b / 11.7b:</strong> Isolated <span class="mono">loom-acceptance</span> container-kill chaos tests and 50-client SSE load benchmarks still need a dedicated stack run.</p>
+      <p><span class="pill info">Packaging</span> macOS (.dmg) and Linux (.AppImage/.deb) CI runner builds remain unexecuted; Windows release binary is live.</p>
+      <p><span class="pill bad">Policy Boundary</span> Direct external IDE LSP/DAP plugin bridges inside worker sandboxes are permanently prohibited by <strong>ADR-011</strong>; external IDEs connect exclusively via MCP.</p>
+    </div>
+  </div>
+
+  <h2>6. Recommended "Standards Weight" Execution Loop</h2>
+  <div class="card">
+    <div class="roadmap-step">
+      <div class="step-num">1</div>
+      <div><strong>Designate Primary Thinking Tank &amp; Live Keys</strong><br><span class="sub">Configure primary high-reasoning provider + secondary fallback chain in Governance &amp; Cells so the 10-phase loop always runs with verified redundancy.</span></div>
+    </div>
+    <div class="roadmap-step">
+      <div class="step-num">2</div>
+      <div><strong>Enforce Quantitative Standards Weight Gate</strong><br><span class="sub">Require a composite exit score before auto-merge: <span class="mono">hygiene == 0</span>, coverage &ge; 80%, duplication &le; 3%, cognitive complexity &le; 15, API p95 &lt; 500ms, 4-gate verdicts (Critic/Challenger/Auditor/Success Auditor) passing, zero unapproved licenses.</span></div>
+    </div>
+    <div class="roadmap-step">
+      <div class="step-num">3</div>
+      <div><strong>Close Task 16.2 &amp; M20 Chaos Suite</strong><br><span class="sub">Approve <span class="mono">@playwright/test</span> in <span class="mono">DEPENDENCY_REGISTER.md</span> and run isolated <span class="mono">loom-acceptance</span> kill/restart chaos + 50-client SSE load verification.</span></div>
+    </div>
+    <div class="roadmap-step">
+      <div class="step-num">4</div>
+      <div><strong>Reconcile Legacy Checkboxes &amp; Cross-OS Builds</strong><br><span class="sub">Audit remaining legacy M8/M9 parent checkboxes in <span class="mono">tasks.md</span> and enable macOS/Linux Tauri build matrix in CI.</span></div>
+    </div>
+  </div>
+
+  <h2>7. Key Session Verification Evidence</h2>
+  <div class="card" style="overflow-x:auto;">
+    <table>
+      <thead>
+        <tr><th>Commit / Gate</th><th>Scope</th><th>Executed Evidence</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="mono">3147a91</td><td>Full Console Suite</td><td>30/30 Vitest files, 170/170 tests passing</td></tr>
+        <tr><td class="mono">caa6da1 / 12d0939</td><td>OpenAPI Route Audit</td><td>Fixed Emergency Stop, Credential Pools &amp; Sub-Agent Spawn mismatches</td></tr>
+        <tr><td class="mono">29f1dbe / 2e0375e</td><td>OpenAPI &amp; TS Sync</td><td>228 paths exported; <span class="mono">api-schema.d.ts</span> generated; <span class="mono">tsc --noEmit</span> exit 0</td></tr>
+        <tr><td class="mono">d699f13 / 067b840</td><td>M18 &amp; M19 Closure</td><td>Swarm 16/16, Knowledge/Tenant 7/7 (+1 skipped), Security/RBAC 13/13</td></tr>
+        <tr><td class="mono">a30c0f5 / 977274f</td><td>M13 Code Graph (0030)</td><td>Migration 0030 live head, BM25 search &amp; incremental indexing passing</td></tr>
+        <tr><td class="mono">44696fd / e7de39a</td><td>M14 Plugins &amp; Fleet</td><td>SSRF catalog guard 7/7, hook guard 3/3, runner auth 3/3, <span class="mono">0029</span> live</td></tr>
+        <tr><td class="mono">Root Suites</td><td>SSRF &amp; Properties</td><td>SSRF/M14 security 39/39; core property invariants 25/25</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <footer>
+    AIDE / Loom Comprehensive Audit Report | Self-contained offline HTML (no external requests) | Grounded in live repository state at commit <span class="mono">3147a91</span>.
+  </footer>
+</div>
+
+<script>
+  const MILESTONES = [
+    { num: 1, title: "M0: Governance and safety net", done: 5, open: 0, checked: true },
+    { num: 2, title: "M1: Product definition", done: 5, open: 0, checked: true },
+    { num: 3, title: "M2: Technical definition and ADRs", done: 4, open: 0, checked: true },
+    { num: 4, title: "M3: Platform foundation", done: 18, open: 0, checked: true },
+    { num: 5, title: "M4: Task registry, scheduler, leases, checkpoints, kill switch", done: 11, open: 0, checked: true },
+    { num: 6, title: "M5: AI provider layer, cost, Nemotron-first router", done: 12, open: 0, checked: true },
+    { num: 7, title: "M6: Execution sandbox, worktrees, container manager", done: 8, open: 0, checked: true },
+    { num: 8, title: "M7: Scoped-session MCP, credential pools, sub-agents", done: 36, open: 0, checked: true },
+    { num: 9, title: "M8: Dashboard (shell, Kanban, Git, terminal, screenshots)", done: 13, open: 13, checked: false },
+    { num: 10, title: "M9: Autonomous lifecycle loop and knowledge memory", done: 12, open: 0, checked: false },
+    { num: 11, title: "M10: Hardening, security, observability, backup & DR", done: 8, open: 9, checked: false },
+    { num: 12, title: "M11: Multi-Workspace Parallel Orchestration & Worktrees", done: 5, open: 0, checked: false },
+    { num: 13, title: "M12: [RETIRED per ADR-011] Deep IDE Intelligence", done: 1, open: 0, checked: true },
+    { num: 14, title: "M13: Semantic Codebase Graph, Routing & Self-Healing CI", done: 9, open: 0, checked: true },
+    { num: 15, title: "M14: Signed Plugin Ecosystem & Runner Federation", done: 3, open: 1, checked: false },
+    { num: 16, title: "M15: Cline-Nemotron Orchestration, E2E & Benchmarks", done: 3, open: 1, checked: false },
+    { num: 17, title: "M16: Code Quality, Audit, Security & Continuous Improvement", done: 10, open: 0, checked: true },
+    { num: 18, title: "M17: Autonomous Loop Activation & E2E Verification", done: 0, open: 6, checked: false },
+    { num: 19, title: "M18: Multi-Agent Swarm Coordination & Sub-Agent Management", done: 5, open: 0, checked: true },
+    { num: 20, title: "M19: Knowledge Store & Multi-Tenancy Integration", done: 5, open: 0, checked: true },
+    { num: 21, title: "M20: Production Hardening & Final Acceptance", done: 0, open: 5, checked: false },
+    { num: 22, title: "M21: Autonomous Runtime Readiness & Hardening", done: 12, open: 1, checked: false },
+    { num: 23, title: "M22: Standalone AI-First Desktop IDE (ADR-013)", done: 7, open: 1, checked: false },
+    { num: 24, title: "M23: Antigravity/Kiro UX Parity & Multi-Provider Chat", done: 6, open: 0, checked: true },
+    { num: 25, title: "M24: Clean IDE Home, SWR Atlas, Roundtable & Extensions", done: 5, open: 0, checked: true },
+    { num: 26, title: "M25: Decluttered Chrome, Resizable Panes, Ctrl+Shift+P & AI Strip", done: 5, open: 0, checked: true }
+  ];
+
+  let filter = "all";
+  const body = document.getElementById("msBody");
+  const search = document.getElementById("msSearch");
+
+  function render() {
+    const q = search.value.trim().toLowerCase();
+    const rows = MILESTONES.filter(m => {
+      if (filter === "done" && !m.checked) return false;
+      if (filter === "open" && m.checked) return false;
+      if (q && !m.title.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    body.innerHTML = rows.map(m => {
+      const badge = m.checked
+        ? '<span class="pill good">Complete</span>'
+        : m.open === 0
+          ? '<span class="pill info">Subtasks Done</span>'
+          : '<span class="pill warn">Open (' + m.open + ')</span>';
+      return '<tr><td class="mono">' + m.num + '</td><td>' + m.title + '</td><td class="mono">' + m.done +
+             '</td><td class="mono">' + m.open + '</td><td>' + badge + '</td></tr>';
+    }).join("");
+  }
+
+  document.querySelectorAll("[data-filter]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-filter]").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      filter = btn.dataset.filter;
+      render();
+    });
+  });
+  search.addEventListener("input", render);
+  document.getElementById("themeBtn").addEventListener("click", () => {
+    const html = document.documentElement;
+    html.setAttribute("data-theme", html.getAttribute("data-theme") === "dark" ? "light" : "dark");
+  });
+  render();
+</script>
+</body>
+</html>
