@@ -339,7 +339,63 @@
     </div>
   </div>
 
-  <h2>6. Recommended "Standards Weight" Execution Loop</h2>
+  <h2>6. Direct vs. Indirect Multi-Agent Interop Matrix</h2>
+  <div class="card" style="overflow-x:auto;">
+    <table>
+      <thead>
+        <tr><th>Agent / IDE</th><th>Connection Mode</th><th>Live Today?</th><th>Exact Mechanism &amp; Gap</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Antigravity IDE</strong></td><td>Indirect (MCP Streamable HTTP)</td><td><span class="pill good">Ready</span></td><td>Connects to <span class="mono">http://localhost:7063/mcp/</span> with Layer 1 key. Gap: no outbound wake-up push yet.</td></tr>
+        <tr><td><strong>Claude Code / Codex / Cursor / Windsurf</strong></td><td>Indirect (MCP Streamable HTTP)</td><td><span class="pill good">Ready</span></td><td>Same universal MCP contract (OAuth 2.1 / scoped key, zero token passthrough).</td></tr>
+        <tr><td><strong>Cline-Nemotron CLI (<span class="mono">-y</span>)</strong></td><td>Direct Headless Shard Worker</td><td><span class="pill good">Ready</span></td><td><span class="mono">cline_worker.py</span> dispatches 1..5 disjoint shards via <span class="mono">loom-gateway</span> with Pass 2 cross-check.</td></tr>
+        <tr><td><strong>Nvidia Nemotron / OpenRouter / Ollama</strong></td><td>Direct Model Provider</td><td><span class="pill good">Live</span></td><td>Routed via 7-step <span class="mono">loom-gateway</span> proxy with EWMA circuit breaker &amp; fallback chains.</td></tr>
+        <tr><td><strong>Gemini / GitHub Copilot / Kiro</strong></td><td>Direct Model Provider</td><td><span class="pill warn">Needs Keys</span></td><td>UI &amp; gateway aliases wired; add live keys in Governance &amp; Cells to activate.</td></tr>
+        <tr><td><strong>Custom Scripts / CI Bots</strong></td><td>Direct REST + MCP</td><td><span class="pill good">Ready</span></td><td>228 OpenAPI paths + <span class="mono">api-schema.d.ts</span> + signed webhooks for self-healing CI.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>7. Honest Comparison: AIDE Today vs. Antigravity IDE</h2>
+  <div class="card" style="overflow-x:auto;">
+    <table>
+      <thead>
+        <tr><th>Capability</th><th>AIDE Today</th><th>Antigravity IDE</th><th>How to Beat It</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Multi-Agent Orchestration &amp; Governance</td><td><span class="pill good">Ahead</span> 10-phase loop, 4-gate verifier, Proof Ledger, Credential Cells, Runner Fleet <span class="mono">0029</span></td><td>Single-IDE agent flows</td><td>Add live wake-up push + autonomous Thinking Tank tournament ranking.</td></tr>
+        <tr><td>Security &amp; Zero-Key Isolation</td><td><span class="pill good">Ahead</span> CetusGuard mTLS, 7-step proxy, AST05/10 guards, CaMeL quarantine</td><td>Host-trust local workspace</td><td>Enable default gVisor (<span class="mono">runsc</span>) + signed SLSA build provenance.</td></tr>
+        <tr><td>Cross-IDE Universal Interop</td><td><span class="pill good">Ready</span> Universal MCP Streamable HTTP hub</td><td>IDE-native ecosystem</td><td>Publish universal thin MCP client kit + webhook wake-up bridge.</td></tr>
+        <tr><td>Editor Intelligence &amp; Speed</td><td><span class="pill warn">Behind</span> Monaco editing, outline, SWR Explorer (no cross-file LSP)</td><td>Full VS Code LSP/IntelliSense</td><td>Add <strong>host-only</strong> (<span class="mono">loom-desktop</span>) LSP client (allowed per ADR-013, zero sandbox leakage).</td></tr>
+        <tr><td>Extension Ecosystem</td><td><span class="pill warn">Behind</span> Open VSX manifest/skill browser</td><td>Full JS VSIX Extension Host</td><td>Add isolated WebWorker extension host in <span class="mono">loom-desktop</span> for safe UI/language extensions.</td></tr>
+        <tr><td>Scale Proof (10k+ Atomic Tasks)</td><td><span class="pill warn">Unproven</span> Unit/integration verified</td><td>Production-hardened</td><td>Execute M26-M34 campaign using recursive decomposition + automated Standards Weight gate.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>8. Real 10,000+ Atomic Task Scale Roadmap (M26-M34)</h2>
+  <p>Instead of fabricating 10,000 duplicate checklist lines, AIDE reaches 10,000+ tasks cleanly through <strong>9 real engineering pillars</strong> (~1,200 discrete features/tests/benchmarks) that recursively decompose into ~10,000+ atomic, verified agent task attempts under an automated <strong>Standards Weight Gate</strong>.</p>
+  <div class="card" style="overflow-x:auto;">
+    <table>
+      <thead>
+        <tr><th>Pillar</th><th>Engineering Focus</th><th>Key Deliverables</th><th>Est. Atomic Attempts</th><th>Exit Gate</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="mono">M26</td><td>Universal MCP Wake-Up &amp; External IDE Mesh</td><td>Outbound event subscriptions, MCP push notifications, universal thin adapter kit (Claude/Cursor/Antigravity/Codex), cross-IDE handoff protocol</td><td class="mono">~1,100</td><td>2-IDE live round-trip &lt; 2s</td></tr>
+        <tr><td class="mono">M27</td><td>Thinking Tank &amp; Recursive Research Engine</td><td>Multi-model debate/tournament scoring, automatic web/repo/ADR research dossiers, hypothesis-&gt;experiment-&gt;verify loop, automated task decomposition tree</td><td class="mono">~1,300</td><td>Measurable gain on golden benchmark suite</td></tr>
+        <tr><td class="mono">M28</td><td>Host-Side LSP &amp; Sub-50ms IDE Speed</td><td>Human-host-only LSP client in <span class="mono">loom-desktop</span> (ADR-013 compliant), incremental tree-sitter index, virtualized Explorer/Monaco tabs, cold-start &lt; 800ms</td><td class="mono">~1,200</td><td>Go-to-def, rename, diagnostics &lt; 50ms</td></tr>
+        <tr><td class="mono">M29</td><td>Isolated Extension Host &amp; Marketplace</td><td>Sandboxed WebWorker VSIX host (themes, grammars, MCP UI panels), Ed25519 signature enforcement, live Open VSX sync, permission prompts</td><td class="mono">~1,100</td><td>Zero host-FS/keychain escape in pen-test</td></tr>
+        <tr><td class="mono">M30</td><td>Autonomous Standards Weight Engine</td><td>Composite 0-100 scorer combining hygiene, coverage (&ge;80%), duplication (&le;3%), complexity (&le;15), latency p95, security CVEs, and 4-gate verdicts</td><td class="mono">~900</td><td>Auto-halts loop only at Weight &ge; 95</td></tr>
+        <tr><td class="mono">M31</td><td>Live Chaos, Load &amp; Multi-Node Scale</td><td>Isolated <span class="mono">loom-acceptance</span> stack, kill/restart chaos (API, Valkey, runners), 100-agent dispatch, 500-client SSE fan-out, zero duplicate commits</td><td class="mono">~1,200</td><td>M20 / 11.6b / 11.7b green 3x consecutive</td></tr>
+        <tr><td class="mono">M32</td><td>Full Browser E2E &amp; Visual QA</td><td>Approve <span class="mono">@playwright/test</span> (16.2), cover all 20 routes, 13 themes, resize handles, Ctrl+Shift+P, Roundtable, visual diff baselines</td><td class="mono">~1,000</td><td>100% E2E pass in CI</td></tr>
+        <tr><td class="mono">M33</td><td>Cross-OS Desktop Packaging &amp; Auto-Update</td><td>Signed Windows MSI/NSIS, macOS DMG (universal), Linux AppImage/DEB, Tauri updater with Ed25519 verification, offline installer bundle</td><td class="mono">~1,100</td><td>Clean install/update on all 3 OSes</td></tr>
+        <tr><td class="mono">M34</td><td>Enterprise Compliance &amp; SLSA Provenance</td><td>SBOM generation, SLSA L3 build provenance, SOC2/ISO27001 evidence export packs, multi-tenant SSO/OIDC, automated secret rotation drills</td><td class="mono">~1,100</td><td>Zero critical/high audit findings</td></tr>
+      </tbody>
+    </table>
+    <p class="kpi-note" style="margin-top:10px;"><strong>Total Program Capacity:</strong> ~10,000 atomic verified agent attempts across 9 concrete pillars (zero placeholder tasks). Recommended execution: configure primary Thinking Tank key, run via <span class="mono">/goal</span> in bounded 2-5 shard waves with mandatory Pass 2 cross-checks.</p>
+  </div>
+
+  <h2>9. Recommended "Standards Weight" Execution Loop</h2>
   <div class="card">
     <div class="roadmap-step">
       <div class="step-num">1</div>
@@ -359,7 +415,7 @@
     </div>
   </div>
 
-  <h2>7. Key Session Verification Evidence</h2>
+  <h2>10. Key Session Verification Evidence</h2>
   <div class="card" style="overflow-x:auto;">
     <table>
       <thead>
