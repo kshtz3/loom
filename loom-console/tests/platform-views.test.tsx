@@ -74,9 +74,10 @@ describe("ScreenshotsView", () => {
 
 describe("CredentialsView", () => {
   it("lists masked credentials and pools", async () => {
+    setState({ projectId: "p1" });
     stubFetch((url) => {
       if (url === "/api/credentials") return ok([{ id: "c1", provider: "openai", masked: "****abcd" }]);
-      if (url === "/api/credential-pools") return ok([{ id: "pool1", name: "Team pool", project_id: "p1" }]);
+      if (url === "/api/projects/p1/credential-pools") return ok([{ id: "pool1", name: "Team pool", project_id: "p1" }]);
       return undefined;
     });
     render(<CredentialsView />);
