@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from knowledge import ast_indexer, store
+from knowledge import ast_indexer, graph_store, store
 from lib.db import get_db
 from lib.exceptions import ValidationFailed
 from services import projects
@@ -434,6 +434,43 @@ def verify_project_ledger(
             "file_paths": body.file_paths,
         }
     return service.verify_entry(db, project_id, body.entry_id, body.file_paths, body.note)
+
+
+class GraphIndexFileIn(BaseModel):
+    """Payload for incrementally indexing a Python file."""
+    file_path: str = Field(min_length=1, max_length=500)
+    source_text: str = Field(max_length=500_000)
+
+class GraphIndexFileOut(BaseModel):
+    """Outcome of an incremental code-graph index operation."""
+    skipped: bool
+    file_sha256: str
+    nodes: int
+    edges: int
+    error: str | None = None
+
+class GraphSearchHitOut(BaseModel):
+    """Ranked BM25 symbol search hit."""
+    symbol: str
+    kind: str
+    file_path: str
+    line: int
+    score: float
+
+@_project_knowledge_router.post("/graph/index-file", response_model=GraphIndexFileOut,
+                                summary="Incrementally index a Python file into the persisted code graph")
+def index_code_graph_file(project_id: str, body: GraphIndexFileIn, db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Hash and persist AST symbols and edges for one file, skipping if unchanged."""
+    projects.get(db, project_id)
+    return graph_store.upsert_file_graph(db, project_id=project_id, file_path=body.file_path, source_text=body.source_text)
+
+@_project_knowledge_router.get("/graph/search", response_model=list[GraphSearchHitOut],
+                               summary="Search persisted code-graph symbols using BM25 ranking")
+def search_code_graph(project_id: str, q: str = Query(min_length=1, max_length=200),
+                      limit: int = Query(default=20, ge=1, le=100), db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    """Return project-scoped symbols ranked by deterministic BM25 score."""
+    projects.get(db, project_id)
+    return graph_store.search_symbols_bm25(db, project_id=project_id, query=q, limit=limit)
 
 
 router.include_router(_knowledge_router)

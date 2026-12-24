@@ -82,3 +82,12 @@ def test_incremental_indexing_bm25_search_and_project_isolation() -> None:
             db.execute(delete(CodeGraphEdge).where(CodeGraphEdge.project_id.like(f"{prefix}-%")))
             db.execute(delete(CodeGraphNode).where(CodeGraphNode.project_id.like(f"{prefix}-%")))
             db.commit()
+
+
+def test_code_graph_router_contracts() -> None:
+    """Router exposes index-file and BM25 search endpoints with project isolation."""
+    from routers.knowledge import _project_knowledge_router
+
+    paths = {route.path for route in _project_knowledge_router.routes}
+    assert "/api/projects/{project_id}/knowledge/graph/index-file" in paths
+    assert "/api/projects/{project_id}/knowledge/graph/search" in paths
