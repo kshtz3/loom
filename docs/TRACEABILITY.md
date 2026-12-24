@@ -7,7 +7,7 @@ Do not edit by hand. Regenerate with `python scripts/gen_traceability.py`.
 |---|---|---|---|---|---|
 | 1 | BR-PLAT-001 | Rebrand and naming | Docker Compose service naming; Hygiene_CI string scan; migration tooling (Alembic strategy); startup deprecation-warning check | 1.4, 4.1, 4.2, 4.6, 8.29, 9.1 | 1.4, 4.1, 4.2, 4.6 |
 | 2 | BR-DOCK-001 | One-command Docker deployment | Deployment architecture table; Compose health checks and `depends_on`; startup secret validation; no published DB/cache ports | 4.1, 4.2, 7.7 | 4.1, 4.2 |
-| 3 | BR-PROJ-001 | Multi-project isolation | `project_id` on every table; `rbac` membership check; per-project worktree/network/Knowledge_Store partition; two-project isolation integration test; archive/delete flows with Approval gate | 4.4, 4.7, 4.12, 5.13, 7.9, 8.35, 11.6, 20.4 | 4.7, 4.12, 7.9, 8.35 |
+| 3 | BR-PROJ-001 | Multi-project isolation | `project_id` on every table; `rbac` membership check; per-project worktree/network/Knowledge_Store partition; two-project isolation integration test; archive/delete flows with Approval gate | 4.4, 4.7, 4.12, 5.13, 7.9, 8.35, 11.6, 20.4 | 4.7, 4.12, 7.9, 8.35, 20.4 |
 | 4 | BR-WS-001 | Workspace configuration and profiles | `execution_profiles`, `workspace_configs` tables; versioned-config retention trigger; remote Docker host support in `containers` module | 7.3, 9.4, 12.3 | 7.3 |
 | 5 | BR-WS-002 | Mount path and filesystem validation | `workspace` module path validation; Property 1 (idempotence); no Docker-socket/host-root/home-dir mounts; clone-only repository connection | 7.1, 7.2, 7.9, 8.7 | 7.2, 7.9 |
 | 6 | BR-CTR-001 | Container lifecycle management | `containers` module Docker Engine API wrapper; health-check restart logic; Claim release on unexpected exit; container pooling reset; port/volume/network policy validation | 5.14, 7.5, 9.4, 12.3 | none |
@@ -30,7 +30,7 @@ Do not edit by hand. Regenerate with `python scripts/gen_traceability.py`.
 | 23 | BR-GIT-001 | Git management | `git` module; Git Safety section; commit attribution; pull-request tracking; original Git/board implementation | 7.1, 8.34, 9.2, 9.7, 12.1, 12.2, 12.5, 14.3 | 8.34, 12.5 |
 | 24 | BR-TERM-001 | Terminal and file browser | Terminal session design (xterm.js in console, container-scoped session binding); file browser reusing `workspace` path validation; Audit_Log writes | 9.8, 9.18 | 9.18 |
 | 25 | BR-SHOT-001 | Screenshot intelligence | `screenshot_assets` table; vision-analysis call through `loom-gateway`; before/after diff; Evidence linkage | 9.9 | none |
-| 26 | BR-MEM-001 | Knowledge and memory | `knowledge_records` table with pgvector; Property 11; consolidation support; index-refresh timing | 10.1, 10.2, 10.3, 10.4, 14.1, 14.4, 14.5, 20.1, 20.2, 20.3 | 10.2, 10.3, 14.5, 20.1 |
+| 26 | BR-MEM-001 | Knowledge and memory | `knowledge_records` table with pgvector; Property 11; consolidation support; index-refresh timing | 10.1, 10.2, 10.3, 10.4, 14.1, 14.4, 14.5, 20.1, 20.2, 20.3 | 10.2, 10.3, 14.5 |
 | 27 | BR-RBAC-001 | Authentication and RBAC | `rbac` middleware; `argon2-cffi` password hashing; session expiry configuration; unauthenticated-call test suite | 4.7, 4.13, 8.30, 9.1, 9.11, 11.2, 15.2, 17.5, 17.6, 23.2, 23.5, 24.1, 24.3 | 4.7, 4.13, 9.11, 11.2, 15.2, 23.5 |
 | 28 | BR-SEC-001 | Secrets and security hygiene | Startup secret validation; encryption-at-rest for credentials/tokens; redaction filter; Hygiene_CI secret scan | 1.3, 1.4, 4.2, 4.3, 4.9, 6.10, 8.30, 11.2, 15.2, 15.4, 17.2, 17.3, 20.1, 23.5, 24.3, 25.4, 26.4 | 1.4, 4.2, 4.3, 4.9, 11.2, 15.2, 15.4, 17.3, 20.1, 23.5 |
 | 29 | BR-INJ-001 | Prompt injection, SSRF and untrusted content | Security Model prompt-injection and SSRF subsections; untrusted-data tagging; adversarial test suite | 6.5, 6.6, 7.7, 8.14, 8.31, 8.35, 17.3 | 6.6, 8.14, 8.31, 8.35, 17.3 |
@@ -56,7 +56,7 @@ Do not edit by hand. Regenerate with `python scripts/gen_traceability.py`.
 | 49 | BR-SKILLMCP-001 | Skill MCP tools | `skills` MCP tool group (`list_skills`, `describe_skill`, `load_resource`); Property 16 | 8.17, 8.18, 8.19, 8.31, 8.37 | 8.18, 8.31 |
 | 50 | BR-SKILLUI-001 | Skill and preset dashboard views | `loom-console` skills/presets views; Skill_Activation list view | 9.13, 9.14, 15.1 | 9.14, 15.1 |
 | 51 | BR-STRUCT-001 | Flat component folder layout | Repository Layout section; `hygiene/check_layout.py` | 4.1, 4.15, 4.16 | 4.1, 4.15, 4.16 |
-| 52 | BR-SONAR-001 | Static analysis quality gate | Static Analysis and Quality Gate section; `docker-compose.sonar.yml`; `scripts/verification/sonar_scan.py` | 4.18, 4.19, 4.20, 9.17, 17.7, 17.10, 18.5, 19.5, 20.5 | 4.18, 4.19, 17.7, 18.5, 19.5, 20.5 |
+| 52 | BR-SONAR-001 | Static analysis quality gate | Static Analysis and Quality Gate section; `docker-compose.sonar.yml`; `scripts/verification/sonar_scan.py` | 4.18, 4.19, 4.20, 9.17, 17.7, 17.10, 18.5, 19.5, 20.5 | 4.18, 4.19, 17.7, 18.5, 19.5 |
 | 53 | BR-IDE-001 | Console as an in-browser IDE and project manager | IDE Workspace section; specialist role registry; MCP tool catalog table | 8.23, 8.24, 8.25, 8.26, 8.27, 8.32, 9.16, 9.17, 9.18, 9.19, 9.20, 9.21, 9.23, 13.1 | 8.23, 8.24, 8.25, 8.27, 8.32, 9.18, 9.21 |
 
 ## Task index

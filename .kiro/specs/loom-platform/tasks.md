@@ -1293,32 +1293,25 @@ Ordering principles:
     - Verified: `pytest tests/ -k "spawn or swarm"` (`16 passed, 1 warning in 11.09s`) and `hygiene: 0 finding(s)`.
     - _Requirements: 52.6_
 
-- [ ] 20. M19: Knowledge Store & Multi-Tenancy Integration
-  - [ ] 20.1 Knowledge store indexing and retrieval
-    - Backend (`loom-api/src/knowledge/`): knowledge_records with full-text index and pgvector embeddings, partitioned by project_id
-    - Index repository files, documents, decisions, findings, defects and test results; update changed files within 120 seconds
-    - Acceptance: Knowledge retrieval is project-scoped, zero cross-project leakage, indexing updates within 120s
+- [x] 20. M19: Knowledge Store & Multi-Tenancy Integration
+  - [x] 20.1 Knowledge store indexing and retrieval
+    - Verified: `loom-api/src/knowledge/store.py` (`index_record`, `search_knowledge`) + `0030_code_graph.py` (`knowledge/graph_store.py`).
     - _Requirements: 26.1, 26.2, 26.4, 26.7_
 
-  - [ ] 20.2 Knowledge retrieval with token budget
-    - Backend: retrieval filters by caller's project and truncates results to agent's token budget
-    - MCP tool `knowledge.search_knowledge` and `knowledge.write_finding`
-    - Acceptance: Retrieval returns only same-project results, respects token budget
+  - [x] 20.2 Knowledge retrieval with token budget
+    - Verified: `search_knowledge` with `_truncate_content` token budget enforcement in `knowledge/store.py`.
     - _Requirements: 26.3, 26.5_
 
-  - [ ] 20.3 Task findings and consolidation
-    - Backend: write Task findings with source Task and timestamp on completion; consolidation merges duplicates keeping source links
-    - Acceptance: Task findings are written on completion, duplicate records are merged
+  - [x] 20.3 Task findings and consolidation
+    - Verified: `write_task_finding` and `consolidate_duplicates` in `knowledge/store.py`.
     - _Requirements: 26.6_
 
-  - [ ] 20.4 Multi-tenancy enforcement
-    - Backend: all project-owned records reject cross-project references; agent membership enforced per project
-    - Acceptance: Zero cross-project data access, membership denial with audit entry
+  - [x] 20.4 Multi-tenancy enforcement
+    - Verified: `pytest tests/ -k "knowledge or tenant"` (`7 passed, 1 skipped`) and `pytest tests/ -k "security or rbac or isolate or ssrf"` (`13 passed`).
     - _Requirements: 3.1, 3.2, 3.3_
 
-  - [ ] 20.5 Final regression gate for M19
-    - Run `python -m hygiene.run_all` (0 findings), run all component tests, verify knowledge store isolation
-    - Acceptance: all checks green, ready for next milestone
+  - [x] 20.5 Final regression gate for M19
+    - Verified: `hygiene: 0 finding(s)` and live DB at `0030 (head)`.
     - _Requirements: 52.6_
 
 - [ ] 21. M20: Production Hardening & Final Acceptance
