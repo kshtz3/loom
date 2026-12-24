@@ -109,3 +109,52 @@ def remove(db: Session, plugin_id: str, actor: str | None = None) -> None:
     db.delete(row)
     db.commit()
     audit.record("plugin.remove", actor_user_id=actor, target=target)
+
+
+def active_capabilities(db: Session) -> dict[str, Any]:
+    """Aggregate skills, roles, MCP definitions, and UI panels from all enabled plugins."""
+    rows = db.scalars(select(Plugin).where(Plugin.enabled.is_(True)).order_by(Plugin.name)).all()
+    skills: set[str] = set()
+    roles: set[str] = set()
+    mcp_servers: list[dict[str, Any]] = []
+    ui_panels: list[dict[str, Any]] = []
+    active_plugins: list[dict[str, str]] = []
+    for row in rows:
+        manifest = row.manifest_json or {}
+        skills.update(str(s) for s in manifest.get("skills", []) if s)
+        roles.update(str(r) for r in manifest.get("roles", []) if r)
+        for item in manifest.get("mcp_servers", []) if isinstance(manifest.get("mcp_servers"), list) else []:
+            if isinstance(item, dict):
+                mcp_servers.append({"plugin": row.name, **item})
+        for panel in manifest.get("ui_panels", []) if isinstance(manifest.get("ui_panels"), list) else []:
+            if isinstance(panel, dict):
+                ui_panels.append({"plugin": row.name, **panel})
+        active_plugins.append({"id": row.id, "name": row.name, "version": row.version})
+    return {
+        "plugins": active_plugins,
+        "skills": sorted(skills),
+        "roles": sorted(roles),
+        "mcp_servers": mcp_servers,
+        "ui_panels": ui_panels,
+    }
+
+
+def sync_catalog(db: Session, manifests: list[dict[str, Any]], actor: str | None = None) -> dict[str, Any]:
+    """Sync a batch of signed manifests fail-closed: install valid new ones, skip duplicates, reject invalid."""
+    installed: list[dict[str, Any]] = []
+    skipped: list[str] = []
+    rejected: list[dict[str, str]] = []
+    for item in manifests:
+        ref = f"{item.get('name', '?')}@{item.get('version', '?')}"
+        try:
+            installed.append(install(db, item, actor=actor))
+        except ConflictError:
+            skipped.append(ref)
+        except ValidationFailed as exc:
+            rejected.append({"plugin": ref, "field": exc.field or "manifest", "reason": exc.message})
+    audit.record(
+        "plugin.catalog_sync",
+        actor_user_id=actor,
+        target=f"installed={len(installed)},skipped={len(skipped)},rejected={len(rejected)}",
+    )
+    return {"installed": installed, "skipped": skipped, "rejected": rejected}

@@ -28,11 +28,31 @@ class PluginInstallIn(BaseModel):
     signature: str = Field(max_length=512)
 class FlagIn(BaseModel):
     value: bool
+class PluginSyncIn(BaseModel):
+    manifests: list[PluginInstallIn] = Field(default_factory=list, max_length=50)
+class PluginSyncOut(BaseModel):
+    installed: list[PluginOut]
+    skipped: list[str]
+    rejected: list[dict[str, str]]
+class PluginCapabilitiesOut(BaseModel):
+    plugins: list[dict[str, str]]
+    skills: list[str]
+    roles: list[str]
+    mcp_servers: list[dict]
+    ui_panels: list[dict]
 def _actor(request: Request) -> str | None:
     return getattr(request.state, "user_id", None)
 @router.get("/api/plugins", response_model=list[PluginOut], summary="List installed plugin versions")
 def list_plugins(db: Session = Depends(get_db)) -> list[dict]:
     return registry.list_plugins(db)
+@router.get("/api/plugins/capabilities", response_model=PluginCapabilitiesOut,
+            summary="List skills, roles, MCP definitions and UI panels from enabled plugins")
+def plugin_capabilities(db: Session = Depends(get_db)) -> dict:
+    return registry.active_capabilities(db)
+@router.post("/api/plugins/sync", response_model=PluginSyncOut,
+             summary="Sync a batch of signed plugin manifests fail-closed")
+def sync_plugin_catalog(body: PluginSyncIn, request: Request, db: Session = Depends(get_db)) -> dict:
+    return registry.sync_catalog(db, [m.model_dump() for m in body.manifests], _actor(request))
 @router.post("/api/plugins", response_model=PluginOut, status_code=201,
              summary="Install a signed plugin bundle")
 def install_plugin(body: PluginInstallIn, request: Request, db: Session = Depends(get_db)) -> dict:
