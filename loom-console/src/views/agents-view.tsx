@@ -5,6 +5,7 @@ import { pushToast, useConsoleStore } from "../core/store.ts";
 import { Badge, Card, EmptyState, ErrorState, LoadingState } from "../ui/shared.tsx";
 import { AgentEditor, type AgentProfile, type EditorMode } from "./agent-editor.tsx";
 import { KillSwitchPanel, MissionLauncher } from "./agent-controls.tsx";
+import { RunnerFleetPanel } from "./runner-fleet-panel.tsx";
 
 interface AgentRow {
   id: string;
@@ -239,6 +240,7 @@ export function AgentsView() {
           ))}
         </div>
       )}
+      <RunnerFleetPanel />
       <KillSwitchPanel />
       {editor ? (
         <AgentEditor
