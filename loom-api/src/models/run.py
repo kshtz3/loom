@@ -1,7 +1,7 @@
 """Headless executions dispatched to the host runner."""
 from datetime import datetime
 
-from sqlalchemy import JSON, BigInteger, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from lib.db import Base
@@ -49,4 +49,10 @@ class Runner(Base):
     slots: Mapped[int] = mapped_column(Integer, default=1)
     busy: Mapped[int] = mapped_column(Integer, default=0)
     cline_version: Mapped[str] = mapped_column(String(40), default="")
+    arch: Mapped[str] = mapped_column(String(32), default="x86_64")
+    gpu: Mapped[bool] = mapped_column(Boolean, default=False)
+    tags: Mapped[list | None] = mapped_column(JSON, default=list, nullable=True)
+    status: Mapped[str] = mapped_column(String(16), default="ready")
+    cpu_percent: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    memory_percent: Mapped[int | None] = mapped_column(Integer, nullable=True)
     last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
