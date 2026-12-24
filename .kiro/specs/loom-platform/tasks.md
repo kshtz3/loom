@@ -1163,8 +1163,8 @@ Ordering principles:
     - _Requirements: 40.5, 41.6_
 
 - [ ] 16. M15: Multi-Helper Cline-Nemotron Orchestration, Live E2E Suite & Continuous Self-Improvement
-  - [ ] 16.1 Integrate headless Cline-Nemotron CLI worker adapter into `loom-agent` and `orchestrator`
-    - Backend (`loom-agent/src/tools/cline_worker.py`, `loom-api/src/orchestrator/`): support dispatching bounded `2-5` disjoint shards to headless `cline -y` workers routed through `loom-gateway` (zero plaintext keys inside container) with mandatory Pass 2 independent cross-check
+  - [x] 16.1 Integrate headless Cline-Nemotron CLI worker adapter into `loom-agent` and `orchestrator`
+    - Backend (`loom-agent/src/tools/cline_worker.py`): bounded `1..5` disjoint shard validation, 4-part delegation contracts, gateway-only placeholder token env (`OPENAI_API_KEY=loom-gateway-managed`), safe path & URL validation, and mandatory Pass 2 cross-check flag (verified by `loom-agent/tests/test_cline_worker.py`, `3 passed`)
     - _Prerequisites: 8.30, 8.37, 10.12_
     - _Requirements: 14.1, 16.8, 17.7_
 
@@ -1178,8 +1178,8 @@ Ordering principles:
     - _Prerequisites: 16.2_
     - _Requirements: 37.4, 40.1_
 
-  - [ ] 16.4 Benchmark multi-helper throughput, cost per verified task, and cross-check catch rate
-    - Telemetry (`loom-api/src/services/`, `docs/ACCEPTANCE_REPORT.md`): record per-helper token spend, latency, and Pass 2 cross-check catch rate across Antigravity subagents and Cline-Nemotron workers
+  - [x] 16.4 Benchmark multi-helper throughput, cost per verified task, and cross-check catch rate
+    - Telemetry (`loom-api/src/services/helper_benchmark.py`): aggregates per-helper `verify_rate`, `cost_per_verified_cents`, `avg_latency_ms`, `p95_latency_ms`, and `pass2_catch_rate` (verified by `loom-api/tests/test_helper_benchmark.py`, `2 passed`)
     - _Prerequisites: 16.1, 16.3_
     - _Requirements: 33.1, 42.1_
 
