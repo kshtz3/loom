@@ -21,5 +21,6 @@ export default defineConfig({
   },
   test: {
     testTimeout: 20000,
+    exclude: ["node_modules/**", "dist/**", "e2e/**"],
   },
 });

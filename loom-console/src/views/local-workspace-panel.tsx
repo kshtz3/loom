@@ -1,0 +1,205 @@
+import { useCallback, useEffect, useState } from "react";
+import { ArrowUp, FileCode2, FolderOpen, RefreshCw, Save } from "lucide-react";
+
+import {
+  localStateLoad,
+  localWorkspaceAddRecent,
+  workspaceListDir,
+  workspacePickFolder,
+  workspaceReadFile,
+  workspaceWriteFile,
+  type WorkspaceDirEntry,
+} from "../core/desktop-bridge.ts";
+import { pushToast } from "../core/store.ts";
+import { MonacoCodePane } from "../ui/monaco-code-pane.tsx";
+import { Badge, EmptyState } from "../ui/shared.tsx";
+
+export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: () => void }) {
+  const [rootPath, setRootPath] = useState("");
+  const [currentDir, setCurrentDir] = useState(".");
+  const [entries, setEntries] = useState<WorkspaceDirEntry[]>([]);
+  const [recent, setRecent] = useState<string[]>([]);
+  const [selectedFile, setSelectedFile] = useState("");
+  const [content, setContent] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const loadDir = useCallback(async (root: string, relPath = ".") => {
+    setBusy(true);
+    try {
+      const list = await workspaceListDir(root, relPath === "." ? undefined : relPath);
+      setEntries(Array.isArray(list) ? list : []);
+      setCurrentDir(relPath);
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Failed to list local folder", "bad");
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void localStateLoad()
+      .then((st) => setRecent(Array.isArray(st.recent_workspaces) ? st.recent_workspaces : []))
+      .catch(() => setRecent([]));
+  }, []);
+
+  const openRoot = async (folder: string) => {
+    setRootPath(folder);
+    setSelectedFile("");
+    setContent("");
+    setDirty(false);
+    const updated = await localWorkspaceAddRecent(folder).catch(() => recent);
+    setRecent(updated);
+    await loadDir(folder, ".");
+  };
+
+  const pickFolder = async () => {
+    try {
+      const picked = await workspacePickFolder();
+      if (picked) await openRoot(picked);
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Could not open folder picker", "bad");
+    }
+  };
+
+  const openEntry = async (entry: WorkspaceDirEntry) => {
+    if (!rootPath) return;
+    if (entry.is_dir) {
+      await loadDir(rootPath, entry.path);
+      return;
+    }
+    try {
+      const file = await workspaceReadFile(rootPath, entry.path);
+      setSelectedFile(entry.path);
+      setContent(file.content);
+      setDirty(false);
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Failed to read file", "bad");
+    }
+  };
+
+  const saveFile = async () => {
+    if (!rootPath || !selectedFile) return;
+    setBusy(true);
+    try {
+      await workspaceWriteFile(rootPath, selectedFile, content);
+      setDirty(false);
+      pushToast(`Saved ${selectedFile}`, "good");
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Failed to save file", "bad");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const parentDir = currentDir === "." || !currentDir.includes("/")
+    ? "."
+    : currentDir.slice(0, currentDir.lastIndexOf("/"));
+
+  if (!rootPath) {
+    return (
+      <div className="stack">
+        <h1>Workspace IDE</h1>
+        <EmptyState
+          title="No workspace selected or created"
+          how="Open a local folder directly (no Docker needed) or register a project so Loom can mount its repository and worktrees."
+        />
+        <div className="row wrap">
+          <button className="btn primary" type="button" onClick={() => void pickFolder()}>
+            <FolderOpen size={14} /> Open Local Folder
+          </button>
+          <button className="btn" type="button" onClick={onRegisterProject}>
+            Create Project
+          </button>
+        </div>
+        {recent.length > 0 ? (
+          <div className="stack">
+            <strong>Recent Local Folders</strong>
+            <div className="list">
+              {recent.slice(0, 6).map((dir) => (
+                <div key={dir} className="item">
+                  <span className="path grow">{dir}</span>
+                  <button className="btn small" type="button" onClick={() => void openRoot(dir)}>
+                    Open
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className="stack">
+      <div className="row wrap">
+        <FolderOpen size={16} />
+        <strong className="path">{rootPath}</strong>
+        <Badge tone="info">Local Offline</Badge>
+        <span className="spacer" />
+        <button className="btn ghost small" type="button" onClick={() => void loadDir(rootPath, currentDir)} disabled={busy}>
+          <RefreshCw size={12} /> Refresh
+        </button>
+        <button className="btn ghost small" type="button" onClick={() => void pickFolder()}>
+          Switch Folder
+        </button>
+        {selectedFile ? (
+          <button className="btn primary small" type="button" onClick={() => void saveFile()} disabled={busy || !dirty}>
+            <Save size={12} /> {dirty ? "Save" : "Saved"}
+          </button>
+        ) : null}
+      </div>
+
+      <div className="ide-shell">
+        <section className="ide-pane" aria-label="Local File Explorer">
+          <div className="ide-pane-head">
+            <span className="path">{currentDir}</span>
+            <span className="spacer" />
+            {currentDir !== "." ? (
+              <button className="btn ghost small" type="button" onClick={() => void loadDir(rootPath, parentDir)}>
+                <ArrowUp size={12} /> Up
+              </button>
+            ) : null}
+          </div>
+          <div className="list">
+            {entries.length === 0 ? (
+              <EmptyState title="Empty folder" how="No visible files in this directory." />
+            ) : (
+              entries.map((entry) => (
+                <button
+                  key={entry.path}
+                  type="button"
+                  className={`item btn ghost ${selectedFile === entry.path ? "active" : ""}`}
+                  onClick={() => void openEntry(entry)}
+                >
+                  {entry.is_dir ? <FolderOpen size={13} /> : <FileCode2 size={13} />}
+                  <span className="path grow">{entry.name}</span>
+                </button>
+              ))
+            )}
+          </div>
+        </section>
+
+        <section className="ide-pane" aria-label="Local File Editor">
+          <div className="ide-pane-head">
+            <span className="path">{selectedFile || "Select a file to edit locally"}</span>
+          </div>
+          {selectedFile ? (
+            <MonacoCodePane
+              path={selectedFile}
+              value={content}
+              readOnly={false}
+              onChange={(next) => {
+                setContent(next);
+                setDirty(true);
+              }}
+            />
+          ) : (
+            <EmptyState title="Local IDE Ready" how="Pick any file from the explorer to view and edit directly on disk." />
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
