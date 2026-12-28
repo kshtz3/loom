@@ -5,10 +5,21 @@
   Strictly zero inline CSS across React/TypeScript sources.
 */
 
+html:has(.wb-ide-shell),
+body:has(.wb-ide-shell) {
+  height: 100vh;
+  max-height: 100vh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 .wb-ide-shell {
+  position: fixed;
+  inset: 0;
   display: flex;
   flex-direction: column;
   height: 100vh;
+  max-height: 100vh;
   min-height: 100vh;
   overflow: hidden;
   background: var(--bg-0);

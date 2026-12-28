@@ -229,4 +229,47 @@ describe("LocalWorkspacePanel (zero-Docker offline IDE)", () => {
     const diffPane = await screen.findByLabelText("Local Git Diff");
     expect(diffPane.textContent).toContain("export const changed = 1;");
   });
+
+  it("opens right-click context menu, shortcuts panel, and persisted IDE settings", async () => {
+    const calls: Array<{ cmd: string; args?: Record<string, unknown> }> = [];
+    (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {
+      invoke: async (cmd: string, args?: Record<string, unknown>) => {
+        calls.push({ cmd, args });
+        if (cmd === "local_state_load") {
+          return {
+            recent_workspaces: ["D:/repos/demo"],
+            open_tabs: {},
+            active_theme: "",
+            layout: { left_width: 260, right_width: 380, bottom_height: 240 },
+            preferences: {},
+          };
+        }
+        if (cmd === "local_state_save") return args?.state ?? null;
+        if (cmd === "local_workspace_add_recent") return ["D:/repos/demo"];
+        if (cmd === "workspace_list_dir") return [{ name: "main.ts", path: "main.ts", is_dir: false }];
+        if (cmd === "workspace_git_status") return { is_repo: false, branch: "", changes: [] };
+        return null;
+      },
+    };
+
+    render(<LocalWorkspacePanel onRegisterProject={vi.fn()} />);
+    await waitFor(() => expect(screen.getByText("D:/repos/demo")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: /^Open$/i }));
+    const fileRow = await screen.findByText("main.ts");
+
+    fireEvent.contextMenu(fileRow);
+    expect(await screen.findByRole("menu", { name: "Explorer context menu" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Copy Relative Path" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Refresh Explorer" }));
+
+    fireEvent.keyDown(window, { key: "/", ctrlKey: true });
+    expect(await screen.findByLabelText("Keyboard Shortcuts")).toBeTruthy();
+
+    fireEvent.keyDown(window, { key: ",", ctrlKey: true });
+    expect(await screen.findByLabelText("Local IDE Settings")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Auto-Save on Edit"));
+    await waitFor(() =>
+      expect(calls.some((c) => c.cmd === "local_state_save")).toBe(true),
+    );
+  });
 });

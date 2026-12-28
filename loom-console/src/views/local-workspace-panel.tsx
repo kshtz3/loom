@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { ArrowUp, FileCode2, FilePlus, FolderOpen, FolderPlus, GitBranch, Pencil, RefreshCw, Save, Terminal, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowUp, FileCode2, FilePlus, FolderOpen, FolderPlus, GitBranch, Keyboard, Pencil, RefreshCw, Save, Settings, Terminal, Trash2, X } from "lucide-react";
 
 import {
   localStateLoad,
@@ -19,6 +19,14 @@ import { pushToast } from "../core/store.ts";
 import { MonacoCodePane } from "../ui/monaco-code-pane.tsx";
 import { Badge, EmptyState } from "../ui/shared.tsx";
 import { LocalTerminalDrawer } from "./local-terminal-drawer.tsx";
+import {
+  DEFAULT_LOCAL_IDE_SETTINGS,
+  LocalContextMenu,
+  LocalSettingsPanel,
+  LocalShortcutsModal,
+  type ContextMenuState,
+  type LocalIdeSettings,
+} from "./local-ide-overlays.tsx";
 
 interface OpenLocalTab {
   path: string;
@@ -39,6 +47,11 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
   const [gitStatus, setGitStatus] = useState<LocalGitStatus | null>(null);
   const [diffText, setDiffText] = useState<string | null>(null);
   const [showShell, setShowShell] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showShortcuts, setShowShortcuts] = useState(false);
+  const [ctxMenu, setCtxMenu] = useState<ContextMenuState | null>(null);
+  const [ideSettings, setIdeSettings] = useState<LocalIdeSettings>(DEFAULT_LOCAL_IDE_SETTINGS);
+  const filterRef = useRef<HTMLInputElement>(null);
 
   const activeTab = openTabs.find((tab) => tab.path === selectedFile) || null;
   const content = activeTab?.content ?? "";
@@ -63,9 +76,20 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
 
   useEffect(() => {
     void localStateLoad()
-      .then((st) => setRecent(Array.isArray(st.recent_workspaces) ? st.recent_workspaces : []))
+      .then((st) => {
+        setRecent(Array.isArray(st.recent_workspaces) ? st.recent_workspaces : []);
+        const saved = st.preferences?.ide_settings as Partial<LocalIdeSettings> | undefined;
+        if (saved && typeof saved === "object") setIdeSettings({ ...DEFAULT_LOCAL_IDE_SETTINGS, ...saved });
+      })
       .catch(() => setRecent([]));
   }, []);
+
+  const updateIdeSettings = (next: LocalIdeSettings) => {
+    setIdeSettings(next);
+    void localStateLoad()
+      .then((st) => localStateSave({ ...st, preferences: { ...(st.preferences || {}), ide_settings: next } }))
+      .catch(() => {});
+  };
 
   const persistOpenTabs = useCallback((root: string, tabs: OpenLocalTab[]) => {
     if (!root) return;
@@ -170,27 +194,32 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
     }
   }, [openTabs, rootPath, selectedFile]);
 
+  const toggleDiff = useCallback(async () => {
+    if (diffText !== null) { setDiffText(null); return; }
+    const text = await workspaceGitDiff(rootPath);
+    setDiffText(text.trim() ? text : "Working tree clean (no uncommitted diff).");
+  }, [diffText, rootPath]);
+
   useEffect(() => {
-    if (!rootPath || !selectedFile) return;
+    if (!rootPath) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-        e.preventDefault();
-        void saveFile();
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "w") {
-        e.preventDefault();
-        closeTab(selectedFile);
-      }
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const key = e.key.toLowerCase();
+      if (key === "s" && selectedFile) { e.preventDefault(); void saveFile(); }
+      else if (key === "w" && selectedFile) { e.preventDefault(); closeTab(selectedFile); }
+      else if (key === "p" && !e.shiftKey) { e.preventDefault(); filterRef.current?.focus(); }
+      else if (key === "`") { e.preventDefault(); setShowShell((v) => !v); }
+      else if (key === "g" && e.shiftKey) { e.preventDefault(); void toggleDiff(); }
+      else if (key === ",") { e.preventDefault(); setShowSettings((v) => !v); }
+      else if (key === "/") { e.preventDefault(); setShowShortcuts((v) => !v); }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [closeTab, rootPath, saveFile, selectedFile]);
+  }, [closeTab, rootPath, saveFile, selectedFile, toggleDiff]);
 
   const createEntry = async (isDir: boolean) => {
     const trimmed = newEntryName.trim();
-    if (!rootPath || !trimmed) {
-      pushToast(`Enter a ${isDir ? "folder" : "file"} name first`, "info");
-      return;
-    }
+    if (!rootPath || !trimmed) { pushToast(`Enter a ${isDir ? "folder" : "file"} name first`, "info"); return; }
     const relPath = currentDir === "." ? trimmed : `${currentDir}/${trimmed}`;
     setBusy(true);
     try {
@@ -198,19 +227,12 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
       setNewEntryName("");
       pushToast(`Created ${isDir ? "folder" : "file"}: ${relPath}`, "good");
       await loadDir(rootPath, currentDir);
-    } catch (err) {
-      pushToast(err instanceof Error ? err.message : "Failed to create entry", "bad");
-    } finally {
-      setBusy(false);
-    }
+    } catch (err) { pushToast(err instanceof Error ? err.message : "Failed to create entry", "bad"); } finally { setBusy(false); }
   };
 
   const renameEntry = async (entry: WorkspaceDirEntry) => {
     const trimmed = newEntryName.trim();
-    if (!rootPath || !trimmed) {
-      pushToast("Enter the new name in the input box first", "info");
-      return;
-    }
+    if (!rootPath || !trimmed) { pushToast("Enter the new name in the input box first", "info"); return; }
     const slash = entry.path.lastIndexOf("/");
     const targetPath = slash >= 0 ? `${entry.path.slice(0, slash)}/${trimmed}` : trimmed;
     setBusy(true);
@@ -225,11 +247,7 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
       setNewEntryName("");
       pushToast(`Renamed ${entry.path} to ${targetPath}`, "good");
       await loadDir(rootPath, currentDir);
-    } catch (err) {
-      pushToast(err instanceof Error ? err.message : "Failed to rename entry", "bad");
-    } finally {
-      setBusy(false);
-    }
+    } catch (err) { pushToast(err instanceof Error ? err.message : "Failed to rename entry", "bad"); } finally { setBusy(false); }
   };
 
   const deleteEntry = async (entry: WorkspaceDirEntry) => {
@@ -240,20 +258,7 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
       closeTab(entry.path);
       pushToast(`Deleted ${entry.path}`, "good");
       await loadDir(rootPath, currentDir);
-    } catch (err) {
-      pushToast(err instanceof Error ? err.message : "Failed to delete entry", "bad");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const toggleDiff = async () => {
-    if (diffText !== null) {
-      setDiffText(null);
-      return;
-    }
-    const text = await workspaceGitDiff(rootPath);
-    setDiffText(text.trim() ? text : "Working tree clean (no uncommitted diff).");
+    } catch (err) { pushToast(err instanceof Error ? err.message : "Failed to delete entry", "bad"); } finally { setBusy(false); }
   };
 
   const parentDir = currentDir === "." || !currentDir.includes("/")
@@ -323,6 +328,12 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
         <button className="btn ghost small" type="button" onClick={() => setShowShell((v) => !v)}>
           <Terminal size={12} /> {showShell ? "Hide Shell" : "Shell"}
         </button>
+        <button className="btn ghost small" type="button" aria-label="Shortcuts" onClick={() => setShowShortcuts((v) => !v)}>
+          <Keyboard size={12} />
+        </button>
+        <button className="btn ghost small" type="button" aria-label="IDE Settings" onClick={() => setShowSettings((v) => !v)}>
+          <Settings size={12} />
+        </button>
         <button className="btn ghost small" type="button" onClick={() => void pickFolder()}>
           Switch Folder
         </button>
@@ -335,6 +346,23 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
 
       {diffText !== null ? (
         <pre className="ide-terminal" aria-label="Local Git Diff">{diffText}</pre>
+      ) : null}
+      {showSettings ? (
+        <LocalSettingsPanel settings={ideSettings} onChange={updateIdeSettings} onClose={() => setShowSettings(false)} />
+      ) : null}
+      {showShortcuts ? <LocalShortcutsModal onClose={() => setShowShortcuts(false)} /> : null}
+      {ctxMenu ? (
+        <LocalContextMenu
+          menu={ctxMenu}
+          onClose={() => setCtxMenu(null)}
+          onOpen={(entry) => void openEntry(entry)}
+          onRename={(entry) => void renameEntry(entry)}
+          onCopyPath={(entry) => { void navigator.clipboard?.writeText(entry.path); pushToast(`Copied ${entry.path}`, "good"); }}
+          onNewFile={() => void createEntry(false)}
+          onNewFolder={() => void createEntry(true)}
+          onDelete={(entry) => void deleteEntry(entry)}
+          onRefresh={() => void loadDir(rootPath, currentDir)}
+        />
       ) : null}
 
       <div className="ide-shell">
@@ -367,13 +395,14 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
           </div>
           <div className="row wrap">
             <input
+              ref={filterRef}
               id="local-filter-files"
               name="filter_files"
               aria-label="Filter files"
               className="grow"
               value={filterText}
               onChange={(e) => setFilterText(e.target.value)}
-              placeholder="Filter files..."
+              placeholder="Filter files... (Ctrl+P)"
             />
           </div>
           <div className="list">
@@ -384,7 +413,11 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
               />
             ) : (
               visibleEntries.map((entry) => (
-                <div key={entry.path} className={`item ${selectedFile === entry.path ? "active" : ""}`}>
+                <div
+                  key={entry.path}
+                  className={`item ${selectedFile === entry.path ? "active" : ""}`}
+                  onContextMenu={(e) => { e.preventDefault(); setCtxMenu({ x: e.clientX, y: e.clientY, entry }); }}
+                >
                   <button
                     type="button"
                     className="btn ghost small grow"
