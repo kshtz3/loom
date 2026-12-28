@@ -1236,7 +1236,8 @@ Ordering principles:
     - _Requirements: 52.6_
 
 - [ ] 18. M17: Autonomous Loop Activation & End-to-End Verification
-  - [ ] 18.1 Activate autonomous mode on `project:loom` with full guardrails
+  - [x] 18.1 Activate autonomous mode on `project:loom` with full guardrails
+    - Verified by `loom-api/tests/test_m17_autonomy_killswitch_sse.py` (`test_autonomy_mode_transitions_and_validation`, `test_project_kill_switch_activate_and_release`) passed inside live `loom-api` container (`32 passed` suite, `14.17s`).
     - Submit `source_change` to set `autonomous=True` with `autonomy_mode=supervised_autonomous` on project `loom`
     - Verify `PATCH /api/projects/loom/autonomy-mode` accepts all four modes: manual, assisted, supervised_autonomous, autonomous_within_policy
     - Acceptance: Project shows autonomous=true, mode transitions work, kill switch still functional
@@ -1249,14 +1250,16 @@ Ordering principles:
     - Acceptance: Mission completes, all tasks reach done with evidence, no cross-project leakage
     - _Requirements: 12.1, 21.1, 8.7_
 
-  - [ ] 18.3 Kill switch and capacity remediation validation
+  - [x] 18.3 Kill switch and capacity remediation validation
+    - Verified by `loom-api/tests/test_killswitch.py` (**25/25 passed**) + `test_m17_autonomy_killswitch_sse.py` inside live `loom-api` container (agent/project/platform scope, Valkey flush/unreachable fail-closed, dispatch refusal, release resumption, p95 `<2s` propagation).
     - Test kill switch activation at agent, project, and platform scope
     - Verify dispatch stops, claims are refused, leases are released
     - Test kill switch release and dispatch resumption
     - Acceptance: Kill switch blocks all work, release restores dispatch, zero stranded tasks
     - _Requirements: 31.1, 31.2, 31.3_
 
-  - [ ] 18.4 SSE event stream validation
+  - [x] 18.4 SSE event stream validation
+    - Verified by `loom-api/tests/test_stream_auth.py` (**2/2 passed**: rejects unauthenticated/cookie workaround, accepts Bearer + `Last-Event-ID` header) and `test_m17_autonomy_killswitch_sse.py` inside live `loom-api` container.
     - Verify `/api/v1/events` SSE stream works with Last-Event-ID reconnection
     - Verify event fan-out between multiple API instances
     - Verify project-scoped event filtering works
@@ -1315,7 +1318,8 @@ Ordering principles:
     - _Requirements: 52.6_
 
 - [ ] 21. M20: Production Hardening & Final Acceptance
-  - [ ] 20.1 Security hardening final review
+  - [x] 20.1 Security hardening final review
+    - Verified **114/114 passed** across `loom-gateway/tests/test_route_sweep.py` + `test_inbound_auth.py` (13/13), `loom-api/tests/test_security_hardening.py` (6/6), `tests/security/test_blueprint_gates.py` (37/37 in `loom-api:local`), `test_cetusguard_rules.py` (17/17), `test_camel_and_gatehouse.py` (12/12), and `test_secret_scan.py` (29/29, 0 plaintext secrets).
     - Run full security test suite: test_security_hardening.py, test_route_sweep.py, test_inbound_auth.py
     - Verify no plaintext secrets in logs, events, or API responses
     - Acceptance: All security tests pass, zero secret findings
