@@ -20,6 +20,7 @@ import { SearchableSelect } from "../ui/searchable-select.tsx";
 import { Badge, EmptyState, LoadingState } from "../ui/shared.tsx";
 import { AtlasExplorerPane } from "../workbench/atlas-explorer-pane.tsx";
 import { IdeLedgerPanel, IdeWikiPanel } from "./ide-knowledge-panels.tsx";
+import { IdeProblemsPanel, IdeTestsPanel, type QualityFindingsSummary } from "./ide-bottom-panels.tsx";
 
 interface TaskRow {
   id: string;
@@ -68,33 +69,6 @@ function normalizeConflicts(raw: unknown): ConflictEntry[] {
       return null;
     })
     .filter((entry): entry is ConflictEntry => entry !== null && entry.path.length > 0);
-}
-
-interface QualityFinding {
-  file: string;
-  line: number;
-  severity: string;
-  rule: string;
-  message: string;
-  tool: string;
-}
-
-interface QualityFindingsSummary {
-  total: number;
-  by_severity?: Record<string, number>;
-  files?: Array<{ file: string; total: number; findings: QualityFinding[] }>;
-}
-
-function formatQualityFindings(summary: QualityFindingsSummary | null): string {
-  if (!summary || !summary.total) {
-    return "0 lint/type/Sonar findings recorded for this project.";
-  }
-  const counts = summary.by_severity || {};
-  const header = `${summary.total} finding(s) | blocker:${counts.blocker || 0} critical:${counts.critical || 0} major:${counts.major || 0} minor:${counts.minor || 0}`;
-  const lines = (summary.files || []).flatMap((f) =>
-    (f.findings || []).map((item) => `[${item.severity}] ${item.tool} ${item.file}:${item.line} ${item.rule} ${item.message}`.trim()),
-  );
-  return [header, ...lines.slice(0, 40)].join("\n");
 }
 
 function splitUnifiedDiff(diffText: string): { original: string; modified: string } {
@@ -431,13 +405,19 @@ export function IdeWorkbenchView() {
                 </button>
               </div>
             </div>
-            <div className="ide-terminal">
-              {bottomTab === "terminal"
-                ? `$ loom workspace: ${activeProject.id}\nReady for sandboxed command execution.`
-                : bottomTab === "tests"
-                ? "Run tests from the Tests view or via loom-mcp tests.run."
-                : formatQualityFindings(qualityFindings)}
-            </div>
+            {bottomTab === "terminal" ? (
+              <div className="ide-terminal">
+                {`$ loom workspace: ${activeProject.id}\nReady for sandboxed command execution.`}
+              </div>
+            ) : bottomTab === "tests" ? (
+              <IdeTestsPanel projectId={activeProject.id} />
+            ) : (
+              <IdeProblemsPanel
+                projectId={activeProject.id}
+                initialSummary={qualityFindings}
+                onUpdated={setQualityFindings}
+              />
+            )}
           </div>
         </section>
 

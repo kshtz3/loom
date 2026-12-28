@@ -816,7 +816,7 @@ Ordering principles:
     - _Prerequisites: 8.24, 9.7, 9.16_
     - _Requirements: 53.1, 52.2_
 
-  - [ ] 9.18 Build the Multi-Tab Container Log Streamer and Test Evidence Runner
+  - [x] 9.18 Build the Multi-Tab Container Log Streamer and Test Evidence Runner
     - Backend (`loom-api/src/routers/terminal.py`, `ide.py`): container-scoped session logs and `/api/projects/{id}/tests/discover|run|results` backed by `tests` MCP tools
     - Backend delivered in FEAT-006: `GET /api/projects/{id}/terminal/sessions/{sid}/logs`, `POST .../tests/discover`, `POST .../tests/run` (runs in a container of the project, results stored as `tests.run` events) and `GET .../tests/results`; verified by `test_ide_routes.py`. Frontend still open
     - Frontend (`loom-console/src/views/ide-workbench.tsx`, `TerminalView` in `platform-views.tsx`): multi-tab xterm.js log/terminal viewer and Test Evidence panel showing suite pass/fail, coverage, and real stdout
