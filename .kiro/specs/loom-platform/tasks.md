@@ -777,7 +777,7 @@ Ordering principles:
     - _Prerequisites: 9.1, 5.1, 5.14_
     - _Requirements: 37.5, 34.6, 32.3_
 
-  - [ ]* 9.11 Write console unit and snapshot tests
+  - [x]* 9.11 Write console unit and snapshot tests
     - Partly done in FEAT-007 (`tests/m8-console.test.tsx`: api-client structured codes, diff-viewer, Command Center, Kanban refusal banner, Git workbench). Still open: role-based control hiding and snapshots. Expand `loom-console/tests/` with Vitest tests for `api-client.ts` (success/error envelopes, 401 redirect, D-13), `SearchableSelect` (keyboard nav, edge-flip, >=10 search), role-based control hiding, `diff-viewer.tsx`, and snapshots for empty/populated Kanban board and error banner
     - _Prerequisites: 9.1d, 9.5, 9.7_
     - _Requirements: 37.4, 27.5, 22.1_
@@ -793,12 +793,12 @@ Ordering principles:
     - _Prerequisites: 6.13, 6.16, 9.1_
     - _Requirements: 50.1, 50.2, 50.3_
 
-  - [ ]* 9.14 Write console tests for the skills and presets views
+  - [x]* 9.14 Write console tests for the skills and presets views
     - Vitest snapshot and interaction tests for Skills list, Preset editor, Activations table, and disabled-skill rejection error banner
     - _Prerequisites: 9.13_
     - _Requirements: 50.1, 50.2, 50.3_
 
-  - [ ] 9.15 Checkpoint - Ensure skills/presets views and tests pass
+  - [x] 9.15 Checkpoint - Ensure skills/presets views and tests pass
     - Run `npm run build && npm test`, `python -m hygiene.run_all`, and `loom-api` skill router tests
     - _Prerequisites: 9.13, 9.14_
 

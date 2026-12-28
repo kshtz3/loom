@@ -123,7 +123,7 @@ export function GovernanceSkillsTab({
                       <div className="title">{pr.name} (v{pr.version})</div>
                       <div className="meta">
                         Role: <span className="entity-id">{pr.role_id}</span> | Budget:{" "}
-                        {fmtNum(pr.token_budget)} tokens | Skills: {pr.skill_ids.length}
+                        {fmtNum(pr.token_budget)} tokens | Skills: {pr.skill_ids?.length ?? 0}
                       </div>
                     </div>
                     <Badge tone="info">{pr.project_id || "global"}</Badge>
