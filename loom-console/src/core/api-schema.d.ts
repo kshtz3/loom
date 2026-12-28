@@ -1215,6 +1215,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/orchestrator/auth-hub": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get sanctioned provider auth methods, credential status and local CLI detection
+         * @description Return sanctioned connection flows for Copilot, Gemini, Kiro, Nemotron and local models.
+         */
+        get: operations["get_auth_hub_api_orchestrator_auth_hub_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orchestrator/auth-hub/copilot/device-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Initiate official GitHub OAuth Device Flow for Copilot
+         * @description Start GitHub Device Flow using operator-supplied LOOM_GITHUB_OAUTH_CLIENT_ID.
+         */
+        post: operations["start_copilot_device_flow_api_orchestrator_auth_hub_copilot_device_code_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/orchestrator/auth-hub/copilot/poll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Poll official GitHub OAuth Device Flow status
+         * @description Check whether the operator approved the GitHub Device Flow without echoing raw secrets.
+         */
+        post: operations["poll_copilot_device_flow_api_orchestrator_auth_hub_copilot_poll_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/orchestrator/chat": {
         parameters: {
             query?: never;
@@ -3773,6 +3833,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/{task_id}/complexity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Estimate whether a task fits within a single 20-turn attempt */
+        get: operations["get_task_complexity_api_tasks__task_id__complexity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/{task_id}/evidence": {
         parameters: {
             query?: never;
@@ -4920,6 +4997,14 @@ export interface components {
             /** Task Id */
             task_id?: string | null;
         };
+        /**
+         * CopilotDevicePollIn
+         * @description Request body for polling GitHub OAuth Device Flow.
+         */
+        CopilotDevicePollIn: {
+            /** Device Code */
+            device_code: string;
+        };
         /** CreateTaskFromFindingIn */
         CreateTaskFromFindingIn: {
             /** Acceptance */
@@ -5420,7 +5505,7 @@ export interface components {
         };
         /**
          * GraphIndexFileIn
-         * @description Payload for incrementally indexing a single Python file into the persisted code graph.
+         * @description Payload for incrementally indexing a Python file.
          */
         GraphIndexFileIn: {
             /** File Path */
@@ -5466,7 +5551,7 @@ export interface components {
         };
         /**
          * GraphSearchHitOut
-         * @description Ranked BM25 symbol search hit from the persisted code graph.
+         * @description Ranked BM25 symbol search hit.
          */
         GraphSearchHitOut: {
             /** File Path */
@@ -11022,6 +11107,90 @@ export interface operations {
             };
         };
     };
+    get_auth_hub_api_orchestrator_auth_hub_get: {
+        parameters: {
+            query?: {
+                project_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DynamicDictOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_copilot_device_flow_api_orchestrator_auth_hub_copilot_device_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DynamicDictOut"];
+                };
+            };
+        };
+    };
+    poll_copilot_device_flow_api_orchestrator_auth_hub_copilot_poll_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopilotDevicePollIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DynamicDictOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     chat_history_api_orchestrator_chat_get: {
         parameters: {
             query?: {
@@ -16467,6 +16636,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_task_complexity_api_tasks__task_id__complexity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */

@@ -1,4 +1,4 @@
-{
+﻿{
   "components": {
     "schemas": {
       "ActivateIn": {
@@ -2206,6 +2206,22 @@
         "title": "ContextIn",
         "type": "object"
       },
+      "CopilotDevicePollIn": {
+        "description": "Request body for polling GitHub OAuth Device Flow.",
+        "properties": {
+          "device_code": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Device Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_code"
+        ],
+        "title": "CopilotDevicePollIn",
+        "type": "object"
+      },
       "CreateTaskFromFindingIn": {
         "properties": {
           "acceptance": {
@@ -3514,7 +3530,7 @@
         "type": "object"
       },
       "GraphIndexFileIn": {
-        "description": "Payload for incrementally indexing a single Python file into the persisted code graph.",
+        "description": "Payload for incrementally indexing a Python file.",
         "properties": {
           "file_path": {
             "maxLength": 500,
@@ -3626,7 +3642,7 @@
         "type": "object"
       },
       "GraphSearchHitOut": {
-        "description": "Ranked BM25 symbol search hit from the persisted code graph.",
+        "description": "Ranked BM25 symbol search hit.",
         "properties": {
           "file_path": {
             "title": "File Path",
@@ -15202,6 +15218,120 @@
         ]
       }
     },
+    "/api/orchestrator/auth-hub": {
+      "get": {
+        "description": "Return sanctioned connection flows for Copilot, Gemini, Kiro, Nemotron and local models.",
+        "operationId": "get_auth_hub_api_orchestrator_auth_hub_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DynamicDictOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get sanctioned provider auth methods, credential status and local CLI detection",
+        "tags": [
+          "orchestrator"
+        ]
+      }
+    },
+    "/api/orchestrator/auth-hub/copilot/device-code": {
+      "post": {
+        "description": "Start GitHub Device Flow using operator-supplied LOOM_GITHUB_OAUTH_CLIENT_ID.",
+        "operationId": "start_copilot_device_flow_api_orchestrator_auth_hub_copilot_device_code_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DynamicDictOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Initiate official GitHub OAuth Device Flow for Copilot",
+        "tags": [
+          "orchestrator"
+        ]
+      }
+    },
+    "/api/orchestrator/auth-hub/copilot/poll": {
+      "post": {
+        "description": "Check whether the operator approved the GitHub Device Flow without echoing raw secrets.",
+        "operationId": "poll_copilot_device_flow_api_orchestrator_auth_hub_copilot_poll_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopilotDevicePollIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DynamicDictOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Poll official GitHub OAuth Device Flow status",
+        "tags": [
+          "orchestrator"
+        ]
+      }
+    },
     "/api/orchestrator/chat": {
       "get": {
         "operationId": "chat_history_api_orchestrator_chat_get",
@@ -23649,6 +23779,50 @@
           }
         },
         "summary": "Report the outcome of a claimed task",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/tasks/{task_id}/complexity": {
+      "get": {
+        "operationId": "get_task_complexity_api_tasks__task_id__complexity_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Task Complexity Api Tasks  Task Id  Complexity Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Estimate whether a task fits within a single 20-turn attempt",
         "tags": [
           "tasks"
         ]
