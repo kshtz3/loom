@@ -6,6 +6,7 @@ import type { ProjectSummary } from "../core/store.ts";
 import { SearchableSelect } from "../ui/searchable-select.tsx";
 import { Badge, Card, EmptyState } from "../ui/shared.tsx";
 import { FallbackChainEditor } from "./fallback-chain-editor.tsx";
+import { AuthHubPanel } from "./auth-hub-panel.tsx";
 import type {
   CredentialRow,
   CredentialUsageRow,
@@ -266,6 +267,8 @@ export function GovernanceCellsTab({
           </div>
         </div>
       </Card>
+
+      <AuthHubPanel projectId={activePoolProject} />
 
       <FallbackChainEditor
         projectId={activePoolProject}
