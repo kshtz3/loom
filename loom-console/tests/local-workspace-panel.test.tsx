@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 vi.mock("@monaco-editor/react", () => ({
   default: ({ path, value, onChange }: { path?: string; value?: string; onChange?: (v: string) => void }) => (
@@ -271,5 +271,47 @@ describe("LocalWorkspacePanel (zero-Docker offline IDE)", () => {
     await waitFor(() =>
       expect(calls.some((c) => c.cmd === "local_state_save")).toBe(true),
     );
+  });
+
+  it("opens tab context menu to close other tabs and empty-explorer menu", async () => {
+    (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {
+      invoke: async (cmd: string, args?: Record<string, unknown>) => {
+        if (cmd === "local_state_load") {
+          return {
+            recent_workspaces: ["D:/repos/demo"],
+            open_tabs: {},
+            active_theme: "",
+            layout: { left_width: 260, right_width: 380, bottom_height: 240 },
+            preferences: {},
+          };
+        }
+        if (cmd === "local_workspace_add_recent") return ["D:/repos/demo"];
+        if (cmd === "workspace_list_dir") {
+          return [
+            { name: "one.ts", path: "one.ts", is_dir: false },
+            { name: "two.ts", path: "two.ts", is_dir: false },
+          ];
+        }
+        if (cmd === "workspace_read_file") return { path: String(args?.rel_path), content: "export {};" };
+        if (cmd === "workspace_git_status") return { is_repo: false, branch: "", changes: [] };
+        return null;
+      },
+    };
+
+    render(<LocalWorkspacePanel onRegisterProject={vi.fn()} />);
+    await waitFor(() => expect(screen.getByText("D:/repos/demo")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: /^Open$/i }));
+
+    fireEvent.click(await screen.findByText("one.ts"));
+    fireEvent.click(screen.getByText("two.ts"));
+
+    const editorPane = screen.getByLabelText("Local File Editor");
+    const tabOne = await within(editorPane).findByRole("button", { name: "one.ts" });
+    fireEvent.contextMenu(tabOne);
+    expect(await screen.findByRole("menuitem", { name: "Close Other Tabs" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Close Other Tabs" }));
+
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Close two.ts" })).toBeNull());
+    expect(screen.getByRole("button", { name: "Close one.ts" })).toBeTruthy();
   });
 });
