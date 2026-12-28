@@ -465,7 +465,12 @@ export function CommandCenterView() {
   const containersUp = summary.container_health.by_status.running || 0;
   const healthPct = containerTotal > 0 ? (containersUp / containerTotal) * 100 : 100;
   const containersHealthy = summary.container_health.unreachable_projects === 0 && healthPct >= 100;
-  const runtimeReady = systemHealth?.ollama === true || systemHealth?.ollama === "ok" || Number(systemHealth?.runners_online ?? 0) > 0;
+  const ollamaStatus = systemHealth?.ollama as { reachable?: boolean } | boolean | string | undefined;
+  const runtimeReady =
+    ollamaStatus === true ||
+    ollamaStatus === "ok" ||
+    (typeof ollamaStatus === "object" && ollamaStatus !== null && ollamaStatus.reachable === true) ||
+    Number(systemHealth?.runners_online ?? 0) > 0;
   const visibleProjects = projects.filter((p) => !p.deleted_at);
   const autopilotTarget = projectId ? `/projects/${encodeURIComponent(projectId)}` : "/projects";
   const checklist = buildChecklist({
