@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 import { AuthHubPanel } from "../src/views/auth-hub-panel.tsx";
 
@@ -104,5 +104,66 @@ describe("AuthHubPanel", () => {
 
     render(<AuthHubPanel projectId="loom" />);
     await waitFor(() => expect(screen.getByText(/kiro: detected/i)).toBeTruthy());
+  });
+
+  it("runs interactive GitHub Copilot Device Flow start and poll", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/copilot/device-code")) {
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              data: {
+                ok: true,
+                device_code: "dev_999",
+                user_code: "WXYZ-1234",
+                verification_uri: "https://github.com/login/device",
+              },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (url.includes("/copilot/poll")) {
+          return new Response(
+            JSON.stringify({
+              ok: true,
+              data: { ok: true, status: "authorized", message: "Authorized. Save token in Credential Cells." },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            data: {
+              policy: "sanctioned_auth_only",
+              github_device_flow_configured: true,
+              providers: [
+                {
+                  id: "github_copilot",
+                  label: "GitHub Copilot",
+                  configured: false,
+                  credential_count: 0,
+                  auth_method: "oauth_device_flow",
+                  connect_hint: "Use official GitHub OAuth Device Flow.",
+                  external_token_scraping: false,
+                },
+              ],
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }),
+    );
+
+    render(<AuthHubPanel projectId="loom" />);
+    const connectBtn = await screen.findByRole("button", { name: /Connect GitHub/i });
+    fireEvent.click(connectBtn);
+
+    await waitFor(() => expect(screen.getByText(/Code: WXYZ-1234/i)).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: /Check Status/i }));
+    await waitFor(() => expect(screen.getByText("authorized")).toBeTruthy());
   });
 });
