@@ -178,6 +178,37 @@ export function LocalSettingsPanel({
   );
 }
 
+export function LocalTabContextMenu({
+  menu,
+  onClose,
+  onCloseTab,
+  onCloseOthers,
+  onCopyPath,
+}: {
+  menu: { x: number; y: number; path: string };
+  onClose: () => void;
+  onCloseTab: (path: string) => void;
+  onCloseOthers: (path: string) => void;
+  onCopyPath: (path: string) => void;
+}) {
+  return (
+    <>
+      <div className="ide-context-menu-anchor" onClick={onClose} onContextMenu={(e) => { e.preventDefault(); onClose(); }} />
+      <ContextMenuPositioner menu={{ x: menu.x, y: menu.y, entry: null }}>
+        <button type="button" role="menuitem" className="ide-context-item" onClick={() => { onCopyPath(menu.path); onClose(); }}>
+          Copy Relative Path
+        </button>
+        <button type="button" role="menuitem" className="ide-context-item" onClick={() => { onCloseOthers(menu.path); onClose(); }}>
+          Close Other Tabs
+        </button>
+        <button type="button" role="menuitem" className="ide-context-item danger" onClick={() => { onCloseTab(menu.path); onClose(); }}>
+          Close Tab
+        </button>
+      </ContextMenuPositioner>
+    </>
+  );
+}
+
 export function LocalShortcutsModal({ onClose }: { onClose: () => void }) {
   return (
     <section className="ide-pane" aria-label="Keyboard Shortcuts">

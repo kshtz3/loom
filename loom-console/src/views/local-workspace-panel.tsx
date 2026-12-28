@@ -24,6 +24,7 @@ import {
   LocalContextMenu,
   LocalSettingsPanel,
   LocalShortcutsModal,
+  LocalTabContextMenu,
   type ContextMenuState,
   type LocalIdeSettings,
 } from "./local-ide-overlays.tsx";
@@ -50,6 +51,7 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
   const [showSettings, setShowSettings] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<ContextMenuState | null>(null);
+  const [tabMenu, setTabMenu] = useState<{ x: number; y: number; path: string } | null>(null);
   const [ideSettings, setIdeSettings] = useState<LocalIdeSettings>(DEFAULT_LOCAL_IDE_SETTINGS);
   const filterRef = useRef<HTMLInputElement>(null);
 
@@ -294,9 +296,7 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
               {recent.slice(0, 6).map((dir) => (
                 <div key={dir} className="item">
                   <span className="path grow">{dir}</span>
-                  <button className="btn small" type="button" onClick={() => void openRoot(dir)}>
-                    Open
-                  </button>
+                  <button className="btn small" type="button" onClick={() => void openRoot(dir)}>Open</button>
                 </div>
               ))}
             </div>
@@ -366,6 +366,15 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
           onRefresh={() => void loadDir(rootPath, currentDir)}
         />
       ) : null}
+      {tabMenu ? (
+        <LocalTabContextMenu
+          menu={tabMenu}
+          onClose={() => setTabMenu(null)}
+          onCloseTab={closeTab}
+          onCloseOthers={(keep) => { setOpenTabs((prev) => { const next = prev.filter((t) => t.path === keep); persistOpenTabs(rootPath, next); return next; }); setSelectedFile(keep); }}
+          onCopyPath={(p) => { void navigator.clipboard?.writeText(p); pushToast(`Copied ${p}`, "good"); }}
+        />
+      ) : null}
 
       <div className="ide-shell">
         <section className="ide-pane" aria-label="Local File Explorer">
@@ -380,34 +389,19 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
           </div>
           <div className="row wrap">
             <input
-              id="local-new-entry-name"
-              name="entry_name"
-              aria-label="New file or folder name"
-              className="grow"
-              value={newEntryName}
-              onChange={(e) => setNewEntryName(e.target.value)}
-              placeholder="new-file.ts or folder"
+              id="local-new-entry-name" name="entry_name" aria-label="New file or folder name" className="grow"
+              value={newEntryName} onChange={(e) => setNewEntryName(e.target.value)} placeholder="new-file.ts or folder"
             />
-            <button className="btn ghost small" type="button" onClick={() => void createEntry(false)} disabled={busy}>
-              <FilePlus size={12} /> File
-            </button>
-            <button className="btn ghost small" type="button" onClick={() => void createEntry(true)} disabled={busy}>
-              <FolderPlus size={12} /> Folder
-            </button>
+            <button className="btn ghost small" type="button" onClick={() => void createEntry(false)} disabled={busy}><FilePlus size={12} /> File</button>
+            <button className="btn ghost small" type="button" onClick={() => void createEntry(true)} disabled={busy}><FolderPlus size={12} /> Folder</button>
           </div>
           <div className="row wrap">
             <input
-              ref={filterRef}
-              id="local-filter-files"
-              name="filter_files"
-              aria-label="Filter files"
-              className="grow"
-              value={filterText}
-              onChange={(e) => setFilterText(e.target.value)}
-              placeholder="Filter files... (Ctrl+P)"
+              ref={filterRef} id="local-filter-files" name="filter_files" aria-label="Filter files" className="grow"
+              value={filterText} onChange={(e) => setFilterText(e.target.value)} placeholder="Filter files... (Ctrl+P)"
             />
           </div>
-          <div className="list">
+          <div className="list" onContextMenu={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); setCtxMenu({ x: e.clientX, y: e.clientY, entry: null }); } }}>
             {visibleEntries.length === 0 ? (
               <EmptyState
                 title={filterText.trim() ? "No matching files" : "Empty folder"}
@@ -459,7 +453,7 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
             ) : (
               <div className="tabs">
                 {openTabs.map((tab) => (
-                  <div key={tab.path} className="row">
+                  <div key={tab.path} className="row" onContextMenu={(e) => { e.preventDefault(); setTabMenu({ x: e.clientX, y: e.clientY, path: tab.path }); }}>
                     <button
                       type="button"
                       className={selectedFile === tab.path ? "active" : ""}
