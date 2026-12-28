@@ -100,4 +100,46 @@ describe("LocalWorkspacePanel (zero-Docker offline IDE)", () => {
       expect(calls.some((c) => c.cmd === "workspace_delete_entry" && c.args?.rel_path === "notes.txt")).toBe(true),
     );
   });
+
+  it("supports multiple open tabs, switching, closing, and Ctrl+S saving", async () => {
+    const calls: Array<{ cmd: string; args?: Record<string, unknown> }> = [];
+    (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {
+      invoke: async (cmd: string, args?: Record<string, unknown>) => {
+        calls.push({ cmd, args });
+        if (cmd === "local_state_load") return { recent_workspaces: ["D:/repos/demo"], open_tabs: {}, active_theme: "", layout: { left_width: 260, right_width: 380, bottom_height: 240 }, preferences: {} };
+        if (cmd === "local_workspace_add_recent") return ["D:/repos/demo"];
+        if (cmd === "workspace_list_dir") return [
+          { name: "a.ts", path: "a.ts", is_dir: false },
+          { name: "b.ts", path: "b.ts", is_dir: false },
+        ];
+        if (cmd === "workspace_read_file") {
+          return { path: String(args?.rel_path), content: args?.rel_path === "a.ts" ? "const a = 1;" : "const b = 2;" };
+        }
+        if (cmd === "workspace_write_file") return null;
+        return null;
+      },
+    };
+
+    render(<LocalWorkspacePanel onRegisterProject={vi.fn()} />);
+    await waitFor(() => expect(screen.getByText("D:/repos/demo")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: /^Open$/i }));
+    await waitFor(() => expect(screen.getByText("a.ts")).toBeTruthy());
+
+    fireEvent.click(screen.getByText("a.ts"));
+    const editorA = await screen.findByLabelText("Monaco a.ts");
+    expect((editorA as HTMLTextAreaElement).value).toBe("const a = 1;");
+
+    fireEvent.click(screen.getByText("b.ts"));
+    const editorB = await screen.findByLabelText("Monaco b.ts");
+    expect((editorB as HTMLTextAreaElement).value).toBe("const b = 2;");
+
+    fireEvent.change(editorB, { target: { value: "const b = 99;" } });
+    fireEvent.keyDown(window, { key: "s", ctrlKey: true });
+    await waitFor(() =>
+      expect(calls.some((c) => c.cmd === "workspace_write_file" && c.args?.rel_path === "b.ts" && c.args?.content === "const b = 99;")).toBe(true),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Close b.ts" }));
+    expect(await screen.findByLabelText("Monaco a.ts")).toBeTruthy();
+  });
 });

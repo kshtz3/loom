@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowUp, FileCode2, FilePlus, FolderOpen, FolderPlus, Pencil, RefreshCw, Save, Trash2 } from "lucide-react";
+import { ArrowUp, FileCode2, FilePlus, FolderOpen, FolderPlus, Pencil, RefreshCw, Save, Trash2, X } from "lucide-react";
 
 import {
   localStateLoad,
@@ -17,16 +17,25 @@ import { pushToast } from "../core/store.ts";
 import { MonacoCodePane } from "../ui/monaco-code-pane.tsx";
 import { Badge, EmptyState } from "../ui/shared.tsx";
 
+interface OpenLocalTab {
+  path: string;
+  content: string;
+  dirty: boolean;
+}
+
 export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: () => void }) {
   const [rootPath, setRootPath] = useState("");
   const [currentDir, setCurrentDir] = useState(".");
   const [entries, setEntries] = useState<WorkspaceDirEntry[]>([]);
   const [recent, setRecent] = useState<string[]>([]);
+  const [openTabs, setOpenTabs] = useState<OpenLocalTab[]>([]);
   const [selectedFile, setSelectedFile] = useState("");
-  const [content, setContent] = useState("");
-  const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [newEntryName, setNewEntryName] = useState("");
+
+  const activeTab = openTabs.find((tab) => tab.path === selectedFile) || null;
+  const content = activeTab?.content ?? "";
+  const dirty = Boolean(activeTab?.dirty);
 
   const loadDir = useCallback(async (root: string, relPath = ".") => {
     setBusy(true);
@@ -49,9 +58,8 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
 
   const openRoot = async (folder: string) => {
     setRootPath(folder);
+    setOpenTabs([]);
     setSelectedFile("");
-    setContent("");
-    setDirty(false);
     const updated = await localWorkspaceAddRecent(folder).catch(() => recent);
     setRecent(updated);
     await loadDir(folder, ".");
@@ -72,29 +80,56 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
       await loadDir(rootPath, entry.path);
       return;
     }
+    if (openTabs.some((tab) => tab.path === entry.path)) {
+      setSelectedFile(entry.path);
+      return;
+    }
     try {
       const file = await workspaceReadFile(rootPath, entry.path);
+      setOpenTabs((prev) => [...prev, { path: entry.path, content: file.content, dirty: false }]);
       setSelectedFile(entry.path);
-      setContent(file.content);
-      setDirty(false);
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Failed to read file", "bad");
     }
   };
 
-  const saveFile = async () => {
+  const closeTab = (path: string) => {
+    setOpenTabs((prev) => {
+      const next = prev.filter((tab) => tab.path !== path);
+      if (selectedFile === path) {
+        setSelectedFile(next[next.length - 1]?.path || "");
+      }
+      return next;
+    });
+  };
+
+  const saveFile = useCallback(async () => {
     if (!rootPath || !selectedFile) return;
+    const target = openTabs.find((tab) => tab.path === selectedFile);
+    if (!target) return;
     setBusy(true);
     try {
-      await workspaceWriteFile(rootPath, selectedFile, content);
-      setDirty(false);
+      await workspaceWriteFile(rootPath, selectedFile, target.content);
+      setOpenTabs((prev) => prev.map((tab) => (tab.path === selectedFile ? { ...tab, dirty: false } : tab)));
       pushToast(`Saved ${selectedFile}`, "good");
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Failed to save file", "bad");
     } finally {
       setBusy(false);
     }
-  };
+  }, [openTabs, rootPath, selectedFile]);
+
+  useEffect(() => {
+    if (!rootPath || !selectedFile) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        void saveFile();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [rootPath, saveFile, selectedFile]);
 
   const createEntry = async (isDir: boolean) => {
     const trimmed = newEntryName.trim();
@@ -127,6 +162,7 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
     setBusy(true);
     try {
       await workspaceRenameEntry(rootPath, entry.path, targetPath);
+      setOpenTabs((prev) => prev.map((tab) => (tab.path === entry.path ? { ...tab, path: targetPath } : tab)));
       if (selectedFile === entry.path) setSelectedFile(targetPath);
       setNewEntryName("");
       pushToast(`Renamed ${entry.path} to ${targetPath}`, "good");
@@ -143,11 +179,7 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
     setBusy(true);
     try {
       await workspaceDeleteEntry(rootPath, entry.path);
-      if (selectedFile === entry.path) {
-        setSelectedFile("");
-        setContent("");
-        setDirty(false);
-      }
+      closeTab(entry.path);
       pushToast(`Deleted ${entry.path}`, "good");
       await loadDir(rootPath, currentDir);
     } catch (err) {
@@ -284,7 +316,31 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
 
         <section className="ide-pane" aria-label="Local File Editor">
           <div className="ide-pane-head">
-            <span className="path">{selectedFile || "Select a file to edit locally"}</span>
+            {openTabs.length === 0 ? (
+              <span className="path">Select a file to edit locally</span>
+            ) : (
+              <div className="tabs">
+                {openTabs.map((tab) => (
+                  <div key={tab.path} className="row">
+                    <button
+                      type="button"
+                      className={selectedFile === tab.path ? "active" : ""}
+                      onClick={() => setSelectedFile(tab.path)}
+                    >
+                      {tab.path.split("/").pop()}{tab.dirty ? " *" : ""}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn ghost small"
+                      aria-label={`Close ${tab.path}`}
+                      onClick={() => closeTab(tab.path)}
+                    >
+                      <X size={11} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
           {selectedFile ? (
             <MonacoCodePane
@@ -292,12 +348,13 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
               value={content}
               readOnly={false}
               onChange={(next) => {
-                setContent(next);
-                setDirty(true);
+                setOpenTabs((prev) =>
+                  prev.map((tab) => (tab.path === selectedFile ? { ...tab, content: next, dirty: true } : tab)),
+                );
               }}
             />
           ) : (
-            <EmptyState title="Local IDE Ready" how="Pick any file from the explorer to view and edit directly on disk." />
+            <EmptyState title="Local IDE Ready" how="Pick any file from the explorer to view and edit directly on disk (Ctrl+S to save)." />
           )}
         </section>
       </div>
