@@ -35,7 +35,16 @@ export interface AuthHubProvider {
 
 interface AuthHubPayload {
   policy?: string;
+  github_device_flow_configured?: boolean;
   providers?: AuthHubProvider[];
+}
+
+interface DeviceFlowState {
+  device_code?: string;
+  user_code?: string;
+  verification_uri?: string;
+  status?: string;
+  message?: string;
 }
 
 const METHOD_LABELS: Record<string, string> = {
@@ -50,6 +59,8 @@ export function AuthHubPanel({ projectId }: { projectId: string }) {
   const [providers, setProviders] = useState<AuthHubProvider[]>([]);
   const [policy, setPolicy] = useState("sanctioned_auth_only");
   const [ollama, setOllama] = useState<LocalOllamaStatus | null>(null);
+  const [deviceFlowConfigured, setDeviceFlowConfigured] = useState(false);
+  const [deviceFlow, setDeviceFlow] = useState<DeviceFlowState | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -62,6 +73,7 @@ export function AuthHubPanel({ projectId }: { projectId: string }) {
         probeLocalOllama(),
       ]);
       setOllama(ollamaStatus);
+      setDeviceFlowConfigured(Boolean(res?.github_device_flow_configured));
       const items = Array.isArray(res?.providers) ? res.providers : [];
       setProviders(
         items.map((p) => {
@@ -81,6 +93,53 @@ export function AuthHubPanel({ projectId }: { projectId: string }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const startCopilotFlow = async () => {
+    setBusy(true);
+    try {
+      const res = await api.post<DeviceFlowState & { ok?: boolean; error?: string }>(
+        "/api/orchestrator/auth-hub/copilot/device-code",
+        {},
+      );
+      if (res?.ok && res.user_code) {
+        setDeviceFlow({
+          device_code: res.device_code,
+          user_code: res.user_code,
+          verification_uri: res.verification_uri || "https://github.com/login/device",
+          status: "authorization_pending",
+        });
+      } else {
+        setDeviceFlow({
+          status: res?.error || "unavailable",
+          message: res?.message || "Set LOOM_GITHUB_OAUTH_CLIENT_ID to enable GitHub Device Flow.",
+        });
+      }
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Failed to start Copilot Device Flow", "bad");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const pollCopilotFlow = async () => {
+    if (!deviceFlow?.device_code) return;
+    setBusy(true);
+    try {
+      const res = await api.post<{ ok?: boolean; status?: string; message?: string }>(
+        "/api/orchestrator/auth-hub/copilot/poll",
+        { device_code: deviceFlow.device_code },
+      );
+      setDeviceFlow((prev) => ({
+        ...prev,
+        status: res?.status || (res?.ok ? "authorized" : "authorization_pending"),
+        message: res?.message || (res?.ok ? "Authorized. Save token in Credential Cells." : undefined),
+      }));
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Failed to poll Copilot Device Flow", "bad");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <Card
@@ -123,10 +182,42 @@ export function AuthHubPanel({ projectId }: { projectId: string }) {
                 </div>
                 <div className="meta">{p.connect_hint}</div>
               </div>
+              {p.id === "github_copilot" ? (
+                <button
+                  className="btn ghost small"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void startCopilotFlow()}
+                >
+                  {deviceFlowConfigured ? "Connect GitHub" : "Device Flow Info"}
+                </button>
+              ) : null}
             </div>
           ))}
         </div>
       )}
+      {deviceFlow ? (
+        <div className="item">
+          <div className="grow">
+            <div className="row wrap">
+              <strong>GitHub Device Flow</strong>
+              <Badge tone={deviceFlow.status === "authorized" ? "good" : "info"}>
+                {deviceFlow.status || "pending"}
+              </Badge>
+              {deviceFlow.user_code ? <Badge tone="violet">Code: {deviceFlow.user_code}</Badge> : null}
+            </div>
+            <div className="meta">
+              {deviceFlow.message ||
+                `Visit ${deviceFlow.verification_uri || "https://github.com/login/device"} and enter the code above.`}
+            </div>
+          </div>
+          {deviceFlow.device_code && deviceFlow.status !== "authorized" ? (
+            <button className="btn small" type="button" disabled={busy} onClick={() => void pollCopilotFlow()}>
+              Check Status
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <div className="stack">
         <div className="row">
           <strong>External MCP Client Config (Antigravity / Gemini / Kiro)</strong>

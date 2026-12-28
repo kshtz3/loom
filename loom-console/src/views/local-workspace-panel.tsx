@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowUp, FileCode2, FilePlus, FolderOpen, FolderPlus, GitBranch, Pencil, RefreshCw, Save, Trash2, X } from "lucide-react";
+import { ArrowUp, FileCode2, FilePlus, FolderOpen, FolderPlus, GitBranch, Pencil, RefreshCw, Save, Terminal, Trash2, X } from "lucide-react";
 
 import {
   localStateLoad,
@@ -18,6 +18,7 @@ import { workspaceGitDiff, workspaceGitStatus, type LocalGitStatus } from "../co
 import { pushToast } from "../core/store.ts";
 import { MonacoCodePane } from "../ui/monaco-code-pane.tsx";
 import { Badge, EmptyState } from "../ui/shared.tsx";
+import { LocalTerminalDrawer } from "./local-terminal-drawer.tsx";
 
 interface OpenLocalTab {
   path: string;
@@ -37,6 +38,7 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
   const [filterText, setFilterText] = useState("");
   const [gitStatus, setGitStatus] = useState<LocalGitStatus | null>(null);
   const [diffText, setDiffText] = useState<string | null>(null);
+  const [showShell, setShowShell] = useState(false);
 
   const activeTab = openTabs.find((tab) => tab.path === selectedFile) || null;
   const content = activeTab?.content ?? "";
@@ -318,6 +320,9 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
         <button className="btn ghost small" type="button" onClick={() => void loadDir(rootPath, currentDir)} disabled={busy}>
           <RefreshCw size={12} /> Refresh
         </button>
+        <button className="btn ghost small" type="button" onClick={() => setShowShell((v) => !v)}>
+          <Terminal size={12} /> {showShell ? "Hide Shell" : "Shell"}
+        </button>
         <button className="btn ghost small" type="button" onClick={() => void pickFolder()}>
           Switch Folder
         </button>
@@ -456,6 +461,7 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
           )}
         </section>
       </div>
+      {showShell ? <LocalTerminalDrawer cwd={rootPath} /> : null}
     </div>
   );
 }
