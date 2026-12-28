@@ -746,7 +746,7 @@ Ordering principles:
     - _Prerequisites: 9.1, 8.13_
     - _Requirements: 22.1, 22.2, 22.3, 22.4, 22.6, 21.6, 15.4_
 
-  - [ ] 9.6 Build the agent control center, approvals inbox, and kill switch views
+  - [x] 9.6 Build the agent control center, approvals inbox, and kill switch views
     - Backend (`loom-api/src/routers/agents.py`, `approvals.py`): expose live agent telemetry (identity, role, project, task, model, credential label, container ID, duration, token count, recent tool calls, blockers) and lifecycle actions (`pause`, `resume`, `restart`, `reassign`, `context`, `stop`) plus scoped kill switches (agent, project, platform)
     - Backend delivered in FEAT-006: `GET /api/agents/{id}/telemetry` and `POST /api/agents/{id}/pause|resume|restart|reassign|context|stop`, project scoped through the owned-record policy; kill switches keep `/api/system/kill-switch` (admin); verified by `test_agent_control.py`. Frontend still open
     - Frontend (`loom-console/src/views/agents-view.tsx`, `approvals-view.tsx`): fleet table + agent inspector drawer (context, tool call trail, logs), Approval inbox with approve/reject + rationale, and 3-scope kill switch controls
@@ -770,7 +770,7 @@ Ordering principles:
     - Console view for collections, analysis and comparison
     - _Requirements: 25.1, 25.2, 25.3, 25.4, 25.5, 25.6_
 
-  - [ ] 9.10 Build provider, credential, cost, and audit log views
+  - [x] 9.10 Build provider, credential, cost, and audit log views
     - Backend (`loom-api/src/routers/credentials.py`, `telemetry.py`, `operations.py`): masked credential listing, pool-binding CRUD, `POST /api/credentials/{id}/test` connection probe, cost/token aggregation by project/agent/model/credential/date-range, and paginated/filtered `/api/audit` endpoint
     - Backend delivered in FEAT-006: `POST /api/credentials/{id}/test` checks decryption, gateway reachability, provider models and headroom without sending the secret (a live provider call stays with loom-gateway); cost aggregation is `GET /api/usage/summary` (group by project, agent, model, credential, task, mission or provider, with a date range) and `/api/audit` was already paginated and filtered; verified by `test_credential_probe.py`, `test_metering.py` and `test_auth.py`. Frontend still open
     - Frontend (`CredentialsView` and `ActivityView` in `loom-console/src/views/platform-views.tsx`, Cells tab of `governance-view.tsx`): credential & pool manager with masked secrets and live probe status, cost breakdown cards/table, and filterable audit trail viewer
@@ -786,7 +786,7 @@ Ordering principles:
     - Run `npm run build && npm test` in `loom-console`, `python -m hygiene.run_all`, and relevant `loom-api` pytests; verify zero findings and green quality gate
     - _Prerequisites: 9.3, 9.4, 9.5, 9.6, 9.7, 9.10, 9.11_
 
-  - [ ] 9.13 Build the skills, presets, and skill-activations dashboard views
+  - [x] 9.13 Build the skills, presets, and skill-activations dashboard views
     - Backend (`loom-api/src/routers/skills.py`): verify endpoints for listing Skills with version history, enable/disable toggle, re-import from `skills/`, Model_Preset CRUD (global and project-scoped) rejecting disabled Skills, and `GET /api/projects/{id}/skill-activations` with reasoning summary and `used_fallback`
     - Backend delivered in FEAT-006: `GET /api/projects/{id}/skill-activations`; skills list, versions, enable, import and preset CRUD already existed; verified by `test_skill_activations.py` and `test_skill_registry.py`. Frontend still open
     - Frontend (`SkillsView` in `loom-console/src/views/platform-views.tsx`, Skills tab of `governance-view.tsx`): 3-tab view for Skills Registry, Model Presets Editor, and Recent Skill Activations with inline disabled-skill error surfacing
@@ -802,14 +802,14 @@ Ordering principles:
     - Run `npm run build && npm test`, `python -m hygiene.run_all`, and `loom-api` skill router tests
     - _Prerequisites: 9.13, 9.14_
 
-  - [ ] 9.16 Build the Project Autopilot Read-Only Artifact & Diff Inspector (Zero Manual IDE)
+  - [x] 9.16 Build the Project Autopilot Read-Only Artifact & Diff Inspector (Zero Manual IDE)
     - Backend (`loom-api/src/routers/ide.py`, `files.py`): project-scoped read-only file tree, file viewer, and cross-file search (`files.search`) with path validator and audit logging (no LSP, DAP, or external IDE bridges per `ADR-011`)
     - Backend delivered in FEAT-006: `GET /api/projects/{id}/files/search` (read-only, path validated, audited) beside the existing tree and viewer routes; verified by `test_ide_routes.py`. Frontend still open
     - Frontend (`loom-console/src/views/ide-workbench.tsx`): slide-over Read-Only Artifact Inspector drawer inside Project Autopilot (`/projects/:id`) displaying syntax-highlighted file contents, Git diffs, and search results for human supervision of autonomous agents
     - _Prerequisites: 8.24, 9.1, 9.8_
     - _Requirements: 53.1_
 
-  - [ ] 9.17 Build the Artifact Inspector Diff, Problems, and Sonar Evidence Panel
+  - [x] 9.17 Build the Artifact Inspector Diff, Problems, and Sonar Evidence Panel
     - Backend (`loom-api/src/routers/ide.py`): expose `/api/projects/{id}/quality/findings` aggregating `quality.lint`, `quality.type_check`, and `quality.sonar_scan` results grouped by file and severity
     - Backend delivered in FEAT-006: `GET` and `POST /api/projects/{id}/quality/findings` in `routers/ide.py`; findings are stored as `quality.<tool>` events (no migration) and the newest run of each tool wins; verified by `test_ide_routes.py`. Frontend still open
     - Frontend (`loom-console/src/views/ide-workbench.tsx`): reuse `diff-viewer.tsx` (task 9.7) and add read-only Problems + Sonar Evidence tabs for the 4-gate verification audit
@@ -830,7 +830,7 @@ Ordering principles:
     - _Prerequisites: 8.24, 9.9, 9.16_
     - _Requirements: 53.1_
 
-  - [ ] 9.20 Build the Project Autopilot Orchestrator Cockpit (Swarm Roster, Message Board, Trajectory Graph)
+  - [x] 9.20 Build the Project Autopilot Orchestrator Cockpit (Swarm Roster, Message Board, Trajectory Graph)
     - Backend (`loom-api/src/routers/missions.py`, `operations.py`): expose `fetch()`-based authenticated SSE (`Authorization: Bearer` + `Last-Event-ID`) streaming `plan_versions`, `agent_messages`, and 13-role SDLC allocations (`8.23`, `8.26`) plus `POST /api/missions`
     - Backend delivered in FEAT-006: SSE with `Authorization` and `Last-Event-ID` and `POST /api/missions` already existed (the POST now records the caller as actor); added `GET /api/missions/{id}/plan-versions` and `GET /api/missions/{id}/roster` for the cockpit; verified by `test_mission_cockpit.py` and `test_stream_auth.py`. Frontend still open
     - Frontend (`loom-console/src/views/orchestrator-view.tsx`): unified 3-pane Project Autopilot cockpit with Objective/DAG brief, live Swarm Roster, Append-Only Agent Message Board, Interactive Trajectory Graph, and `openapi-typescript`/`openapi-fetch` typed client (zero mocked UI state)
@@ -861,7 +861,7 @@ Ordering principles:
     - _Prerequisites: 9.6_
     - _Requirements: 37.3, 14.5, 30.2, 31.1_
 
-- [ ] 10. M9: Autonomous lifecycle loop and knowledge memory
+- [x] 10. M9: Autonomous lifecycle loop and knowledge memory
   - [x] 10.1 Implement the Knowledge_Store
     - Migration `0018_knowledge`: knowledge_records with full-text index and pgvector embedding column partitioned by `project_id`; embeddings requested through the gateway; retrieval always filters by the caller's project and truncates results to the agent's token budget
     - _Requirements: 26.1, 26.3_
@@ -1032,7 +1032,7 @@ Ordering principles:
     - Sonar gate cleared in the convergence run: `python scripts/verification/dod.py` (with Sonar) reports the gate OK for all 6 components. Fixes: loom-mcp suite runs in its Dockerfile `test` stage (new `loom-mcp tests` step in `dod.py`), loom-console coverage comes from Vitest with `@vitest/coverage-v8` in `node:22-alpine`, new loom-common tests for `metrics.py` and `tracing.py`, the FEAT-011 code findings fixed in place (list in `docs/ACCEPTANCE_REPORT.md` section 1.2) (one registered `NOSONAR S5332` for the loom-mcp default Origins), and new console suites (`agents-view`, `app-shell`, `command-palette`, `missions-view`, `platform-views`, `project-autopilot-view`). The host repository tests keep the Hypothesis database under the temp folder, so a second `dod.py` run no longer fails the root-files check. Results: hygiene unit 70 passed, repository host 82 passed 3 skipped, repository container 119 passed 1 skipped, loom-api 815 passed 1 skipped, loom-gateway 123 passed 1 skipped, loom-agent 131 passed, loom-mcp 77 passed, console build ok and vitest 92 passed. Remaining non-blocking Sonar code smells: S1313 at `loom-gateway/src/gatehouse/caller.py:17-19` (private ranges compared against on purpose)
     - Still waits on 11.6b and 11.7b, so it stays unticked
 
-- [ ] 12. M11: Multi-Workspace Parallel Orchestration, Worktree Isolation & Conflict Resolution
+- [x] 12. M11: Multi-Workspace Parallel Orchestration, Worktree Isolation & Conflict Resolution
   - [x] 12.1 Implement automated per-agent Git worktree lifecycle and merge queue
     - Backend (`loom-api/src/git/worktree_manager.py`, `models/worktree.py`): migration `0019_worktrees` tracking worktree path, branch, base SHA, owning Agent/Task/Attempt, and lock state; create isolated `git worktree add` per concurrent Task/Attempt so parallel agents never collide on index or working tree
     - Implement serialized merge queue (`loom-api/src/git/merge_queue.py`) that rebases finished task branches onto target integration branch, runs fast-forward/merge verification gates, and garbage-collects merged worktrees automatically

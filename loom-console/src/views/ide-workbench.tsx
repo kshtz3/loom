@@ -70,6 +70,33 @@ function normalizeConflicts(raw: unknown): ConflictEntry[] {
     .filter((entry): entry is ConflictEntry => entry !== null && entry.path.length > 0);
 }
 
+interface QualityFinding {
+  file: string;
+  line: number;
+  severity: string;
+  rule: string;
+  message: string;
+  tool: string;
+}
+
+interface QualityFindingsSummary {
+  total: number;
+  by_severity?: Record<string, number>;
+  files?: Array<{ file: string; total: number; findings: QualityFinding[] }>;
+}
+
+function formatQualityFindings(summary: QualityFindingsSummary | null): string {
+  if (!summary || !summary.total) {
+    return "0 lint/type/Sonar findings recorded for this project.";
+  }
+  const counts = summary.by_severity || {};
+  const header = `${summary.total} finding(s) | blocker:${counts.blocker || 0} critical:${counts.critical || 0} major:${counts.major || 0} minor:${counts.minor || 0}`;
+  const lines = (summary.files || []).flatMap((f) =>
+    (f.findings || []).map((item) => `[${item.severity}] ${item.tool} ${item.file}:${item.line} ${item.rule} ${item.message}`.trim()),
+  );
+  return [header, ...lines.slice(0, 40)].join("\n");
+}
+
 function splitUnifiedDiff(diffText: string): { original: string; modified: string } {
   if (!diffText.trim()) {
     return { original: "", modified: "No uncommitted diff in active worktree." };
@@ -110,6 +137,7 @@ export function IdeWorkbenchView() {
   const [explorerMode, setExplorerMode] = useState<"files" | "atlas">("files");
   const [diffText, setDiffText] = useState("");
   const [conflicts, setConflicts] = useState<ConflictEntry[]>([]);
+  const [qualityFindings, setQualityFindings] = useState<QualityFindingsSummary | null>(null);
   const [resolvingPath, setResolvingPath] = useState<string | null>(null);
   const [centerTab, setCenterTab] = useState<"editor" | "diff" | "conflicts" | "wiki" | "ledger">("editor");
   const [bottomTab, setBottomTab] = useState<"terminal" | "tests" | "problems">("terminal");
@@ -136,12 +164,13 @@ export function IdeWorkbenchView() {
     try {
       const qs = `?project_id=${encodeURIComponent(activeProject.id)}`;
       const pid = encodeURIComponent(activeProject.id);
-      const [tk, ag, fl, df, cf] = await Promise.all([
+      const [tk, ag, fl, df, cf, qf] = await Promise.all([
         api.get<TaskRow[]>(`/api/tasks${qs}`).catch(() => []),
         api.get<AgentRow[]>(`/api/agents${qs}`).catch(() => []),
         api.get<{ entries?: FileEntry[] }>(`/api/projects/${pid}/files?path=.`).catch(() => ({ entries: [] })),
         api.get<{ diff?: string }>(`/api/projects/${pid}/git/diff`).catch(() => ({ diff: "" })),
         api.get<unknown>(`/api/projects/${pid}/git/conflicts`).catch(() => ({ conflicts: [] })),
+        api.get<QualityFindingsSummary>(`/api/projects/${pid}/quality/findings`).catch(() => null),
       ]);
       setTasks(Array.isArray(tk) ? tk : []);
       setAgents(Array.isArray(ag) ? ag : []);
@@ -149,6 +178,7 @@ export function IdeWorkbenchView() {
       setCurrentDir(".");
       setDiffText(df?.diff || "");
       setConflicts(normalizeConflicts(cf));
+      setQualityFindings(qf);
     } finally {
       setLoading(false);
     }
@@ -397,16 +427,16 @@ export function IdeWorkbenchView() {
                   Tests
                 </button>
                 <button type="button" className={bottomTab === "problems" ? "active" : ""} onClick={() => setBottomTab("problems")}>
-                  Problems &amp; Sonar
+                  Problems &amp; Sonar{qualityFindings?.total ? ` (${qualityFindings.total})` : ""}
                 </button>
               </div>
             </div>
             <div className="ide-terminal">
               {bottomTab === "terminal"
-                ? `$ aide workspace: ${activeProject.id}\nReady for sandboxed command execution.`
+                ? `$ loom workspace: ${activeProject.id}\nReady for sandboxed command execution.`
                 : bottomTab === "tests"
-                ? "Run tests from the Tests view or via aide-mcp tests.run."
-                : "0 hygiene/Sonar blockers detected in active buffer."}
+                ? "Run tests from the Tests view or via loom-mcp tests.run."
+                : formatQualityFindings(qualityFindings)}
             </div>
           </div>
         </section>
