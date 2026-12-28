@@ -1271,7 +1271,8 @@ Ordering principles:
     - Acceptance: all checks green, ready for production readiness
     - _Requirements: 52.6_
 
-  - [ ] 18.6 Activate Self-Coding Platform & 4-Gate Verification
+  - [x] 18.6 Activate Self-Coding Platform & 4-Gate Verification
+    - Verified by `loom-api/tests/test_wave2_b2_aide_routes.py` (**7/7 passed, 10.68s**, including `test_openapi_schema_completeness_and_self_coding_metrics`) and strict `response_model` schemas on all 7 routes in `loom-api/src/routers/self_coding.py` (`ToolGenerateOut`, `ToolVerifyOut`, `GateVerdictOut`, `AuditReportOut`, `MetaSkillProposeOut`, `MetaSkillDecideOut`).
     - Wire `self_coding` routes (`/api/self-coding/tools/generate`, `/api/self-coding/tools/{id}/verify`, `/api/self-coding/audit/report`) with strict OpenAPI `response_model` schemas, `loom-mcp` tools, and Console Self-Coding surfaces
     - _Requirements: 21.1, 21.2, 37.1, 40.2_
 
