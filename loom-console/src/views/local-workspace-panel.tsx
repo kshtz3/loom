@@ -194,6 +194,12 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
     }
   }, [openTabs, rootPath, selectedFile]);
 
+  useEffect(() => {
+    if (!ideSettings.autoSave || !rootPath || !selectedFile || !dirty) return;
+    const timer = window.setTimeout(() => { void saveFile(); }, 800);
+    return () => window.clearTimeout(timer);
+  }, [content, dirty, ideSettings.autoSave, rootPath, saveFile, selectedFile]);
+
   const toggleDiff = useCallback(async () => {
     if (diffText !== null) { setDiffText(null); return; }
     const text = await workspaceGitDiff(rootPath);
@@ -278,12 +284,8 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
           how="Open a local folder directly (no Docker needed) or register a project so Loom can mount its repository and worktrees."
         />
         <div className="row wrap">
-          <button className="btn primary" type="button" onClick={() => void pickFolder()}>
-            <FolderOpen size={14} /> Open Local Folder
-          </button>
-          <button className="btn" type="button" onClick={onRegisterProject}>
-            Create Project
-          </button>
+          <button className="btn primary" type="button" onClick={() => void pickFolder()}><FolderOpen size={14} /> Open Local Folder</button>
+          <button className="btn" type="button" onClick={onRegisterProject}>Create Project</button>
         </div>
         {recent.length > 0 ? (
           <div className="stack">
@@ -480,14 +482,11 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
           </div>
           {selectedFile ? (
             <MonacoCodePane
-              path={selectedFile}
-              value={content}
-              readOnly={false}
-              onChange={(next) => {
-                setOpenTabs((prev) =>
-                  prev.map((tab) => (tab.path === selectedFile ? { ...tab, content: next, dirty: true } : tab)),
-                );
-              }}
+              path={selectedFile} value={content} readOnly={false}
+              fontSize={ideSettings.fontSize} tabSize={ideSettings.tabSize}
+              wordWrap={ideSettings.wordWrap} minimap={ideSettings.minimap}
+              onSaveShortcut={() => void saveFile()}
+              onChange={(next) => { setOpenTabs((prev) => prev.map((tab) => (tab.path === selectedFile ? { ...tab, content: next, dirty: true } : tab))); }}
             />
           ) : (
             <EmptyState title="Local IDE Ready" how="Pick any file from the explorer to view and edit directly on disk (Ctrl+S to save)." />

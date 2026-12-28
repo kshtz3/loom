@@ -59,6 +59,10 @@ export interface MonacoCodePaneProps {
   height?: string;
   language?: string;
   theme?: "vs-dark" | "vs";
+  fontSize?: number;
+  tabSize?: number;
+  wordWrap?: boolean;
+  minimap?: boolean;
   revealLine?: number;
   revealNonce?: number;
   onChange?: (next: string) => void;
@@ -73,6 +77,10 @@ export function MonacoCodePane({
   height = "460px",
   language,
   theme = "vs-dark",
+  fontSize = 13,
+  tabSize = 2,
+  wordWrap = false,
+  minimap = false,
   revealLine,
   revealNonce,
   onChange,
@@ -135,8 +143,10 @@ export function MonacoCodePane({
         }}
         options={{
           readOnly,
-          minimap: { enabled: false },
-          fontSize: 13,
+          minimap: { enabled: minimap },
+          fontSize,
+          tabSize,
+          wordWrap: wordWrap ? "on" : "off",
           scrollBeyondLastLine: false,
           automaticLayout: true,
         }}

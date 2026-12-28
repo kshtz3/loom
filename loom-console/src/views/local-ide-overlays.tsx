@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 
 import type { WorkspaceDirEntry } from "../core/desktop-bridge.ts";
@@ -59,7 +60,7 @@ export function LocalContextMenu({
   return (
     <>
       <div className="ide-context-menu-anchor" onClick={onClose} onContextMenu={(e) => { e.preventDefault(); onClose(); }} />
-      <div className="ide-context-menu" role="menu" aria-label="Explorer context menu">
+      <ContextMenuPositioner menu={menu}>
         {menu.entry ? (
           <>
             <button type="button" role="menuitem" className="ide-context-item" onClick={() => { onOpen(menu.entry!); onClose(); }}>
@@ -87,8 +88,25 @@ export function LocalContextMenu({
             Delete
           </button>
         ) : null}
-      </div>
+      </ContextMenuPositioner>
     </>
+  );
+}
+
+function ContextMenuPositioner({ menu, children }: { menu: ContextMenuState; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const maxX = Math.max(8, window.innerWidth - 200);
+    const maxY = Math.max(8, window.innerHeight - 260);
+    el.style.left = `${Math.min(Math.max(8, menu.x), maxX)}px`;
+    el.style.top = `${Math.min(Math.max(8, menu.y), maxY)}px`;
+  }, [menu.x, menu.y]);
+  return (
+    <div ref={ref} className="ide-context-menu" role="menu" aria-label="Explorer context menu">
+      {children}
+    </div>
   );
 }
 
