@@ -1,8 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
-import { RefreshCw, ShieldCheck, Terminal } from "lucide-react";
+import { Copy, RefreshCw, ShieldCheck, Terminal } from "lucide-react";
 
 import { api } from "../core/api-client.ts";
+import { pushToast } from "../core/store.ts";
 import { Badge, Card, EmptyState } from "../ui/shared.tsx";
+
+const MCP_SNIPPET = JSON.stringify(
+  {
+    mcpServers: {
+      "loom-mcp": {
+        type: "http",
+        url: "http://127.0.0.1:7061/mcp/",
+        headers: { Authorization: "Bearer ${LOOM_MCP_API_KEY}" },
+      },
+    },
+  },
+  null,
+  2,
+);
 
 export interface AuthHubProvider {
   id: string;
@@ -92,6 +107,23 @@ export function AuthHubPanel({ projectId }: { projectId: string }) {
           ))}
         </div>
       )}
+      <div className="stack">
+        <div className="row">
+          <strong>External MCP Client Config (Antigravity / Gemini / Kiro)</strong>
+          <span className="spacer" />
+          <button
+            className="btn ghost small"
+            type="button"
+            onClick={() => {
+              void navigator.clipboard?.writeText(MCP_SNIPPET);
+              pushToast("Copied loom-mcp config snippet", "good");
+            }}
+          >
+            <Copy size={12} /> Copy Config
+          </button>
+        </div>
+        <pre className="ide-terminal">{MCP_SNIPPET}</pre>
+      </div>
     </Card>
   );
 }

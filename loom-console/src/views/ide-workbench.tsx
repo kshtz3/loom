@@ -12,6 +12,7 @@ import {
   Terminal as TermIcon,
 } from "lucide-react";
 import { api } from "../core/api-client.ts";
+import { localWorkspaceAddRecent, workspacePickFolder } from "../core/desktop-bridge.ts";
 import { pushToast, setProjectId, useConsoleStore } from "../core/store.ts";
 import { navigate } from "../routes.ts";
 import { ChatPanel } from "../ui/chat-panel.tsx";
@@ -199,15 +200,29 @@ export function IdeWorkbenchView() {
 
   if (loading) return <LoadingState label="Loading IDE Workbench..." />;
   if (!activeProject) {
+    const openLocal = async () => {
+      try {
+        const picked = await workspacePickFolder();
+        if (picked) {
+          await localWorkspaceAddRecent(picked);
+          pushToast(`Opened local folder: ${picked}`, "good");
+        }
+      } catch (err) {
+        pushToast(err instanceof Error ? err.message : "Could not open local folder", "bad");
+      }
+    };
     return (
       <div className="stack">
         <h1>Workspace IDE</h1>
         <EmptyState
           title="No workspace selected or created"
-          how="Create a project first so AIDE can mount its repository and worktrees."
+          how="Open a local folder directly (no Docker needed) or register a project so Loom can mount its repository and worktrees."
         />
         <div className="row">
-          <button className="btn primary" type="button" onClick={() => navigate("/projects")}>
+          <button className="btn primary" type="button" onClick={() => void openLocal()}>
+            <FolderOpen size={14} /> Open Local Folder
+          </button>
+          <button className="btn" type="button" onClick={() => navigate("/projects")}>
             Create Project
           </button>
         </div>

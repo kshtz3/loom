@@ -131,7 +131,9 @@ export function App() {
     const poll = async () => {
       try {
         const [health, projects, orchStatus] = await Promise.all([
-          api.get<Record<string, unknown>>("/health").catch(() => null),
+          api
+            .get<Record<string, unknown>>("/api/system/status")
+            .catch(() => api.get<Record<string, unknown>>("/health").catch(() => null)),
           api.get<ProjectSummary[]>("/api/projects").catch(() => []),
           api.get<{
             model?: string;
