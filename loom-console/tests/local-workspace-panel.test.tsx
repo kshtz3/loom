@@ -200,6 +200,9 @@ describe("LocalWorkspacePanel (zero-Docker offline IDE)", () => {
         if (cmd === "workspace_git_status") {
           return { is_repo: true, branch: "master", changes: [{ status: "M", path: "alpha.ts" }] };
         }
+        if (cmd === "workspace_git_diff") {
+          return "diff --git a/alpha.ts b/alpha.ts\n+export const changed = 1;";
+        }
         if (cmd === "workspace_list_dir") {
           return [
             { name: "alpha.ts", path: "alpha.ts", is_dir: false },
@@ -221,5 +224,9 @@ describe("LocalWorkspacePanel (zero-Docker offline IDE)", () => {
     fireEvent.change(screen.getByLabelText("Filter files"), { target: { value: "alpha" } });
     expect(screen.getByText("alpha.ts")).toBeTruthy();
     expect(screen.queryByText("beta.md")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Diff$/i }));
+    const diffPane = await screen.findByLabelText("Local Git Diff");
+    expect(diffPane.textContent).toContain("export const changed = 1;");
   });
 });

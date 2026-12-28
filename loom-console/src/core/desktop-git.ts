@@ -31,6 +31,11 @@ export async function workspaceGitStatus(root: string): Promise<LocalGitStatus> 
   }
 }
 
+export interface LocalOllamaStatus {
+  reachable: boolean;
+  endpoint: string;
+}
+
 export async function workspaceGitDiff(root: string, relPath?: string): Promise<string> {
   const tauri = getTauri();
   if (!tauri || !root) return "";
@@ -41,5 +46,15 @@ export async function workspaceGitDiff(root: string, relPath?: string): Promise<
     });
   } catch {
     return "";
+  }
+}
+
+export async function probeLocalOllama(): Promise<LocalOllamaStatus | null> {
+  const tauri = getTauri();
+  if (!tauri) return null;
+  try {
+    return await tauri.invoke<LocalOllamaStatus>("probe_local_ollama");
+  } catch {
+    return null;
   }
 }

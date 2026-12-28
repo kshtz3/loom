@@ -3,6 +3,7 @@ import { Copy, RefreshCw, ShieldCheck, Terminal } from "lucide-react";
 
 import { api } from "../core/api-client.ts";
 import { detectLocalClis } from "../core/desktop-bridge.ts";
+import { probeLocalOllama, type LocalOllamaStatus } from "../core/desktop-git.ts";
 import { pushToast } from "../core/store.ts";
 import { Badge, Card, EmptyState } from "../ui/shared.tsx";
 
@@ -48,16 +49,19 @@ const METHOD_LABELS: Record<string, string> = {
 export function AuthHubPanel({ projectId }: { projectId: string }) {
   const [providers, setProviders] = useState<AuthHubProvider[]>([]);
   const [policy, setPolicy] = useState("sanctioned_auth_only");
+  const [ollama, setOllama] = useState<LocalOllamaStatus | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     setBusy(true);
     try {
       const qs = projectId ? `?project_id=${encodeURIComponent(projectId)}` : "";
-      const [res, hostClis] = await Promise.all([
+      const [res, hostClis, ollamaStatus] = await Promise.all([
         api.get<AuthHubPayload>(`/api/orchestrator/auth-hub${qs}`),
         detectLocalClis(),
+        probeLocalOllama(),
       ]);
+      setOllama(ollamaStatus);
       const items = Array.isArray(res?.providers) ? res.providers : [];
       setProviders(
         items.map((p) => {
@@ -87,6 +91,11 @@ export function AuthHubPanel({ projectId }: { projectId: string }) {
           <Badge tone="good">
             <ShieldCheck size={12} /> {policy === "sanctioned_auth_only" ? "Zero Token Scraping" : policy}
           </Badge>
+          {ollama ? (
+            <Badge tone={ollama.reachable ? "good" : "muted"}>
+              Ollama: {ollama.reachable ? "online" : "offline"}
+            </Badge>
+          ) : null}
           <button className="btn ghost small" type="button" onClick={() => void load()} disabled={busy}>
             <RefreshCw size={12} /> {busy ? "Refreshing..." : "Refresh"}
           </button>

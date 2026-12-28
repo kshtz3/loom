@@ -4,12 +4,18 @@ Never reads, extracts, or spoofs private OAuth tokens from external IDEs.
 """
 from __future__ import annotations
 
+import os
 import shutil
 from typing import Any
 
+import httpx
 from sqlalchemy.orm import Session
 
 from orchestrator import llm_fallback
+
+_GITHUB_DEVICE_CODE_URL = "https://github.com/login/device/code"
+_GITHUB_OAUTH_TOKEN_URL = "https://github.com/login/oauth/access_token"
+_GITHUB_OAUTH_TIMEOUT = 10.0
 
 _AUTH_GUIDES: dict[str, dict[str, Any]] = {
     "nvidia": {
@@ -75,5 +81,72 @@ def auth_hub_status(db: Session, project_id: str | None = None) -> dict[str, Any
     return {
         "project_id": project_id,
         "providers": entries,
+        "github_device_flow_configured": bool(os.getenv("LOOM_GITHUB_OAUTH_CLIENT_ID", "").strip()),
         "policy": "sanctioned_auth_only",
+    }
+
+
+def start_github_device_flow(client_id: str | None = None, scope: str = "read:user") -> dict[str, Any]:
+    """Start the official GitHub OAuth Device Flow using an operator-registered client ID."""
+    resolved_id = (client_id if client_id is not None else os.getenv("LOOM_GITHUB_OAUTH_CLIENT_ID", "")).strip()
+    if not resolved_id:
+        return {
+            "ok": False,
+            "error": "missing_client_id",
+            "message": "Set LOOM_GITHUB_OAUTH_CLIENT_ID to enable official GitHub OAuth Device Flow.",
+        }
+    resp = httpx.post(
+        _GITHUB_DEVICE_CODE_URL,
+        data={"client_id": resolved_id, "scope": scope},
+        headers={"Accept": "application/json"},
+        timeout=_GITHUB_OAUTH_TIMEOUT,
+    )
+    resp.raise_for_status()
+    payload = resp.json()
+    return {
+        "ok": True,
+        "device_code": payload.get("device_code", ""),
+        "user_code": payload.get("user_code", ""),
+        "verification_uri": payload.get("verification_uri", "https://github.com/login/device"),
+        "expires_in": payload.get("expires_in", 900),
+        "interval": payload.get("interval", 5),
+    }
+
+
+def poll_github_device_token(device_code: str, client_id: str | None = None) -> dict[str, Any]:
+    """Poll GitHub's official OAuth token endpoint; reports status without echoing raw tokens."""
+    resolved_id = (client_id if client_id is not None else os.getenv("LOOM_GITHUB_OAUTH_CLIENT_ID", "")).strip()
+    if not resolved_id:
+        return {
+            "ok": False,
+            "status": "missing_client_id",
+            "message": "Set LOOM_GITHUB_OAUTH_CLIENT_ID to poll GitHub OAuth Device Flow.",
+        }
+    code = device_code.strip()
+    if not code:
+        return {"ok": False, "status": "invalid_device_code", "message": "device_code is required."}
+    resp = httpx.post(
+        _GITHUB_OAUTH_TOKEN_URL,
+        data={
+            "client_id": resolved_id,
+            "device_code": code,
+            "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+        },
+        headers={"Accept": "application/json"},
+        timeout=_GITHUB_OAUTH_TIMEOUT,
+    )
+    resp.raise_for_status()
+    payload = resp.json()
+    if payload.get("access_token"):
+        return {
+            "ok": True,
+            "status": "authorized",
+            "token_type": payload.get("token_type", "bearer"),
+            "scope": payload.get("scope", ""),
+            "note": "Store the resulting token in Governance -> Credential Cells or OS keychain.",
+        }
+    return {
+        "ok": False,
+        "status": str(payload.get("error") or "authorization_pending"),
+        "message": str(payload.get("error_description") or "Waiting for operator approval on GitHub."),
     }

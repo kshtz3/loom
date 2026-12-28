@@ -381,11 +381,31 @@ def integrations(project_id: str | None = None, db: Session = Depends(get_db)) -
     return roundtable.integrations_status(db, project_id)
 
 
+class CopilotDevicePollIn(BaseModel):
+    """Request body for polling GitHub OAuth Device Flow."""
+
+    device_code: str = Field(min_length=1, max_length=256)
+
+
 @router.get("/auth-hub", response_model=DynamicDictOut,
             summary="Get sanctioned provider auth methods, credential status and local CLI detection")
 def get_auth_hub(project_id: str | None = None, db: Session = Depends(get_db)) -> dict[str, Any]:
     """Return sanctioned connection flows for Copilot, Gemini, Kiro, Nemotron and local models."""
     return auth_hub.auth_hub_status(db, project_id)
+
+
+@router.post("/auth-hub/copilot/device-code", response_model=DynamicDictOut,
+             summary="Initiate official GitHub OAuth Device Flow for Copilot")
+def start_copilot_device_flow() -> dict[str, Any]:
+    """Start GitHub Device Flow using operator-supplied LOOM_GITHUB_OAUTH_CLIENT_ID."""
+    return auth_hub.start_github_device_flow()
+
+
+@router.post("/auth-hub/copilot/poll", response_model=DynamicDictOut,
+             summary="Poll official GitHub OAuth Device Flow status")
+def poll_copilot_device_flow(body: CopilotDevicePollIn) -> dict[str, Any]:
+    """Check whether the operator approved the GitHub Device Flow without echoing raw secrets."""
+    return auth_hub.poll_github_device_token(body.device_code)
 
 
 @router.get("/decisions", response_model=list[DynamicDictOut], summary="List recent orchestrator decisions")

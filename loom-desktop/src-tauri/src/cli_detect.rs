@@ -1,7 +1,9 @@
 use serde::Serialize;
 use std::collections::BTreeMap;
 use std::env;
+use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 use tauri::WebviewWindow;
 
 const ALLOWED_CLI_BINARIES: [&str; 6] = ["kiro", "gh", "gemini", "claude", "ollama", "cline"];
@@ -99,6 +101,26 @@ pub fn detect_local_clis(window: WebviewWindow) -> Result<BTreeMap<String, Local
     Ok(result)
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct LocalOllamaStatus {
+    pub reachable: bool,
+    pub endpoint: String,
+}
+
+pub(crate) fn probe_tcp_loopback(port: u16, timeout_ms: u64) -> bool {
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    TcpStream::connect_timeout(&addr, Duration::from_millis(timeout_ms)).is_ok()
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub fn probe_local_ollama(window: WebviewWindow) -> Result<LocalOllamaStatus, String> {
+    crate::require_main_window(&window)?;
+    Ok(LocalOllamaStatus {
+        reachable: probe_tcp_loopback(11434, 300),
+        endpoint: "http://127.0.0.1:11434".to_string(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -140,5 +162,10 @@ mod tests {
     fn empty_path_reports_all_missing() {
         let results = detect_clis_in_path("", ".EXE;.CMD", true);
         assert!(results.values().all(|entry| !entry.detected && entry.path.is_none()));
+    }
+
+    #[test]
+    fn loopback_probe_returns_false_on_closed_port() {
+        assert!(!probe_tcp_loopback(1, 50));
     }
 }

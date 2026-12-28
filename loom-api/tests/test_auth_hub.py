@@ -24,3 +24,46 @@ def test_auth_hub_never_scrapes_external_tokens(monkeypatch):
     assert by_id["google"]["auth_method"] == "api_key_or_mcp"
     for item in result["providers"]:
         assert item["external_token_scraping"] is False
+
+
+class _FakeHttpResponse:
+    def __init__(self, payload: dict):
+        self._payload = payload
+
+    def raise_for_status(self) -> None:
+        return None
+
+    def json(self) -> dict:
+        return self._payload
+
+
+def test_github_device_flow_fails_closed_without_client_id(monkeypatch):
+    monkeypatch.delenv("LOOM_GITHUB_OAUTH_CLIENT_ID", raising=False)
+    res = auth_hub.start_github_device_flow()
+    assert res["ok"] is False
+    assert res["error"] == "missing_client_id"
+
+
+def test_github_device_flow_start_and_poll_never_echo_raw_token(monkeypatch):
+    monkeypatch.setenv("LOOM_GITHUB_OAUTH_CLIENT_ID", "Iv1.demo123456")
+
+    def _fake_post(url, data=None, headers=None, timeout=None):
+        if "device/code" in url:
+            return _FakeHttpResponse({
+                "device_code": "dev_abc",
+                "user_code": "ABCD-1234",
+                "verification_uri": "https://github.com/login/device",
+                "expires_in": 900,
+                "interval": 5,
+            })
+        return _FakeHttpResponse({"access_token": "gho_super_secret", "token_type": "bearer", "scope": "read:user"})
+
+    monkeypatch.setattr(auth_hub.httpx, "post", _fake_post)
+    started = auth_hub.start_github_device_flow()
+    assert started["ok"] is True
+    assert started["user_code"] == "ABCD-1234"
+
+    polled = auth_hub.poll_github_device_token("dev_abc")
+    assert polled["ok"] is True
+    assert polled["status"] == "authorized"
+    assert "gho_super_secret" not in str(polled)

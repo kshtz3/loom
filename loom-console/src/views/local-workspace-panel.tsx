@@ -14,7 +14,7 @@ import {
   workspaceWriteFile,
   type WorkspaceDirEntry,
 } from "../core/desktop-bridge.ts";
-import { workspaceGitStatus, type LocalGitStatus } from "../core/desktop-git.ts";
+import { workspaceGitDiff, workspaceGitStatus, type LocalGitStatus } from "../core/desktop-git.ts";
 import { pushToast } from "../core/store.ts";
 import { MonacoCodePane } from "../ui/monaco-code-pane.tsx";
 import { Badge, EmptyState } from "../ui/shared.tsx";
@@ -36,6 +36,7 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
   const [newEntryName, setNewEntryName] = useState("");
   const [filterText, setFilterText] = useState("");
   const [gitStatus, setGitStatus] = useState<LocalGitStatus | null>(null);
+  const [diffText, setDiffText] = useState<string | null>(null);
 
   const activeTab = openTabs.find((tab) => tab.path === selectedFile) || null;
   const content = activeTab?.content ?? "";
@@ -244,6 +245,15 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
     }
   };
 
+  const toggleDiff = async () => {
+    if (diffText !== null) {
+      setDiffText(null);
+      return;
+    }
+    const text = await workspaceGitDiff(rootPath);
+    setDiffText(text.trim() ? text : "Working tree clean (no uncommitted diff).");
+  };
+
   const parentDir = currentDir === "." || !currentDir.includes("/")
     ? "."
     : currentDir.slice(0, currentDir.lastIndexOf("/"));
@@ -294,10 +304,15 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
         <strong className="path">{rootPath}</strong>
         <Badge tone="info">Local Offline</Badge>
         {gitStatus ? (
-          <Badge tone={gitStatus.changes.length > 0 ? "warn" : "good"}>
-            <GitBranch size={11} /> {gitStatus.branch || "HEAD"}
-            {gitStatus.changes.length > 0 ? ` (${gitStatus.changes.length})` : " (clean)"}
-          </Badge>
+          <>
+            <Badge tone={gitStatus.changes.length > 0 ? "warn" : "good"}>
+              <GitBranch size={11} /> {gitStatus.branch || "HEAD"}
+              {gitStatus.changes.length > 0 ? ` (${gitStatus.changes.length})` : " (clean)"}
+            </Badge>
+            <button className="btn ghost small" type="button" onClick={() => void toggleDiff()}>
+              {diffText !== null ? "Hide Diff" : "Diff"}
+            </button>
+          </>
         ) : null}
         <span className="spacer" />
         <button className="btn ghost small" type="button" onClick={() => void loadDir(rootPath, currentDir)} disabled={busy}>
@@ -312,6 +327,10 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
           </button>
         ) : null}
       </div>
+
+      {diffText !== null ? (
+        <pre className="ide-terminal" aria-label="Local Git Diff">{diffText}</pre>
+      ) : null}
 
       <div className="ide-shell">
         <section className="ide-pane" aria-label="Local File Explorer">

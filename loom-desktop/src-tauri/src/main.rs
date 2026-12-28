@@ -79,6 +79,7 @@ fn main() {
             local_store::local_state_save,
             local_store::local_workspace_add_recent,
             cli_detect::detect_local_clis,
+            cli_detect::probe_local_ollama,
             git_local::workspace_git_status,
             git_local::workspace_git_diff,
             workspace_fs::workspace_pick_folder,
