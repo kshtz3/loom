@@ -17,7 +17,7 @@ from lib.schemas import ChatIn
 from lib.timeutil import utcnow
 from models.comms import Decision
 from models.credential import Credential, CredentialPool, CredentialPoolMember, CredentialUsage
-from orchestrator import capacity, chat, dispatcher, llm, llm_fallback, loop_engine, policy, roundtable, watchdog, workflows
+from orchestrator import auth_hub, capacity, chat, dispatcher, llm, llm_fallback, loop_engine, policy, roundtable, watchdog, workflows
 from scheduler import engine
 from services import settings_store, system
 from services.serialize import decision_json
@@ -379,6 +379,13 @@ async def team_roundtable(body: roundtable.TeamRoundtableIn) -> dict[str, Any]:
 def integrations(project_id: str | None = None, db: Session = Depends(get_db)) -> dict[str, Any]:
     """Return provider catalog, MCP snippet without secrets, Chrome CDP and Antigravity status."""
     return roundtable.integrations_status(db, project_id)
+
+
+@router.get("/auth-hub", response_model=DynamicDictOut,
+            summary="Get sanctioned provider auth methods, credential status and local CLI detection")
+def get_auth_hub(project_id: str | None = None, db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Return sanctioned connection flows for Copilot, Gemini, Kiro, Nemotron and local models."""
+    return auth_hub.auth_hub_status(db, project_id)
 
 
 @router.get("/decisions", response_model=list[DynamicDictOut], summary="List recent orchestrator decisions")

@@ -435,50 +435,52 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
         <div className="wb-titlebar-left">
           <div className="wb-tb-brand" title={`Loom ${store.version}`}>
             <AideBrandMark />
-            <span className="wb-brand-name">Loom</span>
+            <span className="wb-brand-name">{desktop ? "Loom" : "Loom Command"}</span>
           </div>
 
-          <div className="wb-menubar" role="menubar" aria-label="IDE Menu Bar" ref={menuRef}>
-            {menus.map((menu) => {
-              const isOpen = openMenu === menu.id;
-              return (
-                <div key={menu.id} className="wb-menu-wrap">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    aria-haspopup="menu"
-                    aria-expanded={isOpen}
-                    className={`wb-menu-trigger ${isOpen ? "open" : ""}`}
-                    onClick={() => setOpenMenu(isOpen ? null : menu.id)}
-                    onMouseEnter={() => {
-                      if (openMenu && openMenu !== menu.id) setOpenMenu(menu.id);
-                    }}
-                  >
-                    {menu.label}
-                  </button>
-                  {isOpen ? (
-                    <div className="wb-menu-dropdown" role="menu" aria-label={`${menu.label} menu`}>
-                      {menu.items.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          role="menuitem"
-                          className="wb-menu-item"
-                          onClick={() => {
-                            setOpenMenu(null);
-                            item.action();
-                          }}
-                        >
-                          <span>{item.label}</span>
-                          {item.shortcut ? <span className="wb-menu-kbd">{item.shortcut}</span> : null}
-                        </button>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
+          {desktop ? (
+            <div className="wb-menubar" role="menubar" aria-label="IDE Menu Bar" ref={menuRef}>
+              {menus.map((menu) => {
+                const isOpen = openMenu === menu.id;
+                return (
+                  <div key={menu.id} className="wb-menu-wrap">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      aria-haspopup="menu"
+                      aria-expanded={isOpen}
+                      className={`wb-menu-trigger ${isOpen ? "open" : ""}`}
+                      onClick={() => setOpenMenu(isOpen ? null : menu.id)}
+                      onMouseEnter={() => {
+                        if (openMenu && openMenu !== menu.id) setOpenMenu(menu.id);
+                      }}
+                    >
+                      {menu.label}
+                    </button>
+                    {isOpen ? (
+                      <div className="wb-menu-dropdown" role="menu" aria-label={`${menu.label} menu`}>
+                        {menu.items.map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            role="menuitem"
+                            className="wb-menu-item"
+                            onClick={() => {
+                              setOpenMenu(null);
+                              item.action();
+                            }}
+                          >
+                            <span>{item.label}</span>
+                            {item.shortcut ? <span className="wb-menu-kbd">{item.shortcut}</span> : null}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
         </div>
 
         <div className="wb-titlebar-center" data-tauri-drag-region="true">
@@ -676,6 +678,18 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
               />
             </label>
             <div className="row end">
+              {desktop ? (
+                <button
+                  className="btn ghost"
+                  type="button"
+                  onClick={() => {
+                    setState({ needsLogin: false });
+                    pushToast("Opened in Local Offline IDE mode", "info");
+                  }}
+                >
+                  Continue Offline
+                </button>
+              ) : null}
               <button className="btn primary" type="submit" disabled={loginBusy}>
                 {loginBusy ? "Verifying..." : "Connect"}
               </button>

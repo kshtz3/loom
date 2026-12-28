@@ -65,8 +65,8 @@ describe("IDE Chrome Polish (Task 26.1)", () => {
     fireEvent.click(searchBtn);
     expect(getState().paletteOpen).toBe(true);
 
-    fireEvent.click(screen.getByRole("menuitem", { name: "View" }));
-    expect(screen.getByRole("menuitem", { name: /Command Palette/i }).textContent).toContain("Ctrl+Shift+P");
+    // Desktop-only IDE menubar is hidden in browser Command Dashboard mode.
+    expect(screen.queryByRole("menuitem", { name: "View" })).toBeNull();
 
     expect(container.innerHTML).not.toContain("style=");
     expect(container.innerHTML).not.toMatch(/[\u2013\u2014]/);
