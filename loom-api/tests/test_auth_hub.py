@@ -38,14 +38,14 @@ class _FakeHttpResponse:
 
 
 def test_github_device_flow_fails_closed_without_client_id(monkeypatch):
-    monkeypatch.delenv("LOOM_GITHUB_OAUTH_CLIENT_ID", raising=False)
+    monkeypatch.setattr(auth_hub.settings, "github_oauth_client_id", "")
     res = auth_hub.start_github_device_flow()
     assert res["ok"] is False
     assert res["error"] == "missing_client_id"
 
 
 def test_github_device_flow_start_and_poll_never_echo_raw_token(monkeypatch):
-    monkeypatch.setenv("LOOM_GITHUB_OAUTH_CLIENT_ID", "Iv1.demo123456")
+    monkeypatch.setattr(auth_hub.settings, "github_oauth_client_id", "Iv1.demo123456")
 
     def _fake_post(url, data=None, headers=None, timeout=None):
         if "device/code" in url:

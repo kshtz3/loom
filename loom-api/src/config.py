@@ -91,6 +91,8 @@ class Settings(BaseSettings):
     dev_cors_enabled: bool = False
     # Read only by maintenance.reset_owner. Leave unset in normal operation.
     owner_new_password: str = ""
+    # Optional GitHub OAuth App Client ID for official Copilot Device Flow.
+    github_oauth_client_id: str = ""
 
     @property
     def version(self) -> str:

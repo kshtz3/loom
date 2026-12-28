@@ -4,13 +4,13 @@ Never reads, extracts, or spoofs private OAuth tokens from external IDEs.
 """
 from __future__ import annotations
 
-import os
 import shutil
 from typing import Any
 
 import httpx
 from sqlalchemy.orm import Session
 
+from config import settings
 from orchestrator import llm_fallback
 
 _GITHUB_DEVICE_CODE_URL = "https://github.com/login/device/code"
@@ -81,14 +81,14 @@ def auth_hub_status(db: Session, project_id: str | None = None) -> dict[str, Any
     return {
         "project_id": project_id,
         "providers": entries,
-        "github_device_flow_configured": bool(os.getenv("LOOM_GITHUB_OAUTH_CLIENT_ID", "").strip()),
+        "github_device_flow_configured": bool(settings.github_oauth_client_id.strip()),
         "policy": "sanctioned_auth_only",
     }
 
 
 def start_github_device_flow(client_id: str | None = None, scope: str = "read:user") -> dict[str, Any]:
     """Start the official GitHub OAuth Device Flow using an operator-registered client ID."""
-    resolved_id = (client_id if client_id is not None else os.getenv("LOOM_GITHUB_OAUTH_CLIENT_ID", "")).strip()
+    resolved_id = (client_id if client_id is not None else settings.github_oauth_client_id).strip()
     if not resolved_id:
         return {
             "ok": False,
@@ -115,7 +115,7 @@ def start_github_device_flow(client_id: str | None = None, scope: str = "read:us
 
 def poll_github_device_token(device_code: str, client_id: str | None = None) -> dict[str, Any]:
     """Poll GitHub's official OAuth token endpoint; reports status without echoing raw tokens."""
-    resolved_id = (client_id if client_id is not None else os.getenv("LOOM_GITHUB_OAUTH_CLIENT_ID", "")).strip()
+    resolved_id = (client_id if client_id is not None else settings.github_oauth_client_id).strip()
     if not resolved_id:
         return {
             "ok": False,
