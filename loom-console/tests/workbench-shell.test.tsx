@@ -305,7 +305,7 @@ describe("5-Region AIDE Workbench Shell, Atlas Explorer, Topology & Voice Bar", 
       </AppShell>,
     );
 
-    expect(screen.getByText("AIDE IDE")).toBeTruthy();
+    expect(screen.getByText("Loom")).toBeTruthy();
     expect(screen.getByRole("contentinfo", { name: "IDE Status Bar" })).toBeTruthy();
     expect(container.innerHTML).not.toContain("style=");
 

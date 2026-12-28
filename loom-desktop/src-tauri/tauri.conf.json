@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "AIDE",
+  "productName": "Loom",
   "version": "1.0.0",
   "identifier": "dev.aide.desktop",
   "build": {
@@ -14,11 +14,12 @@
     "windows": [
       {
         "label": "main",
-        "title": "AIDE IDE",
+        "title": "Loom",
         "width": 1440,
         "height": 900,
         "minWidth": 960,
         "minHeight": 640,
+        "center": true,
         "resizable": true,
         "decorations": false
       }

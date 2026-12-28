@@ -245,7 +245,7 @@ export function CommandPalette() {
   };
 
   return (
-    <Modal title="AIDE Command Palette" onClose={() => setState({ paletteOpen: false })}>
+    <Modal title="Loom Command Palette" onClose={() => setState({ paletteOpen: false })}>
       <div className="cmd-palette">
         <div className="field">
           <input

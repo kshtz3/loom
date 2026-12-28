@@ -1,7 +1,7 @@
 [package]
 name = "loom-desktop"
 version = "1.0.0"
-description = "AIDE Standalone Cross-Platform Desktop IDE (ADR-013)"
+description = "Loom Standalone Cross-Platform Desktop IDE (ADR-013)"
 edition = "2021"
 license = "Apache-2.0"
 

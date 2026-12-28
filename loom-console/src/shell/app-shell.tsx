@@ -81,21 +81,7 @@ interface MenuSpec {
 }
 
 function AideBrandMark() {
-  return (
-    <svg className="wb-brand-logo" viewBox="0 0 32 32" aria-hidden="true">
-      <defs>
-        <linearGradient id="aide-tb-grad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#1E293B" />
-          <stop offset="0.55" stopColor="#4F46E5" />
-          <stop offset="1" stopColor="#6E7BF2" />
-        </linearGradient>
-      </defs>
-      <rect width="32" height="32" rx="8" fill="url(#aide-tb-grad)" stroke="#9AA5FA" strokeOpacity="0.45" strokeWidth="1" />
-      <path d="M9.5 22.5L16 8.5l6.5 14" stroke="#F8FAFC" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <path d="M12.2 17.5h7.6" stroke="#C7D2FE" strokeWidth="2" strokeLinecap="round" fill="none" />
-      <circle cx="16" cy="12.5" r="1.8" fill="#A5B4FC" />
-    </svg>
-  );
+  return <img className="wb-brand-logo" src="/favicon.png" alt="Loom" />;
 }
 
 function SystemStatusPill({ health }: { health: Record<string, unknown> | null }) {
@@ -364,7 +350,7 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
         const info = await desktopLoginSession(serverInput.trim() || "http://127.0.0.1:7060", raw);
         setDesktopAuthenticated(info.authenticated, info.server_url);
         await api.get("/api/projects");
-        pushToast("Signed in to AIDE", "good");
+        pushToast("Signed in to Loom", "good");
         setLoginInput("");
         return;
       }
@@ -377,7 +363,7 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
       }
       setToken(tokenToUse);
       await api.get("/api/projects");
-      pushToast("Signed in to AIDE", "good");
+      pushToast("Signed in to Loom", "good");
       setLoginInput("");
     } catch (err) {
       setToken("");
@@ -447,9 +433,9 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
         onMouseDown={onDragMouseDown}
       >
         <div className="wb-titlebar-left">
-          <div className="wb-tb-brand" title={`AIDE IDE ${store.version}`}>
+          <div className="wb-tb-brand" title={`Loom ${store.version}`}>
             <AideBrandMark />
-            <span className="wb-brand-name">AIDE IDE</span>
+            <span className="wb-brand-name">Loom</span>
           </div>
 
           <div className="wb-menubar" role="menubar" aria-label="IDE Menu Bar" ref={menuRef}>
@@ -663,11 +649,11 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
       <StatusBar />
 
       {store.needsLogin ? (
-        <Modal title="Sign in to AIDE" onClose={() => {}}>
+        <Modal title="Sign in to Loom" onClose={() => {}}>
           <form className="form" onSubmit={handleLogin}>
             {desktop ? (
               <label className="field">
-                <span>AIDE Server URL</span>
+                <span>Loom Server URL</span>
                 <input
                   type="url"
                   value={serverInput}

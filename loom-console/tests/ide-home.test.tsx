@@ -52,7 +52,7 @@ describe("IDE Welcome Home (CommandCenterView)", () => {
     window.addEventListener("aide:open-folder", onOpenFolder);
 
     render(<CommandCenterView />);
-    await waitFor(() => expect(screen.getByText("Welcome to AIDE IDE")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Welcome to Loom")).toBeTruthy());
 
     const startActions = within(screen.getByRole("group", { name: "Start actions" }));
     fireEvent.click(startActions.getByRole("button", { name: /Open Local Folder/i }));

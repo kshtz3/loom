@@ -106,10 +106,10 @@ function HeroSection({ sseConnected, degraded, autopilotTarget, onRefresh }: {
         <div className="ide-home-brand-copy">
           <div className="ide-home-eyebrow">
             <span className={`ide-live-dot ${dotTone}`} aria-hidden="true" />
-            <span>AIDE IDE</span>
+            <span>Loom</span>
             <span className="muted">{statusLabel}</span>
           </div>
-          <h1 className="ide-home-title">Welcome to AIDE IDE</h1>
+          <h1 className="ide-home-title">Welcome to Loom</h1>
           <p className="ide-home-subtitle">
             Local-first autonomous engineering workspace for calm supervision, verified diffs, and clean delivery.
           </p>

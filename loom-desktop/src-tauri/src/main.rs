@@ -32,7 +32,7 @@ pub struct DesktopInfo {
 fn desktop_info(window: WebviewWindow) -> Result<DesktopInfo, String> {
     require_main_window(&window)?;
     Ok(DesktopInfo {
-        product: "AIDE",
+        product: "Loom",
         runtime: "tauri-v2",
         os: std::env::consts::OS,
         arch: std::env::consts::ARCH,
@@ -81,7 +81,7 @@ fn main() {
             workspace_fs::workspace_delete_entry,
         ])
         .build(tauri::generate_context!())
-        .expect("error while building AIDE Desktop IDE");
+        .expect("error while building Loom Desktop IDE");
 
     app.run(|app_handle, event| {
         if let RunEvent::Exit = event {
