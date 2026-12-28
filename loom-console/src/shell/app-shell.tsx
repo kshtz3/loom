@@ -97,16 +97,18 @@ function SystemStatusPill({ health }: { health: Record<string, unknown> | null }
     );
   }
 
-  const apiOk = health.status === "ok" || health.ok === true;
-  const dbOk = health.db !== false;
+  const apiOk = health.status === "ok" || health.ok === true || health.database === true;
+  const dbOk = health.db !== false && health.database !== false;
   const ollamaRaw = health.ollama as { reachable?: boolean } | boolean | string | undefined;
   const ollamaOk =
     ollamaRaw === true ||
     ollamaRaw === "ok" ||
     (typeof ollamaRaw === "object" && ollamaRaw !== null && ollamaRaw.reachable === true);
-  const runnerCount = Number(health.runners_online ?? 0);
+  const runnerCount = Number(
+    health.runners_online ?? (Array.isArray(health.runners) ? health.runners.length : 0),
+  );
   const healthy = apiOk && dbOk;
-  const tone = !healthy ? "bad" : ollamaOk && runnerCount > 0 ? "good" : "warn";
+  const tone = !healthy ? "bad" : ollamaOk ? "good" : "warn";
   const summary = !healthy ? "Degraded" : "Healthy";
   const breakdown = `API: ${apiOk ? "OK" : "Down"} | DB: ${dbOk ? "OK" : "Err"} | Ollama: ${ollamaOk ? "OK" : "Offline"} | Runners: ${runnerCount}`;
 
