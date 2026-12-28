@@ -782,7 +782,7 @@ Ordering principles:
     - _Prerequisites: 9.1d, 9.5, 9.7_
     - _Requirements: 37.4, 27.5, 22.1_
 
-  - [ ] 9.12 Checkpoint - Ensure M8 core console tests and hygiene pass
+  - [x] 9.12 Checkpoint - Ensure M8 core console tests and hygiene pass
     - Run `npm run build && npm test` in `loom-console`, `python -m hygiene.run_all`, and relevant `loom-api` pytests; verify zero findings and green quality gate
     - _Prerequisites: 9.3, 9.4, 9.5, 9.6, 9.7, 9.10, 9.11_
 
@@ -837,7 +837,7 @@ Ordering principles:
     - _Prerequisites: 8.23, 8.26, 9.1, 8.29_
     - _Requirements: 53.2_
 
-  - [ ]* 9.21 Write console tests for the IDE views
+  - [x]* 9.21 Write console tests for the IDE views
     - Vitest snapshot and state tests for IDE editor shell, file tree, diff tab, problems/Sonar panel, test runner, command palette, and orchestrator chat covering empty-project and populated states
     - _Prerequisites: 9.16, 9.17, 9.18, 9.19, 9.20_
     - _Requirements: 53.1, 53.2_
