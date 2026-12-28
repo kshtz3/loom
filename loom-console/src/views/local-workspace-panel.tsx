@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowUp, FileCode2, FilePlus, FolderOpen, FolderPlus, Pencil, RefreshCw, Save, Trash2, X } from "lucide-react";
+import { ArrowUp, FileCode2, FilePlus, FolderOpen, FolderPlus, GitBranch, Pencil, RefreshCw, Save, Trash2, X } from "lucide-react";
 
 import {
   localStateLoad,
@@ -14,6 +14,7 @@ import {
   workspaceWriteFile,
   type WorkspaceDirEntry,
 } from "../core/desktop-bridge.ts";
+import { workspaceGitStatus, type LocalGitStatus } from "../core/desktop-git.ts";
 import { pushToast } from "../core/store.ts";
 import { MonacoCodePane } from "../ui/monaco-code-pane.tsx";
 import { Badge, EmptyState } from "../ui/shared.tsx";
@@ -33,6 +34,8 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
   const [selectedFile, setSelectedFile] = useState("");
   const [busy, setBusy] = useState(false);
   const [newEntryName, setNewEntryName] = useState("");
+  const [filterText, setFilterText] = useState("");
+  const [gitStatus, setGitStatus] = useState<LocalGitStatus | null>(null);
 
   const activeTab = openTabs.find((tab) => tab.path === selectedFile) || null;
   const content = activeTab?.content ?? "";
@@ -41,8 +44,12 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
   const loadDir = useCallback(async (root: string, relPath = ".") => {
     setBusy(true);
     try {
-      const list = await workspaceListDir(root, relPath === "." ? undefined : relPath);
+      const [list, git] = await Promise.all([
+        workspaceListDir(root, relPath === "." ? undefined : relPath),
+        workspaceGitStatus(root),
+      ]);
       setEntries(Array.isArray(list) ? list : []);
+      setGitStatus(git.is_repo ? git : null);
       setCurrentDir(relPath);
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Failed to list local folder", "bad");
@@ -241,6 +248,10 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
     ? "."
     : currentDir.slice(0, currentDir.lastIndexOf("/"));
 
+  const visibleEntries = filterText.trim()
+    ? entries.filter((entry) => entry.name.toLowerCase().includes(filterText.trim().toLowerCase()))
+    : entries;
+
   if (!rootPath) {
     return (
       <div className="stack">
@@ -282,6 +293,12 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
         <FolderOpen size={16} />
         <strong className="path">{rootPath}</strong>
         <Badge tone="info">Local Offline</Badge>
+        {gitStatus ? (
+          <Badge tone={gitStatus.changes.length > 0 ? "warn" : "good"}>
+            <GitBranch size={11} /> {gitStatus.branch || "HEAD"}
+            {gitStatus.changes.length > 0 ? ` (${gitStatus.changes.length})` : " (clean)"}
+          </Badge>
+        ) : null}
         <span className="spacer" />
         <button className="btn ghost small" type="button" onClick={() => void loadDir(rootPath, currentDir)} disabled={busy}>
           <RefreshCw size={12} /> Refresh
@@ -324,11 +341,25 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
               <FolderPlus size={12} /> Folder
             </button>
           </div>
+          <div className="row wrap">
+            <input
+              id="local-filter-files"
+              name="filter_files"
+              aria-label="Filter files"
+              className="grow"
+              value={filterText}
+              onChange={(e) => setFilterText(e.target.value)}
+              placeholder="Filter files..."
+            />
+          </div>
           <div className="list">
-            {entries.length === 0 ? (
-              <EmptyState title="Empty folder" how="No visible files in this directory." />
+            {visibleEntries.length === 0 ? (
+              <EmptyState
+                title={filterText.trim() ? "No matching files" : "Empty folder"}
+                how={filterText.trim() ? "Clear the filter to see all entries." : "No visible files in this directory."}
+              />
             ) : (
-              entries.map((entry) => (
+              visibleEntries.map((entry) => (
                 <div key={entry.path} className={`item ${selectedFile === entry.path ? "active" : ""}`}>
                   <button
                     type="button"

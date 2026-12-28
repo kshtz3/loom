@@ -183,4 +183,43 @@ describe("LocalWorkspacePanel (zero-Docker offline IDE)", () => {
       ).toBe(true),
     );
   });
+
+  it("displays local Git branch badge and filters explorer entries", async () => {
+    (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {
+      invoke: async (cmd: string) => {
+        if (cmd === "local_state_load") {
+          return {
+            recent_workspaces: ["D:/repos/demo"],
+            open_tabs: {},
+            active_theme: "",
+            layout: { left_width: 260, right_width: 380, bottom_height: 240 },
+            preferences: {},
+          };
+        }
+        if (cmd === "local_workspace_add_recent") return ["D:/repos/demo"];
+        if (cmd === "workspace_git_status") {
+          return { is_repo: true, branch: "master", changes: [{ status: "M", path: "alpha.ts" }] };
+        }
+        if (cmd === "workspace_list_dir") {
+          return [
+            { name: "alpha.ts", path: "alpha.ts", is_dir: false },
+            { name: "beta.md", path: "beta.md", is_dir: false },
+          ];
+        }
+        return null;
+      },
+    };
+
+    render(<LocalWorkspacePanel onRegisterProject={vi.fn()} />);
+    await waitFor(() => expect(screen.getByText("D:/repos/demo")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: /^Open$/i }));
+
+    await waitFor(() => expect(screen.getByText(/master \(1\)/i)).toBeTruthy());
+    expect(screen.getByText("alpha.ts")).toBeTruthy();
+    expect(screen.getByText("beta.md")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Filter files"), { target: { value: "alpha" } });
+    expect(screen.getByText("alpha.ts")).toBeTruthy();
+    expect(screen.queryByText("beta.md")).toBeNull();
+  });
 });

@@ -20,7 +20,7 @@ from models.project import Project, ProjectAgent
 from models.run import Run
 
 from models.work import Task
-from orchestrator import capacity, prompts, sandbox_dispatch
+from orchestrator import capacity, prompts, sandbox_dispatch, task_guard
 from services import agents, claims, events, messages, runs, scope, scope_plan, tasks
 
 logger = logging.getLogger(__name__)
@@ -151,6 +151,13 @@ def dispatch_project(db: Session, project: Project, headless_free: int,
             continue
         boxer = _pick(db, team, agents.SANDBOX_RUNTIME, project_id=project.id, task_id=task.id) if boxed < room else None
         if boxer is not None:
+            complexity = task_guard.assess_task_complexity(task.title, task.description, task.acceptance or [])
+            if complexity["recommend_decompose"]:
+                logger.warning(
+                    "dispatching oversized task %s without decomposition: %s",
+                    task.id,
+                    "; ".join(complexity["reasons"]),
+                )
             if sandbox_dispatch.start(db, project, task, boxer):
                 boxed += 1
                 chosen.append(mine)

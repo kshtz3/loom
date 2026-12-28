@@ -3,6 +3,7 @@
 mod atlas;
 mod cli_detect;
 mod elevation;
+mod git_local;
 mod keychain;
 mod local_store;
 mod proxy;
@@ -78,6 +79,8 @@ fn main() {
             local_store::local_state_save,
             local_store::local_workspace_add_recent,
             cli_detect::detect_local_clis,
+            git_local::workspace_git_status,
+            git_local::workspace_git_diff,
             workspace_fs::workspace_pick_folder,
             workspace_fs::workspace_list_dir,
             workspace_fs::workspace_read_file,
