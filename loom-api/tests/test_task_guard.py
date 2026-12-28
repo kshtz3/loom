@@ -1,5 +1,8 @@
-"""Unit tests for pre-dispatch task complexity estimator."""
+"""Unit and router tests for pre-dispatch task complexity estimator."""
+from types import SimpleNamespace
+
 from orchestrator.task_guard import assess_task_complexity
+from routers import tasks as tasks_router
 
 
 def test_small_focused_task_fits_single_attempt():
@@ -24,3 +27,17 @@ def test_broad_multistep_task_recommends_decomposition():
     assert res["recommend_decompose"] is True
     assert res["step_markers"] == 6
     assert len(res["reasons"]) >= 3
+
+
+def test_task_complexity_route_handler(monkeypatch):
+    fake = SimpleNamespace(
+        id="t_demo1",
+        title="Verify health endpoint",
+        description="Step 1: call GET /health.",
+        acceptance=["returns 200"],
+    )
+    monkeypatch.setattr(tasks_router.tasks, "get", lambda _db, _tid: fake)
+    res = tasks_router.get_task_complexity("t_demo1", db=None)
+    assert res["task_id"] == "t_demo1"
+    assert res["fits_single_attempt"] is True
+    assert res["step_markers"] == 1

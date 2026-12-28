@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Copy, RefreshCw, ShieldCheck, Terminal } from "lucide-react";
 
 import { api } from "../core/api-client.ts";
+import { detectLocalClis } from "../core/desktop-bridge.ts";
 import { pushToast } from "../core/store.ts";
 import { Badge, Card, EmptyState } from "../ui/shared.tsx";
 
@@ -53,8 +54,18 @@ export function AuthHubPanel({ projectId }: { projectId: string }) {
     setBusy(true);
     try {
       const qs = projectId ? `?project_id=${encodeURIComponent(projectId)}` : "";
-      const res = await api.get<AuthHubPayload>(`/api/orchestrator/auth-hub${qs}`);
-      setProviders(Array.isArray(res?.providers) ? res.providers : []);
+      const [res, hostClis] = await Promise.all([
+        api.get<AuthHubPayload>(`/api/orchestrator/auth-hub${qs}`),
+        detectLocalClis(),
+      ]);
+      const items = Array.isArray(res?.providers) ? res.providers : [];
+      setProviders(
+        items.map((p) => {
+          const binary = p.cli_binary || "";
+          const local = binary ? hostClis[binary] : undefined;
+          return local && local.detected ? { ...p, cli_detected: true } : p;
+        }),
+      );
       if (res?.policy) setPolicy(res.policy);
     } catch {
       setProviders([]);

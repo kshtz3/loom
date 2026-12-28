@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod atlas;
+mod cli_detect;
 mod elevation;
 mod keychain;
 mod local_store;
@@ -76,6 +77,7 @@ fn main() {
             local_store::local_state_load,
             local_store::local_state_save,
             local_store::local_workspace_add_recent,
+            cli_detect::detect_local_clis,
             workspace_fs::workspace_pick_folder,
             workspace_fs::workspace_list_dir,
             workspace_fs::workspace_read_file,

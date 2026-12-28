@@ -142,4 +142,45 @@ describe("LocalWorkspacePanel (zero-Docker offline IDE)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close b.ts" }));
     expect(await screen.findByLabelText("Monaco a.ts")).toBeTruthy();
   });
+
+  it("restores saved open_tabs per workspace and persists changes plus Ctrl+W close", async () => {
+    const calls: Array<{ cmd: string; args?: Record<string, unknown> }> = [];
+    (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {
+      invoke: async (cmd: string, args?: Record<string, unknown>) => {
+        calls.push({ cmd, args });
+        if (cmd === "local_state_load") {
+          return {
+            recent_workspaces: ["D:/repos/demo"],
+            open_tabs: { "D:/repos/demo": ["restored.ts"] },
+            active_theme: "",
+            layout: { left_width: 260, right_width: 380, bottom_height: 240 },
+            preferences: {},
+          };
+        }
+        if (cmd === "local_state_save") return args?.state ?? null;
+        if (cmd === "local_workspace_add_recent") return ["D:/repos/demo"];
+        if (cmd === "workspace_list_dir") return [{ name: "restored.ts", path: "restored.ts", is_dir: false }];
+        if (cmd === "workspace_read_file") return { path: "restored.ts", content: "export const ok = true;" };
+        return null;
+      },
+    };
+
+    render(<LocalWorkspacePanel onRegisterProject={vi.fn()} />);
+    await waitFor(() => expect(screen.getByText("D:/repos/demo")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: /^Open$/i }));
+
+    const restored = await screen.findByLabelText("Monaco restored.ts");
+    expect((restored as HTMLTextAreaElement).value).toBe("export const ok = true;");
+
+    fireEvent.keyDown(window, { key: "w", ctrlKey: true });
+    await waitFor(() =>
+      expect(
+        calls.some((c) => {
+          if (c.cmd !== "local_state_save") return false;
+          const st = c.args?.state as { open_tabs?: Record<string, string[]> } | undefined;
+          return Array.isArray(st?.open_tabs?.["D:/repos/demo"]) && st.open_tabs["D:/repos/demo"].length === 0;
+        }),
+      ).toBe(true),
+    );
+  });
 });

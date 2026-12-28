@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from lib.db import get_db
 from lib.schemas import AgentAction, TaskIn, TaskPatch
+from orchestrator.task_guard import assess_task_complexity
 from rbac import accounts
 from registry import service as registry
 from registry.transitions import STATUSES
@@ -148,6 +149,15 @@ def create_task(body: TaskIn, request: Request, db: Session = Depends(get_db)) -
 @router.get("/tasks/{task_id}", summary="Read one task with relations, evidence, gates, Git links and message trail")
 def get_task(task_id: str, db: Session = Depends(get_db)) -> TaskDetailOut:
     return task_detail.detail(db, tasks.get(db, task_id))
+
+
+@router.get("/tasks/{task_id}/complexity", summary="Estimate whether a task fits within a single 20-turn attempt")
+def get_task_complexity(task_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
+    row = tasks.get(db, task_id)
+    return {
+        "task_id": row.id,
+        **assess_task_complexity(row.title, row.description, row.acceptance or []),
+    }
 
 
 @router.patch("/tasks/{task_id}", summary="Update the editable fields of a task")

@@ -3,6 +3,7 @@ import { ArrowUp, FileCode2, FilePlus, FolderOpen, FolderPlus, Pencil, RefreshCw
 
 import {
   localStateLoad,
+  localStateSave,
   localWorkspaceAddRecent,
   workspaceCreateEntry,
   workspaceDeleteEntry,
@@ -56,13 +57,45 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
       .catch(() => setRecent([]));
   }, []);
 
+  const persistOpenTabs = useCallback((root: string, tabs: OpenLocalTab[]) => {
+    if (!root) return;
+    const paths = tabs.map((tab) => tab.path);
+    void localStateLoad()
+      .then((st) =>
+        localStateSave({
+          ...st,
+          open_tabs: { ...(st.open_tabs || {}), [root]: paths },
+        }),
+      )
+      .catch(() => {});
+  }, []);
+
   const openRoot = async (folder: string) => {
     setRootPath(folder);
     setOpenTabs([]);
     setSelectedFile("");
-    const updated = await localWorkspaceAddRecent(folder).catch(() => recent);
+    const [updated, st] = await Promise.all([
+      localWorkspaceAddRecent(folder).catch(() => recent),
+      localStateLoad().catch(() => null),
+    ]);
     setRecent(updated);
     await loadDir(folder, ".");
+    const savedPaths = st?.open_tabs?.[folder] || [];
+    if (savedPaths.length > 0) {
+      const restored: OpenLocalTab[] = [];
+      for (const relPath of savedPaths.slice(0, 12)) {
+        try {
+          const file = await workspaceReadFile(folder, relPath);
+          restored.push({ path: relPath, content: file.content, dirty: false });
+        } catch {
+          // Skip files that no longer exist on disk.
+        }
+      }
+      if (restored.length > 0) {
+        setOpenTabs(restored);
+        setSelectedFile(restored[0].path);
+      }
+    }
   };
 
   const pickFolder = async () => {
@@ -86,22 +119,30 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
     }
     try {
       const file = await workspaceReadFile(rootPath, entry.path);
-      setOpenTabs((prev) => [...prev, { path: entry.path, content: file.content, dirty: false }]);
+      setOpenTabs((prev) => {
+        const next = [...prev, { path: entry.path, content: file.content, dirty: false }];
+        persistOpenTabs(rootPath, next);
+        return next;
+      });
       setSelectedFile(entry.path);
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Failed to read file", "bad");
     }
   };
 
-  const closeTab = (path: string) => {
-    setOpenTabs((prev) => {
-      const next = prev.filter((tab) => tab.path !== path);
-      if (selectedFile === path) {
-        setSelectedFile(next[next.length - 1]?.path || "");
-      }
-      return next;
-    });
-  };
+  const closeTab = useCallback(
+    (path: string) => {
+      setOpenTabs((prev) => {
+        const next = prev.filter((tab) => tab.path !== path);
+        if (selectedFile === path) {
+          setSelectedFile(next[next.length - 1]?.path || "");
+        }
+        persistOpenTabs(rootPath, next);
+        return next;
+      });
+    },
+    [persistOpenTabs, rootPath, selectedFile],
+  );
 
   const saveFile = useCallback(async () => {
     if (!rootPath || !selectedFile) return;
@@ -125,11 +166,14 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
         void saveFile();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "w") {
+        e.preventDefault();
+        closeTab(selectedFile);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [rootPath, saveFile, selectedFile]);
+  }, [closeTab, rootPath, saveFile, selectedFile]);
 
   const createEntry = async (isDir: boolean) => {
     const trimmed = newEntryName.trim();
@@ -162,7 +206,11 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
     setBusy(true);
     try {
       await workspaceRenameEntry(rootPath, entry.path, targetPath);
-      setOpenTabs((prev) => prev.map((tab) => (tab.path === entry.path ? { ...tab, path: targetPath } : tab)));
+      setOpenTabs((prev) => {
+        const next = prev.map((tab) => (tab.path === entry.path ? { ...tab, path: targetPath } : tab));
+        persistOpenTabs(rootPath, next);
+        return next;
+      });
       if (selectedFile === entry.path) setSelectedFile(targetPath);
       setNewEntryName("");
       pushToast(`Renamed ${entry.path} to ${targetPath}`, "good");

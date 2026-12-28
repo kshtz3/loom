@@ -483,3 +483,15 @@ export async function localWorkspaceAddRecent(workspacePath: string): Promise<st
   await localStateSave({ ...current, recent_workspaces: next });
   return next;
 }
+
+export interface LocalCliStatus {
+  binary: string;
+  detected: boolean;
+  path?: string | null;
+}
+
+export async function detectLocalClis(): Promise<Record<string, LocalCliStatus>> {
+  const tauri = getTauri();
+  if (!tauri) return {};
+  try { return await tauri.invoke<Record<string, LocalCliStatus>>("detect_local_clis"); } catch { return {}; }
+}
