@@ -64,6 +64,7 @@ describe("LocalWorkspacePanel (zero-Docker offline IDE)", () => {
         if (cmd === "local_workspace_add_recent") return ["D:/repos/demo"];
         if (cmd === "workspace_list_dir") return [{ name: "notes.txt", path: "notes.txt", is_dir: false }];
         if (cmd === "workspace_create_entry") return null;
+        if (cmd === "workspace_rename_entry") return null;
         if (cmd === "workspace_delete_entry") return null;
         return null;
       },
@@ -86,6 +87,12 @@ describe("LocalWorkspacePanel (zero-Docker offline IDE)", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Folder$/i }));
     await waitFor(() =>
       expect(calls.some((c) => c.cmd === "workspace_create_entry" && c.args?.rel_path === "docs" && c.args?.is_dir === true)).toBe(true),
+    );
+
+    fireEvent.change(input, { target: { value: "renamed.txt" } });
+    fireEvent.click(screen.getByRole("button", { name: "Rename notes.txt" }));
+    await waitFor(() =>
+      expect(calls.some((c) => c.cmd === "workspace_rename_entry" && c.args?.old_rel_path === "notes.txt" && c.args?.new_rel_path === "renamed.txt")).toBe(true),
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Delete notes.txt" }));

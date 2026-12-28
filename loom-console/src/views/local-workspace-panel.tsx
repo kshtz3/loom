@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowUp, FileCode2, FilePlus, FolderOpen, FolderPlus, RefreshCw, Save, Trash2 } from "lucide-react";
+import { ArrowUp, FileCode2, FilePlus, FolderOpen, FolderPlus, Pencil, RefreshCw, Save, Trash2 } from "lucide-react";
 
 import {
   localStateLoad,
@@ -9,6 +9,7 @@ import {
   workspaceListDir,
   workspacePickFolder,
   workspaceReadFile,
+  workspaceRenameEntry,
   workspaceWriteFile,
   type WorkspaceDirEntry,
 } from "../core/desktop-bridge.ts";
@@ -110,6 +111,28 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
       await loadDir(rootPath, currentDir);
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Failed to create entry", "bad");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const renameEntry = async (entry: WorkspaceDirEntry) => {
+    const trimmed = newEntryName.trim();
+    if (!rootPath || !trimmed) {
+      pushToast("Enter the new name in the input box first", "info");
+      return;
+    }
+    const slash = entry.path.lastIndexOf("/");
+    const targetPath = slash >= 0 ? `${entry.path.slice(0, slash)}/${trimmed}` : trimmed;
+    setBusy(true);
+    try {
+      await workspaceRenameEntry(rootPath, entry.path, targetPath);
+      if (selectedFile === entry.path) setSelectedFile(targetPath);
+      setNewEntryName("");
+      pushToast(`Renamed ${entry.path} to ${targetPath}`, "good");
+      await loadDir(rootPath, currentDir);
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Failed to rename entry", "bad");
     } finally {
       setBusy(false);
     }
@@ -234,6 +257,15 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
                   >
                     {entry.is_dir ? <FolderOpen size={13} /> : <FileCode2 size={13} />}
                     <span className="path">{entry.name}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn ghost small"
+                    aria-label={`Rename ${entry.name}`}
+                    disabled={busy}
+                    onClick={() => void renameEntry(entry)}
+                  >
+                    <Pencil size={12} />
                   </button>
                   <button
                     type="button"
