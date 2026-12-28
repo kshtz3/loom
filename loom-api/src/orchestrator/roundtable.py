@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 import logging
 import re
+import urllib.error
+import urllib.request
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -274,6 +276,34 @@ def _active_mcp_key_count(db: Session, project_id: str | None) -> int:
     return count
 
 
+def _probe_chrome_cdp() -> dict[str, Any]:
+    """Probe the pinned local Chrome DevTools endpoint without following redirects."""
+    endpoint = f"http://127.0.0.1:{CHROME_CDP_PORT}"
+    url = f"{endpoint}/json/version"
+    try:
+        with urllib.request.urlopen(url, timeout=0.6) as resp:  # noqa: S310 (pinned loopback probe)
+            if resp.status == 200:
+                data = json.loads(resp.read(4096).decode("utf-8", errors="ignore"))
+                browser = str(data.get("Browser") or "")
+                return {
+                    "enabled": True,
+                    "port": CHROME_CDP_PORT,
+                    "endpoint": endpoint,
+                    "status": "connected",
+                    "browser": browser,
+                    "launch_hint": CHROME_CDP_LAUNCH_HINT,
+                }
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        pass
+    return {
+        "enabled": False,
+        "port": CHROME_CDP_PORT,
+        "endpoint": endpoint,
+        "status": "offline",
+        "launch_hint": CHROME_CDP_LAUNCH_HINT,
+    }
+
+
 def integrations_status(db: Session, project_id: str | None = None) -> dict[str, Any]:
     """Return live readiness status for providers, MCP, Chrome CDP and Antigravity."""
     providers = llm_fallback.provider_catalog(db, project_id)
@@ -305,11 +335,7 @@ def integrations_status(db: Session, project_id: str | None = None) -> dict[str,
             "configured": active_mcp_keys > 0, "client_config": client_config,
             "client_config_json": json.dumps(client_config, indent=2),
         },
-        "chrome_cdp": {
-            "enabled": False, "port": CHROME_CDP_PORT,
-            "endpoint": f"http://127.0.0.1:{CHROME_CDP_PORT}",
-            "status": "disabled", "launch_hint": CHROME_CDP_LAUNCH_HINT,
-        },
+        "chrome_cdp": _probe_chrome_cdp(),
         "antigravity_link": {
             "status": link_status, "connected": gemini_ready or active_mcp_keys > 0,
             "gemini_configured": gemini_ready, "gemini_credential_count": gemini_count,

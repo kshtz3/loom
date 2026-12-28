@@ -3,6 +3,7 @@
 mod atlas;
 mod elevation;
 mod keychain;
+mod local_store;
 mod proxy;
 mod pty;
 mod workspace_fs;
@@ -72,6 +73,9 @@ fn main() {
             proxy::api_sse_close,
             proxy::workspace_trust,
             atlas::atlas_scan_workspace,
+            local_store::local_state_load,
+            local_store::local_state_save,
+            local_store::local_workspace_add_recent,
             workspace_fs::workspace_pick_folder,
             workspace_fs::workspace_list_dir,
             workspace_fs::workspace_read_file,

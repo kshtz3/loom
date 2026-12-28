@@ -422,3 +422,64 @@ export async function keychainSet(key: string, value: string): Promise<void> {
   if (!tauri) return;
   await tauri.invoke<void>("keychain_set", { key, value });
 }
+
+export interface LocalLayoutState {
+  left_width: number;
+  right_width: number;
+  bottom_height: number;
+}
+
+export interface LocalAppState {
+  recent_workspaces: string[];
+  open_tabs: Record<string, string[]>;
+  active_theme: string;
+  layout: LocalLayoutState;
+  preferences: Record<string, unknown>;
+}
+
+const LOCAL_STATE_FALLBACK_KEY = "loom_local_app_state";
+
+const DEFAULT_LOCAL_STATE: LocalAppState = {
+  recent_workspaces: [],
+  open_tabs: {},
+  active_theme: "",
+  layout: { left_width: 260, right_width: 380, bottom_height: 240 },
+  preferences: {},
+};
+
+export async function localStateLoad(): Promise<LocalAppState> {
+  const tauri = getTauri();
+  if (tauri) {
+    return tauri.invoke<LocalAppState>("local_state_load");
+  }
+  try {
+    const raw = window.localStorage.getItem(LOCAL_STATE_FALLBACK_KEY);
+    if (!raw) return { ...DEFAULT_LOCAL_STATE };
+    return { ...DEFAULT_LOCAL_STATE, ...(JSON.parse(raw) as Partial<LocalAppState>) };
+  } catch {
+    return { ...DEFAULT_LOCAL_STATE };
+  }
+}
+
+export async function localStateSave(state: LocalAppState): Promise<LocalAppState> {
+  const tauri = getTauri();
+  if (tauri) {
+    return tauri.invoke<LocalAppState>("local_state_save", { state });
+  }
+  window.localStorage.setItem(LOCAL_STATE_FALLBACK_KEY, JSON.stringify(state));
+  return state;
+}
+
+export async function localWorkspaceAddRecent(workspacePath: string): Promise<string[]> {
+  const tauri = getTauri();
+  if (tauri) {
+    return tauri.invoke<string[]>("local_workspace_add_recent", { workspace_path: workspacePath });
+  }
+  const current = await localStateLoad();
+  const trimmed = workspacePath.trim();
+  const next = trimmed
+    ? [trimmed, ...current.recent_workspaces.filter((p) => p !== trimmed)].slice(0, 20)
+    : current.recent_workspaces;
+  await localStateSave({ ...current, recent_workspaces: next });
+  return next;
+}
