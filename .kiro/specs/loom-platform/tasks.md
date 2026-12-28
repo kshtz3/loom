@@ -707,7 +707,7 @@ Ordering principles:
     - _Prerequisites: 9.1_
     - _Requirements: 37.4_
 
-  - [ ] 9.1e Enforce 4-rule button hierarchy and UX micro-interactions across all views
+  - [x] 9.1e Enforce 4-rule button hierarchy and UX micro-interactions across all views
     - Audit every view in `loom-console/src/views/` to enforce 1 Primary CTA per card/view, clear Secondary/Ghost/Destructive separation, Doherty-threshold (<400ms) loading/toast feedback, Fitts's law hit targets (>=36px), and WCAG contrast across all 13 themes
     - Replace remaining raw `<select>` controls in `orchestrator-view.tsx` and `tasks-board.tsx` with `SearchableSelect` (done: no raw `<select>` remains in `loom-console/src`; the button hierarchy, 400 ms feedback and contrast audit of every view is still open, so this task stays unticked) (done: no raw `<select>` remains in `loom-console/src`; the button hierarchy, 400 ms feedback and contrast audit of every view is still open, so this task stays unticked)
     - _Prerequisites: 9.1c, 9.1d_

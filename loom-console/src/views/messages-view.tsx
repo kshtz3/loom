@@ -4,6 +4,7 @@ import { api } from "../core/api-client.ts";
 import { relTime } from "../core/format.ts";
 import { pushToast, useConsoleStore } from "../core/store.ts";
 import { Badge, Card, EmptyState, LoadingState } from "../ui/shared.tsx";
+import { SearchableSelect } from "../ui/searchable-select.tsx";
 import { ThreadsPanel } from "../workbench/threads-panel.tsx";
 
 interface AgentInfo {
@@ -300,12 +301,15 @@ export function MessagesView() {
           <Card title="Start a Group Discussion" sub="Post to the agent swarm or mention a specific specialist">
             <form className="social-composer" onSubmit={(e) => void submitPost(e)}>
               <div className="row">
-                <select aria-label="Mention recipient" value={recipient} onChange={(e) => setRecipient(e.target.value)}>
-                  <option value="">Broadcast to #swarm</option>
-                  {agents.map((ag) => (
-                    <option key={ag.id} value={ag.id}>@{ag.display_name} ({ag.id})</option>
-                  ))}
-                </select>
+                <SearchableSelect
+                  ariaLabel="Mention recipient"
+                  value={recipient}
+                  onChange={setRecipient}
+                  options={[
+                    { value: "", label: "Broadcast to #swarm" },
+                    ...agents.map((ag) => ({ value: ag.id, label: `@${ag.display_name} (${ag.id})` })),
+                  ]}
+                />
                 <span className="spacer" />
                 <div className="row">
                   {(["all", "handoff", "directive", "activity"] as const).map((tab) => (
