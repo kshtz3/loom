@@ -204,6 +204,8 @@ export function ChatInput({
         ) : null}
 
         <textarea
+          id="loom-chat-composer"
+          name="prompt"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={handleKeyDown}
@@ -217,6 +219,9 @@ export function ChatInput({
         <div className="chat-composer-bar">
           <div className="chat-composer-left">
             <input
+              id="loom-chat-attachments"
+              name="attachments"
+              aria-label="Attach images"
               ref={fileInputRef}
               type="file"
               accept="image/*"

@@ -168,9 +168,11 @@ export function GovernanceCellsTab({
                 ]}
               />
             </div>
-            <label className="field">
+            <label className="field" htmlFor="cred-api-secret">
               <span>API Secret</span>
               <input
+                id="cred-api-secret"
+                name="api_secret"
                 type="password"
                 autoComplete="new-password"
                 value={newSecret}
@@ -179,9 +181,11 @@ export function GovernanceCellsTab({
                 required
               />
             </label>
-            <label className="field">
+            <label className="field" htmlFor="cred-budget-cents">
               <span>Budget Cap (cents)</span>
               <input
+                id="cred-budget-cents"
+                name="budget_cents"
                 type="number"
                 min={0}
                 max={2000000000}
@@ -236,6 +240,9 @@ export function GovernanceCellsTab({
           <div className="grid cols-2">
             <form className="row" onSubmit={(e) => void submitPool(e)}>
               <input
+                id="new-pool-name"
+                name="pool_name"
+                aria-label="New pool name"
                 className="grow"
                 value={newPoolName}
                 onChange={(e) => setNewPoolName(e.target.value)}
