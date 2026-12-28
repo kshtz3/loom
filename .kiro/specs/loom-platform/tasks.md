@@ -732,7 +732,7 @@ Ordering principles:
     - _Prerequisites: 9.1, 8.23_
     - _Requirements: 37.1, 33.5, 33.6, 37.7_
 
-  - [ ] 9.4 Build the project workspace shell and container lifecycle views
+  - [x] 9.4 Build the project workspace shell and container lifecycle views
     - Backend (`loom-api/src/routers/projects.py`, `sandbox.py`): add container lifecycle endpoints (`GET /api/projects/{id}/containers`, `POST /api/containers/{id}/start|stop|restart`, `GET /api/containers/{id}/logs` SSE/tail, `GET /api/containers/{id}/stats` CPU/mem) and project worktree switcher metadata
     - Backend delivered in FEAT-006: the container routes already live in `routers/containers.py` under `/api/projects/{id}/containers/...` (project scoped, so there is no top-level `/api/containers/{id}` route), plus `GET /api/projects/{id}/git/worktrees` for the switcher; verified by `test_git_routes.py` and `test_containers_*`. Frontend still open
     - Frontend (`loom-console/src/views/project-autopilot-view.tsx` containers panel, `projects-view.tsx`): per-project scoped workspace view with quick-switch across active worktrees, VS Code/Antigravity `.code-workspace` import trigger, container lifecycle controls, live log tailer, and 5-second resource polling

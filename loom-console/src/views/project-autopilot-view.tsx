@@ -17,6 +17,7 @@ import { Badge, Card, Drawer, EmptyState, LoadingState } from "../ui/shared.tsx"
 import { SearchableSelect } from "../ui/searchable-select.tsx";
 import { SpecsInspectorPanel, type MissionPlan } from "../ui/specs-inspector-panel.tsx";
 import { OrchestratorView } from "./orchestrator-view.tsx";
+import { ProjectContainersPanel } from "./project-containers-panel.tsx";
 
 interface ProjectDetail {
   id: string;
@@ -86,7 +87,7 @@ export function ProjectAutopilotView({ projectId }: { projectId: string }) {
   const [missions, setMissions] = useState<MissionRow[]>([]);
   const [tasks, setTasks] = useState<TaskRow[]>([]);
   const [inspectorOpen, setInspectorOpen] = useState(false);
-  const [inspectorTab, setInspectorTab] = useState<"files" | "diff" | "specs" | "conflicts">("diff");
+  const [inspectorTab, setInspectorTab] = useState<"files" | "diff" | "specs" | "conflicts" | "containers">("diff");
   const [files, setFiles] = useState<FileEntry[]>([]);
   const [fileFilter, setFileFilter] = useState("");
   const [selectedFile, setSelectedFile] = useState("");
@@ -320,6 +321,9 @@ export function ProjectAutopilotView({ projectId }: { projectId: string }) {
               <button type="button" className={inspectorTab === "conflicts" ? "active" : ""} onClick={() => setInspectorTab("conflicts")}>
                 <AlertTriangle size={13} /> Conflicts ({conflicts.length})
               </button>
+              <button type="button" className={inspectorTab === "containers" ? "active" : ""} onClick={() => setInspectorTab("containers")}>
+                Containers
+              </button>
               </div>
               <span className="spacer" />
               <Badge tone="muted">Read-only</Badge>
@@ -375,6 +379,8 @@ export function ProjectAutopilotView({ projectId }: { projectId: string }) {
             ) : null}
 
             {inspectorTab === "specs" ? <SpecsInspectorPanel plan={specMission?.plan} /> : null}
+
+            {inspectorTab === "containers" ? <ProjectContainersPanel projectId={projectId} /> : null}
 
             {inspectorTab === "conflicts" ? (
               <div className="stack">
