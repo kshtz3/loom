@@ -662,10 +662,13 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
                 />
               </label>
             ) : null}
-            <label className="field">
+            <label className="field" htmlFor="loom-login-token">
               <span>{desktop ? "Operator Password or API Token" : "API / Operator Token"}</span>
               <input
+                id="loom-login-token"
+                name="token"
                 type="password"
+                autoComplete="off"
                 value={loginInput}
                 onChange={(e) => setLoginInput(e.target.value)}
                 placeholder="Paste LOOM_API_TOKEN"

@@ -1667,19 +1667,19 @@
   color: var(--text);
 }
 
-/* Desktop 5-region grid */
+/* Desktop 5-region grid (tracks match ActivityBar, optional LeftSidebar+handle, center, optional handle+RightDock) */
 @media (min-width: 900px) {
   .wb-ide-shell.wb-left-open.wb-right-closed .wb-body {
-    grid-template-columns: 44px 236px minmax(0, 1fr);
+    grid-template-columns: 44px auto auto minmax(0, 1fr);
   }
   .wb-ide-shell.wb-left-closed.wb-right-closed .wb-body {
     grid-template-columns: 44px minmax(0, 1fr);
   }
   .wb-ide-shell.wb-left-open.wb-right-open .wb-body {
-    grid-template-columns: 44px 236px minmax(0, 1.618fr) minmax(320px, 1fr);
+    grid-template-columns: 44px auto auto minmax(0, 1fr) auto auto;
   }
   .wb-ide-shell.wb-left-closed.wb-right-open .wb-body {
-    grid-template-columns: 44px minmax(0, 1.618fr) minmax(320px, 1fr);
+    grid-template-columns: 44px minmax(0, 1fr) auto auto;
   }
   .wb-left-sidebar.wb-collapsed {
     display: none;

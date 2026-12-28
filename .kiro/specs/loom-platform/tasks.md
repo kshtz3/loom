@@ -842,7 +842,7 @@ Ordering principles:
     - _Prerequisites: 9.16, 9.17, 9.18, 9.19, 9.20_
     - _Requirements: 53.1, 53.2_
 
-  - [ ] 9.22 Checkpoint - Ensure M8 IDE workbench tests and hygiene pass
+  - [x] 9.22 Checkpoint - Ensure M8 IDE workbench tests and hygiene pass
     - Run `npm run build && npm test`, `python -m hygiene.run_all`, and verify all M8 routes in live browser
     - _Prerequisites: 9.16, 9.17, 9.18, 9.19, 9.20, 9.21_
 
