@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowUp, FileCode2, FolderOpen, RefreshCw, Save } from "lucide-react";
+import { ArrowUp, FileCode2, FilePlus, FolderOpen, FolderPlus, RefreshCw, Save, Trash2 } from "lucide-react";
 
 import {
   localStateLoad,
   localWorkspaceAddRecent,
+  workspaceCreateEntry,
+  workspaceDeleteEntry,
   workspaceListDir,
   workspacePickFolder,
   workspaceReadFile,
@@ -23,6 +25,7 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
   const [content, setContent] = useState("");
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [newEntryName, setNewEntryName] = useState("");
 
   const loadDir = useCallback(async (root: string, relPath = ".") => {
     setBusy(true);
@@ -87,6 +90,45 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
       pushToast(`Saved ${selectedFile}`, "good");
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Failed to save file", "bad");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const createEntry = async (isDir: boolean) => {
+    const trimmed = newEntryName.trim();
+    if (!rootPath || !trimmed) {
+      pushToast(`Enter a ${isDir ? "folder" : "file"} name first`, "info");
+      return;
+    }
+    const relPath = currentDir === "." ? trimmed : `${currentDir}/${trimmed}`;
+    setBusy(true);
+    try {
+      await workspaceCreateEntry(rootPath, relPath, isDir);
+      setNewEntryName("");
+      pushToast(`Created ${isDir ? "folder" : "file"}: ${relPath}`, "good");
+      await loadDir(rootPath, currentDir);
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Failed to create entry", "bad");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteEntry = async (entry: WorkspaceDirEntry) => {
+    if (!rootPath) return;
+    setBusy(true);
+    try {
+      await workspaceDeleteEntry(rootPath, entry.path);
+      if (selectedFile === entry.path) {
+        setSelectedFile("");
+        setContent("");
+        setDirty(false);
+      }
+      pushToast(`Deleted ${entry.path}`, "good");
+      await loadDir(rootPath, currentDir);
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Failed to delete entry", "bad");
     } finally {
       setBusy(false);
     }
@@ -162,20 +204,47 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
               </button>
             ) : null}
           </div>
+          <div className="row wrap">
+            <input
+              id="local-new-entry-name"
+              name="entry_name"
+              aria-label="New file or folder name"
+              className="grow"
+              value={newEntryName}
+              onChange={(e) => setNewEntryName(e.target.value)}
+              placeholder="new-file.ts or folder"
+            />
+            <button className="btn ghost small" type="button" onClick={() => void createEntry(false)} disabled={busy}>
+              <FilePlus size={12} /> File
+            </button>
+            <button className="btn ghost small" type="button" onClick={() => void createEntry(true)} disabled={busy}>
+              <FolderPlus size={12} /> Folder
+            </button>
+          </div>
           <div className="list">
             {entries.length === 0 ? (
               <EmptyState title="Empty folder" how="No visible files in this directory." />
             ) : (
               entries.map((entry) => (
-                <button
-                  key={entry.path}
-                  type="button"
-                  className={`item btn ghost ${selectedFile === entry.path ? "active" : ""}`}
-                  onClick={() => void openEntry(entry)}
-                >
-                  {entry.is_dir ? <FolderOpen size={13} /> : <FileCode2 size={13} />}
-                  <span className="path grow">{entry.name}</span>
-                </button>
+                <div key={entry.path} className={`item ${selectedFile === entry.path ? "active" : ""}`}>
+                  <button
+                    type="button"
+                    className="btn ghost small grow"
+                    onClick={() => void openEntry(entry)}
+                  >
+                    {entry.is_dir ? <FolderOpen size={13} /> : <FileCode2 size={13} />}
+                    <span className="path">{entry.name}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn ghost small"
+                    aria-label={`Delete ${entry.name}`}
+                    disabled={busy}
+                    onClick={() => void deleteEntry(entry)}
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </div>
               ))
             )}
           </div>
