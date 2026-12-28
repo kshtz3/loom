@@ -46,15 +46,26 @@ export function getRouteMeta(path: string): RouteDef {
   return ROUTES.find((r) => r.path === path) || ROUTES[0];
 }
 
+export function defaultRoutePath(): string {
+  if (
+    typeof window !== "undefined" &&
+    Boolean((window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__)
+  ) {
+    return "/ide";
+  }
+  return "/command";
+}
+
 export function parseHash(hash: string): { path: string; param?: string; query: URLSearchParams } {
-  const clean = (hash || "#/command").replace(/^#/, "") || "/command";
+  const fallback = defaultRoutePath();
+  const clean = (hash || `#${fallback}`).replace(/^#/, "") || fallback;
   const [rawPath, qs = ""] = clean.split("?");
   const query = new URLSearchParams(qs);
   const parts = rawPath.split("/").filter(Boolean);
   if (parts.length >= 2 && PARAM_ROUTES.has(parts[0])) {
     return { path: `/${parts[0]}`, param: decodeURIComponent(parts[1]), query };
   }
-  return { path: `/${parts[0] || "command"}`, query };
+  return { path: `/${parts[0] || fallback.slice(1)}`, query };
 }
 
 export function navigate(path: string): void {
