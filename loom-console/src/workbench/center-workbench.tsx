@@ -303,7 +303,7 @@ export function CenterWorkbench({ activePath, children, renderRoute }: CenterWor
             <Plus size={14} />
           </button>
           {pickerOpen ? (
-            <div className="wb-route-picker" role="menu" aria-label="All AIDE views">
+            <div className="wb-route-picker" role="menu" aria-label="All Loom views">
               {ROUTES.map((r) => (
                 <button
                   key={r.path}
@@ -329,7 +329,33 @@ export function CenterWorkbench({ activePath, children, renderRoute }: CenterWor
         className={`wb-main ${activeTab?.kind === "file" || activeTab?.kind === "diff" ? "wb-main-flush" : ""}`}
         tabIndex={-1}
       >
-        {renderRoute ? (
+        {tabs.length === 0 ? (
+          <div className="empty" aria-label="Empty editor stage">
+            <strong>Loom IDE</strong>
+            <span className="how">
+              No editors open. Press Ctrl+Shift+P for commands, Ctrl+, for settings, or pick an action below.
+            </span>
+            <div className="row wrap">
+              <button type="button" className="btn small" onClick={() => navigate("/ide")}>
+                Open Workspace
+              </button>
+              <button
+                type="button"
+                className="btn small"
+                onClick={() => window.dispatchEvent(new CustomEvent("loom:open-settings", { detail: { category: "editor" } }))}
+              >
+                Settings (Ctrl+,)
+              </button>
+              <button
+                type="button"
+                className="btn small ghost"
+                onClick={() => window.dispatchEvent(new CustomEvent("loom:open-extensions-sidebar"))}
+              >
+                Extensions
+              </button>
+            </div>
+          </div>
+        ) : renderRoute ? (
           tabs.map((tab) => {
             const visible = tab.id === activeTabId;
             return (

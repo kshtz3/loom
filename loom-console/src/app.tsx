@@ -97,6 +97,10 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    if (route.path === "/settings") {
+      window.dispatchEvent(new CustomEvent("loom:open-settings", { detail: { category: "editor" } }));
+      return;
+    }
     const meta = getRouteMeta(route.path);
     openRouteTab(route.path, meta.label, route.param);
   }, [route.path, route.param]);
