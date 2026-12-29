@@ -127,21 +127,25 @@ async function auditDesktopElevation(
 }
 
 export function PtyTerminalPane({ cwd }: { cwd?: string }) {
-  const { ptyTabIds, activePtyTabId } = useWorkbenchStore();
+  const { ptyTabIds, activePtyTabId, localWorkspaceRoot } = useWorkbenchStore();
   const [confirmAdmin, setConfirmAdmin] = useState(false);
   const [busy, setBusy] = useState(false);
   const desktop = isDesktopApp();
+  const resolvedCwd =
+    desktop && (!cwd || cwd.startsWith("/projects/"))
+      ? localWorkspaceRoot || undefined
+      : cwd;
 
   const requestElevate = () => {
     setConfirmAdmin(true);
-    void auditDesktopElevation("desktop.terminal.elevated_requested", cwd, {
-      source: "aide_console",
+    void auditDesktopElevation("desktop.terminal.elevated_requested", resolvedCwd, {
+      source: "loom_console",
     });
   };
 
   const cancelElevate = () => {
     setConfirmAdmin(false);
-    void auditDesktopElevation("desktop.terminal.elevated_denied", cwd, {
+    void auditDesktopElevation("desktop.terminal.elevated_denied", resolvedCwd, {
       reason: "operator_cancelled",
     });
   };
@@ -149,8 +153,8 @@ export function PtyTerminalPane({ cwd }: { cwd?: string }) {
   const openElevated = async () => {
     setBusy(true);
     try {
-      const res = await launchAdminTerminal(cwd, true);
-      await auditDesktopElevation("desktop.terminal.elevated", cwd, {
+      const res = await launchAdminTerminal(resolvedCwd, true);
+      await auditDesktopElevation("desktop.terminal.elevated", resolvedCwd, {
         os: res.os,
         method: res.method,
         launched: res.launched,
@@ -235,7 +239,7 @@ export function PtyTerminalPane({ cwd }: { cwd?: string }) {
             <PtyInstance
               key={id}
               tabId={id}
-              cwd={cwd}
+              cwd={resolvedCwd}
               active={id === activePtyTabId}
               desktop={desktop}
             />
@@ -243,7 +247,7 @@ export function PtyTerminalPane({ cwd }: { cwd?: string }) {
         </div>
       ) : (
         <div className="meta">
-          <TerminalIcon size={14} /> Run <code>AIDE Desktop</code> to attach persistent OS shells with human-only admin elevation.
+          <TerminalIcon size={14} /> Run <code>Loom Desktop</code> to attach persistent OS shells with human-only admin elevation.
         </div>
       )}
 
