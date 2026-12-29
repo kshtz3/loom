@@ -128,35 +128,43 @@ describe("CommandPalette", () => {
   });
 
   it("runs Browser, Extensions, and Terminal IDE commands", () => {
-    render(<CommandPalette />);
+    const extSpy = vi.fn();
+    window.addEventListener("loom:open-extensions-sidebar", extSpy);
+    try {
+      render(<CommandPalette />);
 
-    pressCtrlShiftP();
-    const input = screen.getByPlaceholderText(/Jump to view/);
-    fireEvent.change(input, { target: { value: ">Browser: Open Integrated Preview" } });
-    fireEvent.click(screen.getByRole("option", { name: /Browser: Open Integrated Preview/ }));
-    expect(window.location.hash).toBe("#/browser");
+      pressCtrlShiftP();
+      const input = screen.getByPlaceholderText(/Jump to view/);
+      fireEvent.change(input, { target: { value: ">Browser: Open Integrated Preview" } });
+      fireEvent.click(screen.getByRole("option", { name: /Browser: Open Integrated Preview/ }));
+      expect(window.location.hash).toBe("#/browser");
 
-    pressCtrlShiftP();
-    fireEvent.change(screen.getByPlaceholderText(/Jump to view/), { target: { value: ">Extensions: Open Marketplace" } });
-    fireEvent.click(screen.getByRole("option", { name: /Extensions: Open Marketplace & Skills/ }));
-    expect(window.location.hash).toBe("#/extensions");
+      pressCtrlShiftP();
+      fireEvent.change(screen.getByPlaceholderText(/Jump to view/), { target: { value: ">Extensions: Browse Marketplace" } });
+      fireEvent.click(screen.getByRole("option", { name: /Extensions: Browse Marketplace/ }));
+      expect(extSpy).toHaveBeenCalledTimes(1);
 
-    const beforePtyCount = getWorkbenchState().ptyTabIds.length;
-    pressCtrlShiftP();
-    fireEvent.change(screen.getByPlaceholderText(/Jump to view/), { target: { value: ">Terminal: New Integrated Terminal" } });
-    fireEvent.click(screen.getByRole("option", { name: /Terminal: New Integrated Terminal/ }));
-    expect(getWorkbenchState().ptyTabIds.length).toBe(beforePtyCount + 1);
-    expect(getWorkbenchState().bottomOpen).toBe(true);
-    expect(getWorkbenchState().bottomTab).toBe("pty");
+      const beforePtyCount = getWorkbenchState().ptyTabIds.length;
+      pressCtrlShiftP();
+      fireEvent.change(screen.getByPlaceholderText(/Jump to view/), { target: { value: ">Terminal: New Integrated Terminal" } });
+      fireEvent.click(screen.getByRole("option", { name: /Terminal: New Integrated Terminal/ }));
+      expect(getWorkbenchState().ptyTabIds.length).toBe(beforePtyCount + 1);
+      expect(getWorkbenchState().bottomOpen).toBe(true);
+      expect(getWorkbenchState().bottomTab).toBe("pty");
+    } finally {
+      window.removeEventListener("loom:open-extensions-sidebar", extSpy);
+    }
   });
 
-  it("runs AI, Governance, Explorer, Reset Layout, and Shortcuts IDE commands", () => {
+  it("runs AI, Settings, Governance, Explorer, Reset Layout, and Shortcuts IDE commands", () => {
     const refreshSpy = vi.fn();
     const resetSpy = vi.fn();
     const shortcutsSpy = vi.fn();
+    const settingsSpy = vi.fn();
     window.addEventListener("aide:atlas-refresh", refreshSpy);
     window.addEventListener("aide:reset-layout", resetSpy);
     window.addEventListener("aide:open-shortcuts", shortcutsSpy);
+    window.addEventListener("loom:open-settings", settingsSpy);
 
     try {
       render(<CommandPalette />);
@@ -174,14 +182,19 @@ describe("CommandPalette", () => {
       expect(getWorkbenchState().aiSettingsOpen).toBe(true);
 
       pressCtrlShiftP();
-      fireEvent.change(screen.getByPlaceholderText(/Jump to view/), { target: { value: ">Terminal: Toggle Terminal Panel" } });
-      fireEvent.click(screen.getByRole("option", { name: /Terminal: Toggle Terminal Panel/ }));
+      fireEvent.change(screen.getByPlaceholderText(/Jump to view/), { target: { value: ">Terminal: Toggle Integrated Terminal" } });
+      fireEvent.click(screen.getByRole("option", { name: /Terminal: Toggle Integrated Terminal/ }));
       expect(getWorkbenchState().bottomOpen).toBe(true);
       expect(getWorkbenchState().bottomTab).toBe("pty");
 
       pressCtrlShiftP();
-      fireEvent.change(screen.getByPlaceholderText(/Jump to view/), { target: { value: ">Settings: Open Governance & Settings" } });
-      fireEvent.click(screen.getByRole("option", { name: /Settings: Open Governance & Settings/ }));
+      fireEvent.change(screen.getByPlaceholderText(/Jump to view/), { target: { value: ">Preferences: Open Settings" } });
+      fireEvent.click(screen.getByRole("option", { name: /Preferences: Open Settings/ }));
+      expect(settingsSpy).toHaveBeenCalledTimes(1);
+
+      pressCtrlShiftP();
+      fireEvent.change(screen.getByPlaceholderText(/Jump to view/), { target: { value: ">Governance: Open Governance & Cells" } });
+      fireEvent.click(screen.getByRole("option", { name: /Governance: Open Governance & Cells/ }));
       expect(window.location.hash).toBe("#/governance");
 
       pressCtrlShiftP();
@@ -203,6 +216,7 @@ describe("CommandPalette", () => {
       window.removeEventListener("aide:atlas-refresh", refreshSpy);
       window.removeEventListener("aide:reset-layout", resetSpy);
       window.removeEventListener("aide:open-shortcuts", shortcutsSpy);
+      window.removeEventListener("loom:open-settings", settingsSpy);
     }
   });
 });

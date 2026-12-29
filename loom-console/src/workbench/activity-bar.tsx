@@ -72,9 +72,9 @@ export function ActivityBar() {
         <button
           type="button"
           className="wb-activity-btn"
-          aria-label="Extensions & Skills"
-          title="Extensions & Skills (Open VSX)"
-          onClick={() => navigate("/extensions")}
+          aria-label="Extensions"
+          title="Extensions"
+          onClick={() => window.dispatchEvent(new CustomEvent("loom:open-extensions-sidebar"))}
         >
           <Blocks size={17} aria-hidden="true" />
         </button>

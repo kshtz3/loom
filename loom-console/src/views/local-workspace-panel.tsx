@@ -15,7 +15,7 @@ import {
   type WorkspaceDirEntry,
 } from "../core/desktop-bridge.ts";
 import { workspaceGitDiff, workspaceGitStatus, type LocalGitStatus } from "../core/desktop-git.ts";
-import { pushToast } from "../core/store.ts";
+import { pushToast, setState } from "../core/store.ts";
 import { MonacoCodePane } from "../ui/monaco-code-pane.tsx";
 import { Badge, EmptyState } from "../ui/shared.tsx";
 import { LocalTerminalDrawer } from "./local-terminal-drawer.tsx";
@@ -213,12 +213,13 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
     const onKeyDown = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey)) return;
       const key = e.key.toLowerCase();
+      if (e.shiftKey && key === "p") return;
+      if (key === "k" || key === ",") return;
       if (key === "s" && selectedFile) { e.preventDefault(); void saveFile(); }
       else if (key === "w" && selectedFile) { e.preventDefault(); closeTab(selectedFile); }
       else if (key === "p" && !e.shiftKey) { e.preventDefault(); filterRef.current?.focus(); }
       else if (key === "`") { e.preventDefault(); setShowShell((v) => !v); }
       else if (key === "g" && e.shiftKey) { e.preventDefault(); void toggleDiff(); }
-      else if (key === ",") { e.preventDefault(); setShowSettings((v) => !v); }
       else if (key === "/") { e.preventDefault(); setShowShortcuts((v) => !v); }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -239,8 +240,8 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
   };
 
   const renameEntry = async (entry: WorkspaceDirEntry) => {
-    const trimmed = newEntryName.trim();
-    if (!rootPath || !trimmed) { pushToast("Enter the new name in the input box first", "info"); return; }
+    const trimmed = (newEntryName.trim() || window.prompt("Rename to:", entry.name)?.trim() || "");
+    if (!rootPath || !trimmed || trimmed === entry.name) return;
     const slash = entry.path.lastIndexOf("/");
     const targetPath = slash >= 0 ? `${entry.path.slice(0, slash)}/${trimmed}` : trimmed;
     setBusy(true);
@@ -311,7 +312,7 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
       <div className="row wrap">
         <FolderOpen size={16} />
         <strong className="path">{rootPath}</strong>
-        <Badge tone="info">Local Offline</Badge>
+        <Badge tone="info">Local Workspace</Badge>
         {gitStatus ? (
           <>
             <Badge tone={gitStatus.changes.length > 0 ? "warn" : "good"}>
@@ -328,12 +329,12 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
           <RefreshCw size={12} /> Refresh
         </button>
         <button className="btn ghost small" type="button" onClick={() => setShowShell((v) => !v)}>
-          <Terminal size={12} /> {showShell ? "Hide Shell" : "Shell"}
+          <Terminal size={12} /> {showShell ? "Hide Terminal" : "Terminal"}
         </button>
         <button className="btn ghost small" type="button" aria-label="Shortcuts" onClick={() => setShowShortcuts((v) => !v)}>
           <Keyboard size={12} />
         </button>
-        <button className="btn ghost small" type="button" aria-label="IDE Settings" onClick={() => setShowSettings((v) => !v)}>
+        <button className="btn ghost small" type="button" aria-label="IDE Settings" onClick={() => window.dispatchEvent(new CustomEvent("loom:open-settings", { detail: { category: "workspace" } }))}>
           <Settings size={12} />
         </button>
         <button className="btn ghost small" type="button" onClick={() => void pickFolder()}>
@@ -360,10 +361,13 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
           onOpen={(entry) => void openEntry(entry)}
           onRename={(entry) => void renameEntry(entry)}
           onCopyPath={(entry) => { void navigator.clipboard?.writeText(entry.path); pushToast(`Copied ${entry.path}`, "good"); }}
+          onCopyFullPath={(entry) => { const full = `${rootPath}/${entry.path}`; void navigator.clipboard?.writeText(full); pushToast(`Copied ${full}`, "good"); }}
           onNewFile={() => void createEntry(false)}
           onNewFolder={() => void createEntry(true)}
           onDelete={(entry) => void deleteEntry(entry)}
           onRefresh={() => void loadDir(rootPath, currentDir)}
+          onOpenTerminal={() => setShowShell(true)}
+          onOpenPalette={() => setState({ paletteOpen: true })}
         />
       ) : null}
       {tabMenu ? (
@@ -372,7 +376,9 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
           onClose={() => setTabMenu(null)}
           onCloseTab={closeTab}
           onCloseOthers={(keep) => { setOpenTabs((prev) => { const next = prev.filter((t) => t.path === keep); persistOpenTabs(rootPath, next); return next; }); setSelectedFile(keep); }}
+          onCloseAll={() => { setOpenTabs([]); setSelectedFile(""); persistOpenTabs(rootPath, []); }}
           onCopyPath={(p) => { void navigator.clipboard?.writeText(p); pushToast(`Copied ${p}`, "good"); }}
+          onCopyFullPath={(p) => { const full = `${rootPath}/${p}`; void navigator.clipboard?.writeText(full); pushToast(`Copied ${full}`, "good"); }}
         />
       ) : null}
 
@@ -401,7 +407,7 @@ export function LocalWorkspacePanel({ onRegisterProject }: { onRegisterProject: 
               value={filterText} onChange={(e) => setFilterText(e.target.value)} placeholder="Filter files... (Ctrl+P)"
             />
           </div>
-          <div className="list" onContextMenu={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); setCtxMenu({ x: e.clientX, y: e.clientY, entry: null }); } }}>
+          <div className="list" onContextMenu={(e) => { if (e.target === e.currentTarget || (e.target as HTMLElement).closest(".empty")) { e.preventDefault(); setCtxMenu({ x: e.clientX, y: e.clientY, entry: null }); } }}>
             {visibleEntries.length === 0 ? (
               <EmptyState
                 title={filterText.trim() ? "No matching files" : "Empty folder"}

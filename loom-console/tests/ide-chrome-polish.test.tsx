@@ -72,7 +72,7 @@ describe("IDE Chrome Polish (Task 26.1)", () => {
     expect(container.innerHTML).not.toMatch(/[\u2013\u2014]/);
   });
 
-  it("places the Settings gear button left-most in StatusBar and supports compact Autonomy selection", async () => {
+  it("places the Settings gear button in the bottom-right StatusBar group and opens Settings modal", async () => {
     const calls = stubFetch((url, init) => {
       if (init?.method === "PATCH" && url === "/api/projects/proj-1/autonomy-mode") {
         return ok({ autonomy_mode: "supervised_autonomous" });
@@ -83,47 +83,63 @@ describe("IDE Chrome Polish (Task 26.1)", () => {
       return ok([]);
     });
 
-    const { container } = render(<StatusBar />);
-    const footer = screen.getByRole("contentinfo", { name: "IDE Status Bar" });
-    const buttons = footer.querySelectorAll("button");
-    expect(buttons[0].getAttribute("aria-label")).toBe("Settings");
-    expect(buttons[0].getAttribute("title")).toBe("Open Settings & Governance");
+    const settingsSpy = vi.fn();
+    window.addEventListener("loom:open-settings", settingsSpy);
 
-    fireEvent.click(buttons[0]);
-    expect(window.location.hash).toBe("#/governance");
+    try {
+      const { container } = render(<StatusBar />);
+      const footer = screen.getByRole("contentinfo", { name: "IDE Status Bar" });
+      const groups = footer.querySelectorAll(".wb-status-group");
+      const rightGroup = groups[groups.length - 1];
+      const settingsBtn = screen.getByRole("button", { name: "Settings" });
+      expect(rightGroup.contains(settingsBtn)).toBe(true);
+      expect(settingsBtn.getAttribute("title")).toBe("Open Settings");
 
-    const autonomySelect = screen.getByLabelText("Autonomy mode") as HTMLSelectElement;
-    await waitFor(() => {
-      expect(autonomySelect.value).toBe("assisted");
-    });
+      fireEvent.click(settingsBtn);
+      expect(settingsSpy).toHaveBeenCalledTimes(1);
 
-    fireEvent.change(autonomySelect, { target: { value: "supervised_autonomous" } });
-    await waitFor(() => {
-      expect(calls).toContain("PATCH /api/projects/proj-1/autonomy-mode");
-      expect(autonomySelect.value).toBe("supervised_autonomous");
-    });
+      const autonomySelect = screen.getByLabelText("Autonomy mode") as HTMLSelectElement;
+      await waitFor(() => {
+        expect(autonomySelect.value).toBe("assisted");
+      });
 
-    expect(footer.textContent).toContain("Stream Live");
-    expect(container.innerHTML).not.toContain("style=");
-    expect(container.innerHTML).not.toMatch(/[\u2013\u2014]/);
+      fireEvent.change(autonomySelect, { target: { value: "supervised_autonomous" } });
+      await waitFor(() => {
+        expect(calls).toContain("PATCH /api/projects/proj-1/autonomy-mode");
+        expect(autonomySelect.value).toBe("supervised_autonomous");
+      });
+
+      expect(footer.textContent).toContain("Stream Live");
+      expect(container.innerHTML).not.toContain("style=");
+      expect(container.innerHTML).not.toMatch(/[\u2013\u2014]/);
+    } finally {
+      window.removeEventListener("loom:open-settings", settingsSpy);
+    }
   });
 
-  it("exposes Browser Preview and Extensions & Skills buttons in ActivityBar", () => {
-    const { container } = render(<ActivityBar />);
+  it("exposes Browser Preview and Extensions buttons in ActivityBar", () => {
+    const extSpy = vi.fn();
+    window.addEventListener("loom:open-extensions-sidebar", extSpy);
 
-    const browserBtn = screen.getByRole("button", { name: "Browser Preview" });
-    const extBtn = screen.getByRole("button", { name: "Extensions & Skills" });
-    expect(browserBtn).toBeTruthy();
-    expect(extBtn).toBeTruthy();
+    try {
+      const { container } = render(<ActivityBar />);
 
-    fireEvent.click(browserBtn);
-    expect(window.location.hash).toBe("#/browser");
+      const browserBtn = screen.getByRole("button", { name: "Browser Preview" });
+      const extBtn = screen.getByRole("button", { name: "Extensions" });
+      expect(browserBtn).toBeTruthy();
+      expect(extBtn).toBeTruthy();
 
-    fireEvent.click(extBtn);
-    expect(window.location.hash).toBe("#/extensions");
+      fireEvent.click(browserBtn);
+      expect(window.location.hash).toBe("#/browser");
 
-    expect(container.innerHTML).not.toContain("style=");
-    expect(container.innerHTML).not.toMatch(/[\u2013\u2014]/);
+      fireEvent.click(extBtn);
+      expect(extSpy).toHaveBeenCalledTimes(1);
+
+      expect(container.innerHTML).not.toContain("style=");
+      expect(container.innerHTML).not.toMatch(/[\u2013\u2014]/);
+    } finally {
+      window.removeEventListener("loom:open-extensions-sidebar", extSpy);
+    }
   });
 
   it("exposes New Terminal and Browser quick-launch actions in BottomDrawer", () => {

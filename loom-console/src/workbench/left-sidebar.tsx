@@ -11,6 +11,7 @@ import {
   setBottomTab,
   setRightTab,
   setSessionFilter,
+  setWorkbenchState,
   togglePinnedAgent,
   useWorkbenchStore,
   type SessionFilter,
@@ -18,6 +19,7 @@ import {
 import { NAV_GROUPS, ROUTES, navigate } from "../routes.ts";
 import { Badge, EmptyState } from "../ui/shared.tsx";
 import { AtlasExplorerPane } from "./atlas-explorer-pane.tsx";
+import { ExtensionsSidebar } from "./extensions-sidebar.tsx";
 
 const ROUTE_ICONS: Record<string, ReactNode> = {
   "/command": <LayoutDashboard size={15} />,
@@ -263,14 +265,56 @@ function QualityQuickPane({ projectId }: { projectId: string }) {
 export function LeftSidebar({ activePath }: { activePath: string }) {
   const store = useConsoleStore();
   const { activitySection, leftOpen } = useWorkbenchStore();
+  const [extensionsOpen, setExtensionsOpen] = useState(false);
   const activeProject = store.projects.find((p) => p.id === store.projectId);
+
+  useEffect(() => {
+    const onOpenExtensions = () => {
+      setExtensionsOpen(true);
+      setWorkbenchState({ leftOpen: true });
+    };
+    window.addEventListener("loom:open-extensions-sidebar", onOpenExtensions);
+    return () => window.removeEventListener("loom:open-extensions-sidebar", onOpenExtensions);
+  }, []);
+
+  useEffect(() => {
+    setExtensionsOpen(false);
+  }, [activitySection]);
 
   return (
     <aside
       className={`sidebar wb-left-sidebar glass ${store.navOpen ? "open" : ""} ${leftOpen ? "" : "wb-collapsed"}`}
       aria-label="Primary"
     >
-      {activitySection === "control" ? (
+      {extensionsOpen ? (
+        <div className="wb-side-section" aria-label="Extensions Panel">
+          <div className="wb-filter-pills" role="tablist" aria-label="Sidebar view">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={false}
+              className="wb-chip"
+              onClick={() => {
+                setExtensionsOpen(false);
+                setWorkbenchState({ activitySection: "explorer", leftOpen: true });
+              }}
+            >
+              Explorer
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={true}
+              className="wb-chip active"
+            >
+              Extensions
+            </button>
+          </div>
+          <ExtensionsSidebar />
+        </div>
+      ) : null}
+
+      {!extensionsOpen && activitySection === "control" ? (
         <nav className="nav">
           {NAV_GROUPS.map((group) => {
             const groupRoutes = ROUTES.filter((r) => r.nav && r.group === group.id);
@@ -296,7 +340,7 @@ export function LeftSidebar({ activePath }: { activePath: string }) {
         </nav>
       ) : null}
 
-      {activitySection === "explorer" ? (
+      {!extensionsOpen && activitySection === "explorer" ? (
         <AtlasExplorerPane
           projectId={store.projectId}
           projectName={activeProject?.name}
@@ -304,19 +348,19 @@ export function LeftSidebar({ activePath }: { activePath: string }) {
         />
       ) : null}
 
-      {activitySection === "agents" ? (
+      {!extensionsOpen && activitySection === "agents" ? (
         <ControlRoomRail projectId={store.projectId} />
       ) : null}
 
-      {activitySection === "git" ? (
+      {!extensionsOpen && activitySection === "git" ? (
         <GitQuickPane projectId={store.projectId} />
       ) : null}
 
-      {activitySection === "quality" ? (
+      {!extensionsOpen && activitySection === "quality" ? (
         <QualityQuickPane projectId={store.projectId} />
       ) : null}
 
-      {activitySection === "tools" ? (
+      {!extensionsOpen && activitySection === "tools" ? (
         <div className="wb-side-section" aria-label="Governance and Tools">
           <div className="wb-side-head"><span>All Surfaces</span></div>
           <nav className="nav">

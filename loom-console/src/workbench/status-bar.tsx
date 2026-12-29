@@ -23,7 +23,6 @@ import {
   setRightTab,
   useWorkbenchStore,
 } from "../core/workbench-store.ts";
-import { navigate } from "../routes.ts";
 import { detectLanguage } from "../ui/monaco-code-pane.tsx";
 
 const AUTONOMY_MODES: { value: string; label: string }[] = [
@@ -129,15 +128,6 @@ export function StatusBar() {
   return (
     <footer className="wb-status-bar" aria-label="IDE Status Bar">
       <div className="wb-status-group">
-        <button
-          type="button"
-          className="wb-status-btn wb-status-settings"
-          aria-label="Settings"
-          title="Open Settings & Governance"
-          onClick={() => navigate("/governance")}
-        >
-          <Settings size={13} aria-hidden="true" />
-        </button>
         <span className="wb-status-item" title={localWorkspaceRoot || activeProject?.root_path || "Combined control plane"}>
           <strong>{workspaceLabel}</strong>
         </span>
@@ -225,6 +215,19 @@ export function StatusBar() {
         >
           {desktop ? <Shield size={11} aria-hidden="true" /> : <ShieldAlert size={11} aria-hidden="true" />}
           <span>{desktop ? "Elevation Guard" : "Web Mode"}</span>
+        </button>
+        <button
+          type="button"
+          className="wb-status-btn wb-status-settings"
+          aria-label="Settings"
+          title="Open Settings"
+          onClick={() =>
+            window.dispatchEvent(
+              new CustomEvent("loom:open-settings", { detail: { category: "editor" } }),
+            )
+          }
+        >
+          <Settings size={13} aria-hidden="true" />
         </button>
       </div>
     </footer>

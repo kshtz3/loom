@@ -95,20 +95,20 @@ function buildWorkbenchEntries(): PaletteEntry[] {
     { id: "wb:explorer", label: "Open Atlas Explorer", meta: "Left sidebar", keywords: "atlas files explorer tree", run: () => selectActivitySection("explorer") },
     { id: "wb:explorer-refresh", label: "Explorer: Refresh Atlas Tree", meta: "Explorer", keywords: "explorer refresh atlas tree reload files", run: () => { selectActivitySection("explorer"); window.dispatchEvent(new CustomEvent("aide:atlas-refresh")); } },
     { id: "wb:browser-preview", label: "Browser: Open Integrated Preview", meta: "IDE", keywords: "browser open integrated preview localhost web", run: () => navigate("/browser") },
-    { id: "wb:extensions", label: "Extensions: Open Marketplace & Skills", meta: "IDE", keywords: "extensions marketplace skills vsix openvsx plugins", run: () => navigate("/extensions") },
+    { id: "wb:extensions", label: "Extensions: Browse Marketplace", meta: "Extensions", keywords: "extensions marketplace skills plugins", run: () => window.dispatchEvent(new CustomEvent("loom:open-extensions-sidebar")) },
     { id: "wb:ai-roundtable", label: "AI: Run Multi-Agent Team Roundtable", meta: "Right AI dock", keywords: "ai run multi-agent team roundtable threads discussion", run: () => setRightTab("threads", true) },
     { id: "wb:ai-switch-model", label: "AI: Switch Provider & Model", meta: "Gemini / Kiro / Copilot / Nemotron", keywords: "ai switch provider model gemini kiro copilot nemotron settings", run: () => { setRightTab("chat", true); setAiSettingsOpen(true); } },
-    { id: "wb:ai-settings", label: "AI Provider & Model Switcher", meta: "Gemini / Kiro / Copilot / Nemotron", keywords: "ai provider model gemini kiro copilot nemotron settings", run: () => { setRightTab("chat", true); setAiSettingsOpen(true); } },
-    { id: "wb:terminal-new", label: "Terminal: New Integrated Terminal", meta: "Bottom drawer", keywords: "terminal new integrated pty shell create", run: () => { addPtyTab(); setBottomTab("pty", true); } },
-    { id: "wb:terminal-toggle", label: "Terminal: Toggle Terminal Panel", meta: "Bottom drawer", keywords: "terminal toggle panel pty shell", run: () => setBottomTab("pty", true) },
-    { id: "wb:governance-settings", label: "Settings: Open Governance & Settings", meta: "Platform", keywords: "settings open governance cells credentials policies", run: () => navigate("/governance") },
+    { id: "wb:terminal-new", label: "Terminal: New Integrated Terminal", meta: "Bottom drawer", keywords: "terminal new integrated shell console create", run: () => { addPtyTab(); setBottomTab("pty", true); } },
+    { id: "wb:terminal-toggle", label: "Terminal: Toggle Integrated Terminal", meta: "Bottom drawer", keywords: "terminal toggle panel shell console", run: () => setBottomTab("pty", true) },
+    { id: "wb:open-settings", label: "Preferences: Open Settings (Ctrl+,)", meta: "Settings", keywords: "settings preferences editor terminal themes ai shortcuts workspace", run: () => window.dispatchEvent(new CustomEvent("loom:open-settings")) },
+    { id: "wb:governance-settings", label: "Governance: Open Governance & Cells", meta: "Platform", keywords: "governance cells credentials policies", run: () => navigate("/governance") },
     { id: "wb:reset-layout", label: "View: Reset Panel Layout Sizes", meta: "Layout", keywords: "view reset panel layout sizes restore default", run: () => window.dispatchEvent(new CustomEvent("aide:reset-layout")) },
     { id: "wb:keyboard-shortcuts", label: "Help: Keyboard Shortcuts", meta: "Help", keywords: "help keyboard shortcuts keybindings hotkeys", run: () => window.dispatchEvent(new CustomEvent("aide:open-shortcuts")) },
     { id: "wb:topology", label: "Open Animated Topology", meta: "Right AI dock", keywords: "topology graph flow xyflow", run: () => setRightTab("topology", true) },
     { id: "wb:threads", label: "Open Agent Group Threads", meta: "Right AI dock", keywords: "threads social feed discussion", run: () => setRightTab("threads", true) },
     { id: "wb:ledger", label: "Open Proof Ledger Drawer", meta: "Bottom drawer", keywords: "ledger verify proofs tsv", run: () => setBottomTab("ledger", true) },
-    { id: "wb:bottom", label: "Toggle Bottom Drawer (Ctrl+J)", meta: "PTY & Logs", keywords: "toggle bottom drawer pty terminal", run: () => toggleBottomPanel() },
-    { id: "wb:right", label: "Toggle Right AI Dock (Ctrl+Alt+B)", meta: "AIDE Orchestrator", keywords: "toggle right dock chat voice", run: () => toggleRightPanel() },
+    { id: "wb:bottom", label: "Toggle Bottom Drawer (Ctrl+J)", meta: "Terminal & Logs", keywords: "toggle bottom drawer terminal logs", run: () => toggleBottomPanel() },
+    { id: "wb:right", label: "Toggle Right AI Dock (Ctrl+Alt+B)", meta: "AI Orchestrator", keywords: "toggle right dock chat voice", run: () => toggleRightPanel() },
   ];
 }
 
@@ -198,8 +198,8 @@ export function CommandPalette() {
         setState({ paletteOpen: false });
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [paletteOpen]);
 
   useEffect(() => {

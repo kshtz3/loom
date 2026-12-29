@@ -265,12 +265,15 @@ describe("LocalWorkspacePanel (zero-Docker offline IDE)", () => {
     fireEvent.keyDown(window, { key: "/", ctrlKey: true });
     expect(await screen.findByLabelText("Keyboard Shortcuts")).toBeTruthy();
 
-    fireEvent.keyDown(window, { key: ",", ctrlKey: true });
-    expect(await screen.findByLabelText("Local IDE Settings")).toBeTruthy();
-    fireEvent.click(screen.getByLabelText("Auto-Save on Edit"));
-    await waitFor(() =>
-      expect(calls.some((c) => c.cmd === "local_state_save")).toBe(true),
-    );
+    let settingsEventDetail: unknown = null;
+    const onOpenSettings = (e: Event) => {
+      settingsEventDetail = (e as CustomEvent).detail;
+    };
+    window.addEventListener("loom:open-settings", onOpenSettings);
+    fireEvent.click(screen.getByRole("button", { name: "IDE Settings" }));
+    window.removeEventListener("loom:open-settings", onOpenSettings);
+    expect(settingsEventDetail).toEqual({ category: "workspace" });
+    expect(calls.some((c) => c.cmd === "local_state_load")).toBe(true);
   });
 
   it("opens tab context menu to close other tabs and empty-explorer menu", async () => {

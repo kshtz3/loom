@@ -7,7 +7,6 @@ import {
   setAiSettingsOpen,
   setRightTab,
   setWorkbenchState,
-  toggleRightPanel,
   useWorkbenchStore,
   type RightDockTab,
 } from "../core/workbench-store.ts";
@@ -114,15 +113,6 @@ export function RightDock() {
           >
             <SlidersHorizontal size={12} />
           </button>
-          <button
-            type="button"
-            className="wb-tiny-btn"
-            aria-label="Close right dock"
-            title="Close AI Chat (Ctrl+Alt+B)"
-            onClick={toggleRightPanel}
-          >
-            <X size={13} />
-          </button>
         </div>
       </div>
 
@@ -160,7 +150,13 @@ export function RightDock() {
               </select>
             </>
           ) : (
-            <span className="muted small">Configure providers in Governance &amp; Cells.</span>
+            <button
+              type="button"
+              className="wb-ai-settings-link"
+              onClick={() => window.dispatchEvent(new CustomEvent("loom:open-settings", { detail: { category: "ai" } }))}
+            >
+              Configure AI providers in Settings
+            </button>
           )}
           <button
             type="button"
@@ -194,7 +190,7 @@ export function RightDock() {
             </div>
           ) : (
             <div className="wb-dock-pad">
-              <EmptyState title="AIDE Orchestrator" how="Sign in to connect live agent chat and steering." />
+              <EmptyState title="AI Orchestrator" how="Sign in to connect live agent chat and steering." />
             </div>
           )
         ) : null}

@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  Menu,
   Minus,
-  PanelBottom,
-  PanelLeft,
-  PanelRight,
   Search,
   ShieldAlert,
   Square,
@@ -49,10 +47,7 @@ import {
   setLeftWidth,
   setRightTab,
   setRightWidth,
-  toggleBottomPanel,
   toggleFileTabReadOnly,
-  toggleLeftPanel,
-  toggleRightPanel,
   useWorkbenchStore,
 } from "../core/workbench-store.ts";
 import { navigate } from "../routes.ts";
@@ -88,10 +83,15 @@ function SystemStatusPill({ health }: { health: Record<string, unknown> | null }
   const [open, setOpen] = useState(false);
   if (!health) {
     return (
-      <div className="pills wb-tb-pills" aria-live="polite">
-        <span className="pill wb-tb-pill">
-          <span className="dot" />
-          Connecting...
+      <div className="pills wb-tb-pills status-wrap" aria-live="polite">
+        <span
+          className="wb-status-dot-btn connecting"
+          role="status"
+          aria-label="Connecting..."
+          title="Connecting to system health..."
+        >
+          <span className="wb-status-dot connecting" aria-hidden="true" />
+          <span className="wb-sr-only">Connecting...</span>
         </span>
       </div>
     );
@@ -110,23 +110,23 @@ function SystemStatusPill({ health }: { health: Record<string, unknown> | null }
   const healthy = apiOk && dbOk;
   const tone = !healthy ? "bad" : ollamaOk ? "good" : "warn";
   const summary = !healthy ? "Degraded" : "Healthy";
-  const breakdown = `API: ${apiOk ? "OK" : "Down"} | DB: ${dbOk ? "OK" : "Err"} | Ollama: ${ollamaOk ? "OK" : "Offline"} | Runners: ${runnerCount}`;
+  const breakdown = `System: ${summary}. API: ${apiOk ? "OK" : "Down"} | DB: ${dbOk ? "OK" : "Err"} | Ollama: ${ollamaOk ? "OK" : "Offline"} | Runners: ${runnerCount}`;
 
   return (
     <div className="pills wb-tb-pills status-wrap" aria-live="polite">
       <button
         type="button"
-        className={`pill wb-tb-pill ${tone}`}
+        className={`wb-status-dot-btn ${tone}`}
+        aria-label={breakdown}
         title={breakdown}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        <span className={`dot ${tone}`} />
-        <span>System:</span>
-        <strong>{summary}</strong>
+        <span className={`wb-status-dot ${tone}`} aria-hidden="true" />
       </button>
       {open ? (
         <div className="status-popover" role="status">
+          <div className="status-row"><span>System</span><strong>{summary}</strong></div>
           <div className="status-row"><span>API</span><strong>{apiOk ? "OK" : "Down"}</strong></div>
           <div className="status-row"><span>Database</span><strong>{dbOk ? "OK" : "Err"}</strong></div>
           <div className="status-row"><span>Ollama</span><strong>{ollamaOk ? "OK" : "Offline"}</strong></div>
@@ -290,11 +290,14 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
       label: "View",
       items: [
         { id: "cmd-palette", label: "Command Palette...", shortcut: "Ctrl+Shift+P", action: () => setState({ paletteOpen: true }) },
-        { id: "toggle-left", label: "Toggle Left Sidebar", shortcut: "Ctrl+B", action: toggleLeftPanel },
-        { id: "toggle-bottom", label: "Toggle Bottom Panel", shortcut: "Ctrl+J", action: toggleBottomPanel },
-        { id: "toggle-right", label: "Toggle AI Chat", shortcut: "Ctrl+Alt+B", action: toggleRightPanel },
         { id: "open-explorer", label: "Explorer", action: () => selectActivitySection("explorer") },
         { id: "open-topology", label: "Swarm Topology", action: () => setRightTab("topology", true) },
+        {
+          id: "open-settings",
+          label: "Settings...",
+          shortcut: "Ctrl+,",
+          action: () => window.dispatchEvent(new CustomEvent("loom:open-settings")),
+        },
       ],
     },
     {
@@ -325,13 +328,13 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
       items: [
         {
           id: "term-new",
-          label: "New Terminal",
+          label: "New Integrated Terminal",
           action: () => {
             addPtyTab();
             setBottomTab("pty", true);
           },
         },
-        { id: "term-open", label: "Toggle Terminal", shortcut: "Ctrl+J", action: () => setBottomTab("pty", true) },
+        { id: "term-open", label: "Toggle Integrated Terminal", shortcut: "Ctrl+J", action: () => setBottomTab("pty", true) },
         { id: "term-admin", label: "Elevated Terminal...", action: () => setBottomTab("pty", true) },
       ],
     },
@@ -340,7 +343,17 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
       label: "Help",
       items: [
         { id: "help-shortcuts", label: "Keyboard Shortcuts", action: () => setShortcutsOpen(true) },
-        { id: "help-theme", label: "Theme & Appearance...", action: () => navigate("/governance") },
+        {
+          id: "help-theme",
+          label: "Theme & Terminal Preferences...",
+          action: () => window.dispatchEvent(new CustomEvent("loom:open-settings", { detail: { category: "terminal" } })),
+        },
+        {
+          id: "help-settings",
+          label: "Settings...",
+          shortcut: "Ctrl+,",
+          action: () => window.dispatchEvent(new CustomEvent("loom:open-settings")),
+        },
         { id: "help-palette", label: "Search Commands...", shortcut: "Ctrl+Shift+P", action: () => setState({ paletteOpen: true }) },
       ],
     },
@@ -487,10 +500,8 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
               })}
             </div>
           ) : null}
-        </div>
 
-        <div className="wb-titlebar-center" data-tauri-drag-region="true">
-          <div className="project-switch wb-tb-project">
+          <div className="project-switch wb-tb-project wb-tb-workspace">
             <SearchableSelect
               ariaLabel="Project context"
               value={store.projectId}
@@ -505,6 +516,9 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
               ]}
             />
           </div>
+        </div>
+
+        <div className="wb-titlebar-center" data-tauri-drag-region="true">
           <button
             className="wb-tb-icon-btn wb-tb-search-icon"
             type="button"
@@ -519,44 +533,16 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
         <div className="wb-titlebar-right">
           <SystemStatusPill health={store.health} />
 
-          <div className="wb-tb-toggles">
-            <button
-              className={`wb-tb-icon-btn ${leftOpen ? "active" : ""}`}
-              type="button"
-              aria-label={leftOpen ? "Collapse navigation" : "Expand navigation"}
-              aria-expanded={leftOpen}
-              title="Toggle Left Sidebar (Ctrl+B)"
-              onClick={() => {
-                if (typeof window !== "undefined" && window.innerWidth < 900) {
-                  setState({ navOpen: !store.navOpen });
-                } else {
-                  toggleLeftPanel();
-                }
-              }}
-            >
-              <PanelLeft size={14} />
-            </button>
-            <button
-              type="button"
-              className={`wb-tb-icon-btn ${bottomOpen ? "active" : ""}`}
-              aria-label="Toggle terminal and ledger drawer"
-              aria-pressed={bottomOpen}
-              title="Toggle Bottom Panel (Ctrl+J)"
-              onClick={toggleBottomPanel}
-            >
-              <PanelBottom size={14} />
-            </button>
-            <button
-              type="button"
-              className={`wb-tb-icon-btn ${rightOpen ? "active" : ""}`}
-              aria-label="Toggle AIDE Orchestrator dock"
-              aria-pressed={rightOpen}
-              title="Toggle AI Chat (Ctrl+Alt+B)"
-              onClick={toggleRightPanel}
-            >
-              <PanelRight size={14} />
-            </button>
-          </div>
+          <button
+            className="wb-tb-icon-btn wb-mobile-nav-btn"
+            type="button"
+            aria-label={store.navOpen ? "Close navigation" : "Open navigation"}
+            aria-expanded={store.navOpen}
+            title="Toggle navigation"
+            onClick={() => setState({ navOpen: !store.navOpen })}
+          >
+            <Menu size={14} aria-hidden="true" />
+          </button>
 
           <button
             className={store.estopActive ? "btn danger-outline on wb-tb-estop" : "btn ghost small wb-tb-estop"}
@@ -731,6 +717,8 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
         <Modal title="Keyboard Shortcuts" onClose={() => setShortcutsOpen(false)}>
           <div className="wb-shortcuts-grid">
             <div className="wb-shortcut-row"><span>Command Palette</span><span className="kbd">Ctrl+Shift+P</span></div>
+            <div className="wb-shortcut-row"><span>Quick Open</span><span className="kbd">Ctrl+K</span></div>
+            <div className="wb-shortcut-row"><span>Open Settings</span><span className="kbd">Ctrl+,</span></div>
             <div className="wb-shortcut-row"><span>Toggle Left Sidebar</span><span className="kbd">Ctrl+B</span></div>
             <div className="wb-shortcut-row"><span>Toggle Bottom Panel</span><span className="kbd">Ctrl+J</span></div>
             <div className="wb-shortcut-row"><span>Toggle AI Chat Dock</span><span className="kbd">Ctrl+Alt+B</span></div>

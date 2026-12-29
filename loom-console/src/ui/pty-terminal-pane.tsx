@@ -76,7 +76,7 @@ function PtyInstance({
       .catch((err) => {
         const msg = err instanceof Error ? err.message : String(err);
         setStatusNote("unavailable");
-        term?.writeln(`PTY unavailable: ${msg}`);
+        term?.writeln(`Terminal unavailable: ${msg}`);
       });
 
     dataSub = term.onData((chunk) => {
@@ -169,22 +169,22 @@ export function PtyTerminalPane({ cwd }: { cwd?: string }) {
 
   return (
     <Card
-      title="Local Desktop PTY Terminal"
+      title="Integrated Terminal"
       sub={
         desktop
           ? `AIDE Desktop connected (${ptyTabIds.length} persistent tab${ptyTabIds.length === 1 ? "" : "s"})`
-          : "Browser mode: launch AIDE Desktop for native PTY & Admin elevation"
+          : "Browser mode: launch AIDE Desktop for desktop shell & Admin elevation"
       }
       actions={
         <div className="row gap-sm">
-          <Badge tone={desktop ? "good" : "muted"}>{desktop ? "Tauri PTY" : "Web Fallback"}</Badge>
+          <Badge tone={desktop ? "good" : "muted"}>{desktop ? "Desktop shell" : "Web Fallback"}</Badge>
           {desktop ? (
             <>
               <button
                 type="button"
                 className="btn small ghost"
                 onClick={() => addPtyTab()}
-                aria-label="New PTY tab"
+                aria-label="New terminal tab"
               >
                 <Plus size={13} /> Tab
               </button>
@@ -202,7 +202,7 @@ export function PtyTerminalPane({ cwd }: { cwd?: string }) {
     >
       {desktop ? (
         <div className="stack gap-sm">
-          <div className="pty-tab-strip" role="tablist" aria-label="Local PTY sessions">
+          <div className="pty-tab-strip" role="tablist" aria-label="Terminal sessions">
             {ptyTabIds.map((id, idx) => (
               <div
                 key={id}

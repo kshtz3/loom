@@ -35,6 +35,7 @@ import {
   TerminalView,
 } from "./views/platform-views.tsx";
 import { SettingsView } from "./views/settings-view.tsx";
+import { SettingsModal } from "./views/settings-modal.tsx";
 import { ExtensionsDrawer } from "./views/extensions-drawer.tsx";
 import { BrowserPreviewPane } from "./workbench/browser-preview-pane.tsx";
 
@@ -63,7 +64,7 @@ export function renderRouteView(path: string, param?: string) {
     case "/browser":
       return <BrowserPreviewPane />;
     case "/extensions":
-      return <ExtensionsDrawer />;
+      return <ExtensionsDrawer selectedExtensionId={param} />;
     case "/screenshots":
       return <ScreenshotsView />;
     case "/credentials":
@@ -176,8 +177,11 @@ export function App() {
   );
 
   return (
-    <AppShell activePath={route.path} renderRoute={routeRenderer}>
-      {renderRouteView(route.path, route.param)}
-    </AppShell>
+    <>
+      <AppShell activePath={route.path} renderRoute={routeRenderer}>
+        {renderRouteView(route.path, route.param)}
+      </AppShell>
+      <SettingsModal />
+    </>
   );
 }

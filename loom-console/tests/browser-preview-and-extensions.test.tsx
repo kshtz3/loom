@@ -124,7 +124,7 @@ describe("ExtensionsDrawer registry, local toggle, signed manifest, and MCP card
 
     await waitFor(() => {
       expect(screen.getByText("Offline Curated Pack")).toBeTruthy();
-      expect(screen.getByText(/Open VSX unreachable or blocked by policy/i)).toBeTruthy();
+      expect(screen.getByText(/Extensions Registry unreachable or blocked by policy/i)).toBeTruthy();
     });
 
     expect(screen.getByText("AIDE Dark Dimmed Theme")).toBeTruthy();
@@ -160,7 +160,7 @@ describe("ExtensionsDrawer registry, local toggle, signed manifest, and MCP card
     render(<ExtensionsDrawer />);
     await waitFor(() => {
       expect(screen.getByText("Quiet Theme")).toBeTruthy();
-      expect(screen.getByText("Open VSX Live")).toBeTruthy();
+      expect(screen.getByText("Extensions Registry Live")).toBeTruthy();
     });
 
     expect(fetchMock).toHaveBeenCalledWith(

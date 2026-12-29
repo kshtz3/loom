@@ -11,7 +11,7 @@ import { Badge, Card } from "../ui/shared.tsx";
 export const INSTALLED_EXTENSIONS_KEY = "aide_installed_extensions";
 export const OPEN_VSX_SEARCH_ENDPOINT = "https://open-vsx.org/api/-/search";
 export const POLICY_GATE_NOTE =
-  "Sandboxed manifest/theme/skill only; no host PTY or external LSP/DAP bridge per ADR-011";
+  "Sandboxed manifest/theme/skill only; no host shell or external LSP/DAP bridge per ADR-011";
 export const MCP_ENDPOINT_URL = "http://127.0.0.1:7061/mcp/";
 
 const FETCH_TIMEOUT_MS = 5000;
@@ -160,16 +160,15 @@ function filterCurated(query: string): ExtensionEntry[] {
 function mapOpenVsxResults(payload: unknown): ExtensionEntry[] | null {
   const rows = payload && typeof payload === "object" ? (payload as { extensions?: unknown }).extensions : null;
   if (!Array.isArray(rows)) return null;
-  const mapped: ExtensionEntry[] = [];
-  for (const raw of rows) {
-    if (!raw || typeof raw !== "object") continue;
+  return rows.flatMap((raw): ExtensionEntry[] => {
+    if (!raw || typeof raw !== "object") return [];
     const item = raw as Record<string, unknown>;
     const name = typeof item.name === "string" ? item.name.trim() : "";
     const namespace = typeof item.namespace === "string" ? item.namespace.trim() : "";
-    if (!name || !namespace) continue;
+    if (!name || !namespace) return [];
     const str = (key: string, fallback: string) =>
       typeof item[key] === "string" && String(item[key]).trim() ? String(item[key]).trim() : fallback;
-    mapped.push({
+    return [{
       id: `${namespace}.${name}`,
       name,
       displayName: str("displayName", name),
@@ -179,9 +178,8 @@ function mapOpenVsxResults(payload: unknown): ExtensionEntry[] | null {
       downloadCount: typeof item.downloadCount === "number" && Number.isFinite(item.downloadCount) ? item.downloadCount : 0,
       description: str("description", "Sandboxed extension metadata."),
       source: "open-vsx",
-    });
-  }
-  return mapped;
+    }];
+  });
 }
 
 function validateStringList(value: unknown, field: string): { ok: true; list: string[] } | { ok: false; error: string } {
@@ -205,9 +203,7 @@ export function validateSignedPluginManifest(
   } catch {
     return { ok: false, error: "Manifest must be valid JSON." };
   }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    return { ok: false, error: "Manifest must be a JSON object." };
-  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { ok: false, error: "Manifest must be a JSON object." };
   const obj = parsed as Record<string, unknown>;
   const name = typeof obj.name === "string" ? obj.name.trim() : "";
   const version = typeof obj.version === "string" ? obj.version.trim() : "";
@@ -306,7 +302,7 @@ function ExtensionCard({
   );
 }
 
-export function ExtensionsDrawer() {
+export function ExtensionsDrawer({ selectedExtensionId }: { selectedExtensionId?: string } = {}) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ExtensionEntry[]>(CURATED_OFFLINE_EXTENSIONS);
   const [loading, setLoading] = useState(false);
@@ -329,14 +325,14 @@ export function ExtensionsDrawer() {
       });
       if (!res.ok) throw new Error(`Registry HTTP ${res.status}`);
       const mapped = mapOpenVsxResults(await res.json());
-      if (!mapped) throw new Error("Invalid Open VSX response shape");
+      if (!mapped) throw new Error("Invalid registry response shape");
       setResults(mapped);
       setRegistryMode("live");
-      setRegistryNote(`Live Open VSX metadata (${mapped.length} result(s)). No executable code is fetched.`);
+      setRegistryNote(`Live Extensions Registry metadata (${mapped.length} result(s)). No executable code is fetched.`);
     } catch {
       setResults(filterCurated(searchQuery));
       setRegistryMode("offline");
-      setRegistryNote("Open VSX unreachable or blocked by policy; showing curated offline pack.");
+      setRegistryNote("Extensions Registry unreachable or blocked by policy; showing curated offline pack.");
     } finally {
       window.clearTimeout(timer);
       setLoading(false);
@@ -379,16 +375,53 @@ export function ExtensionsDrawer() {
   };
 
   const installedIds = new Set(installed.map((item) => item.id));
+  const selectedExt = selectedExtensionId
+    ? results.find((item) => item.id === selectedExtensionId) ||
+      CURATED_OFFLINE_EXTENSIONS.find((item) => item.id === selectedExtensionId)
+    : undefined;
+
+  if (selectedExt) {
+    const isInstalled = installedIds.has(selectedExt.id);
+    const licenseStatus = classifyLicense(selectedExt.license);
+    return (
+      <section className="ext-root" aria-label={`Extension details: ${selectedExt.displayName}`}>
+        <header className="ext-header">
+          <div className="ext-title-group">
+            <h2 className="ext-title">{selectedExt.displayName}</h2>
+            <span className="muted small">{selectedExt.namespace} / v{selectedExt.version}</span>
+          </div>
+          <div className="row">
+            <a className="btn small ghost ext-detail-back" href="#/extensions">Back to Extensions</a>
+            <button type="button" className={`btn small ${isInstalled ? "danger-outline" : "primary"}`} aria-pressed={isInstalled} onClick={() => toggleInstall(selectedExt)}>
+              {isInstalled ? "Uninstall" : "Install"}
+            </button>
+          </div>
+        </header>
+        <div className="ext-policy-note" role="note">
+          <ShieldAlert size={15} aria-hidden="true" />
+          <span><strong>Policy Gate:</strong> {POLICY_GATE_NOTE}</span>
+        </div>
+        <Card title="Overview" sub={`${fmtNum(selectedExt.downloadCount)} downloads`}>
+          <p className="ext-card-desc">{selectedExt.description}</p>
+          <div className="ext-card-badges">
+            <Badge tone={licenseStatus === "approved" ? "good" : "warn"}>{selectedExt.license}: {licenseStatus}</Badge>
+            {isInstalled ? <Badge tone="info">Installed</Badge> : null}
+          </div>
+        </Card>
+        <AntigravityAccessCard />
+      </section>
+    );
+  }
 
   return (
-    <section className="ext-root" aria-label="Extensions and Skills Registry">
+    <section className="ext-root" aria-label="Extensions">
       <header className="ext-header">
         <div className="ext-title-group">
-          <h2 className="ext-title">Extensions &amp; Skills Registry</h2>
-          <span className="muted small">Open VSX metadata browser and signed AIDE skill bundles</span>
+          <h2 className="ext-title">Extensions</h2>
+          <span className="muted small">Browse sandboxed themes, skills, and signed manifests</span>
         </div>
         <Badge tone={registryMode === "live" ? "good" : "warn"}>
-          {registryMode === "live" ? "Open VSX Live" : "Offline Curated Pack"}
+          {registryMode === "live" ? "Extensions Registry Live" : "Offline Curated Pack"}
         </Badge>
       </header>
       <div className="ext-policy-note" role="note">
@@ -401,7 +434,7 @@ export function ExtensionsDrawer() {
           <input
             type="search"
             className="ext-search-input"
-            aria-label="Search Open VSX extensions"
+            aria-label="Search extensions"
             placeholder="Search themes, skill packs, or manifests..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
