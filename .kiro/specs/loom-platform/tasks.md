@@ -954,7 +954,8 @@ Ordering principles:
     - _Requirements: 33.1_
 
   - [ ] 11.1b Add OpenTelemetry SDK export, SQLAlchemy and redis-py instrumentation, domain metrics and the OTLP collector
-    - Open: queue depth, Claim count, Attempt outcomes, container CPU and memory, credential usage, model latency and cost gauges; SQLAlchemy and redis-py spans; an OTLP collector service in `docker-compose.yml`; `opentelemetry-*` rows in `.agents/DEPENDENCY_REGISTER.md` with approved licenses. Needs an image rebuild of each service, so it is left for a session that can rebuild and verify the stack
+    - Progress: live domain Prometheus gauges shipped in `loom-api/src/services/domain_metrics.py` (`loom_tasks_total`, `loom_active_claims_total`, `loom_attempts_total`, `loom_projects_total`, `loom_credentials_total`, `loom_credential_requests_total`, `loom_credential_tokens_total`, `loom_credential_cost_cents_total`, plus `loom_oversized_tasks_dispatched_total` counter in `orchestrator/dispatcher.py`), wired into `GET /api/metrics`, verified by `loom-api/tests/test_domain_metrics.py` + `test_observability.py` (**7/7 passed, 3.88s**).
+    - Still open: SQLAlchemy and redis-py OTel SDK spans and an OTLP collector service in `docker-compose.yml` (with `opentelemetry-*` rows in `.agents/DEPENDENCY_REGISTER.md`).
     - _Prerequisites: 11.1a_
     - _Requirements: 33.2, 33.3_
 

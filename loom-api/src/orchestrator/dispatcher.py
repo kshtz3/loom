@@ -14,6 +14,7 @@ from config import settings
 from credentials import resolve as credential_resolve
 from killswitch import state as killswitch
 from lib.timeutil import utcnow
+from loom_common.metrics import shared_metrics
 from models.agent import Agent
 
 from models.project import Project, ProjectAgent
@@ -153,6 +154,7 @@ def dispatch_project(db: Session, project: Project, headless_free: int,
         if boxer is not None:
             complexity = task_guard.assess_task_complexity(task.title, task.description, task.acceptance or [])
             if complexity["recommend_decompose"]:
+                shared_metrics.inc("loom_oversized_tasks_dispatched_total")
                 logger.warning(
                     "dispatching oversized task %s without decomposition: %s",
                     task.id,
