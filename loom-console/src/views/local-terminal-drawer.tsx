@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Copy, Eraser, Minus, Plus, Send, Square, Terminal as TerminalIcon } from "lucide-react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { Copy, Eraser, Minus, Plus, Send, Square, Terminal as TerminalIcon, X } from "lucide-react";
 
 import { closeLocalPty, spawnLocalPty, writeLocalPty } from "../core/desktop-bridge.ts";
 import { pushToast } from "../core/store.ts";
@@ -11,39 +11,94 @@ import {
   TERMINAL_THEMES,
   TERMINAL_THEME_STORAGE_KEY,
   clampTerminalFontSize,
+  dispatchOpenLocalFile,
   getTerminalTheme,
   isTerminalThemeId,
   loadTerminalFontSize,
   loadTerminalTheme,
+  parseTerminalLineSegments,
   saveTerminalFontSize,
   saveTerminalTheme,
   terminalFontSizeClass,
   type TerminalThemeId,
 } from "../workbench/terminal-themes.ts";
 
+interface ShellTab {
+  id: string;
+  title: string;
+  sessionId: string | null;
+  output: string;
+  cmd: string;
+  busy: boolean;
+}
+
+const MAX_OUTPUT_CHARS = 24_000;
+
+function createShellTab(index: number): ShellTab {
+  return {
+    id: `shell-tab-${index}`,
+    title: `Shell ${index}`,
+    sessionId: null,
+    output: "",
+    cmd: "",
+    busy: false,
+  };
+}
+
+function renderTerminalOutput(text: string) {
+  const lines = text.split("\n");
+  return lines.map((line, lineIdx) => {
+    const segments = parseTerminalLineSegments(line);
+    return (
+      <Fragment key={`line-${lineIdx}`}>
+        {segments.map((seg, segIdx) =>
+          seg.kind === "file-ref" ? (
+            <button
+              key={`seg-${lineIdx}-${segIdx}`}
+              type="button"
+              className="btn ghost small"
+              aria-label={`Open ${seg.ref.path} at line ${seg.ref.line}`}
+              onClick={() => dispatchOpenLocalFile({ path: seg.ref.path, line: seg.ref.line })}
+            >
+              {seg.ref.raw}
+            </button>
+          ) : (
+            <Fragment key={`seg-${lineIdx}-${segIdx}`}>{seg.text}</Fragment>
+          ),
+        )}
+        {lineIdx < lines.length - 1 ? "\n" : null}
+      </Fragment>
+    );
+  });
+}
+
 export function LocalTerminalDrawer({ cwd }: { cwd: string }) {
-  const [sessionId, setSessionId] = useState<string | null>(null);
-  const [output, setOutput] = useState<string>("");
-  const [cmd, setCmd] = useState("");
-  const [busy, setBusy] = useState(false);
+  const nextTabIndexRef = useRef(2);
+  const [tabs, setTabs] = useState<ShellTab[]>(() => [createShellTab(1)]);
+  const [activeTabId, setActiveTabId] = useState<string>("shell-tab-1");
   const [themeId, setThemeId] = useState<TerminalThemeId>(() => loadTerminalTheme());
   const [fontSize, setFontSize] = useState<number>(() => loadTerminalFontSize());
-  const decoderRef = useRef(new TextDecoder());
-  const sessionRef = useRef<string | null>(null);
+
+  const decodersRef = useRef<Map<string, TextDecoder>>(new Map());
+  const tabsRef = useRef<ShellTab[]>(tabs);
   const outputRef = useRef<HTMLPreElement>(null);
 
+  const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? tabs[0];
   const activeTheme = getTerminalTheme(themeId);
   const fontClass = terminalFontSizeClass(fontSize);
 
   useEffect(() => {
-    sessionRef.current = sessionId;
-  }, [sessionId]);
+    tabsRef.current = tabs;
+  }, [tabs]);
 
   useEffect(() => {
     return () => {
-      if (sessionRef.current) {
-        void closeLocalPty(sessionRef.current);
+      for (const tab of tabsRef.current) {
+        if (tab.sessionId) {
+          void closeLocalPty(tab.sessionId);
+        }
       }
+      decodersRef.current.clear();
     };
   }, []);
 
@@ -81,35 +136,83 @@ export function LocalTerminalDrawer({ cwd }: { cwd: string }) {
     if (el) {
       el.scrollTop = el.scrollHeight;
     }
-  }, [output]);
+  }, [activeTab.id, activeTab.output]);
 
-  const start = async () => {
-    setBusy(true);
+  const updateTab = (tabId: string, updater: (tab: ShellTab) => ShellTab) => {
+    setTabs((prev) => prev.map((tab) => (tab.id === tabId ? updater(tab) : tab)));
+  };
+
+  const getDecoder = (tabId: string): TextDecoder => {
+    let decoder = decodersRef.current.get(tabId);
+    if (!decoder) {
+      decoder = new TextDecoder();
+      decodersRef.current.set(tabId, decoder);
+    }
+    return decoder;
+  };
+
+  const startTab = async (tabId: string) => {
+    updateTab(tabId, (tab) => ({ ...tab, busy: true }));
     try {
+      const decoder = getDecoder(tabId);
       const id = await spawnLocalPty(cwd || undefined, 100, 22, (chunk) => {
-        const text = decoderRef.current.decode(new Uint8Array(chunk.data), { stream: true });
-        setOutput((prev) => (prev + text).slice(-24_000));
+        const text = decoder.decode(new Uint8Array(chunk.data), { stream: true });
+        updateTab(tabId, (tab) => ({
+          ...tab,
+          output: (tab.output + text).slice(-MAX_OUTPUT_CHARS),
+        }));
       });
-      setSessionId(id);
-      setOutput("");
+      updateTab(tabId, (tab) => ({ ...tab, sessionId: id, output: "", busy: false }));
     } catch (err) {
+      updateTab(tabId, (tab) => ({ ...tab, busy: false }));
       pushToast(err instanceof Error ? err.message : "Could not start integrated terminal", "bad");
-    } finally {
-      setBusy(false);
     }
   };
 
-  const stop = async () => {
-    if (!sessionId) return;
-    await closeLocalPty(sessionId).catch(() => {});
-    setSessionId(null);
+  const stopTab = async (tabId: string) => {
+    const target = tabsRef.current.find((tab) => tab.id === tabId);
+    if (!target?.sessionId) return;
+    await closeLocalPty(target.sessionId).catch(() => {});
+    updateTab(tabId, (tab) => ({ ...tab, sessionId: null }));
+  };
+
+  const addTab = async () => {
+    const newTab = createShellTab(nextTabIndexRef.current++);
+    setTabs((prev) => [...prev, newTab]);
+    setActiveTabId(newTab.id);
+    await startTab(newTab.id);
+  };
+
+  const closeTab = async (tabId: string) => {
+    const target = tabsRef.current.find((tab) => tab.id === tabId);
+    if (target?.sessionId) {
+      await closeLocalPty(target.sessionId).catch(() => {});
+    }
+    decodersRef.current.delete(tabId);
+
+    const remaining = tabsRef.current.filter((tab) => tab.id !== tabId);
+    if (remaining.length === 0) {
+      const replacement = createShellTab(nextTabIndexRef.current++);
+      setTabs([replacement]);
+      setActiveTabId(replacement.id);
+      return;
+    }
+
+    setTabs(remaining);
+    if (activeTabId === tabId) {
+      const closedIdx = tabsRef.current.findIndex((tab) => tab.id === tabId);
+      const nextActive = remaining[Math.min(Math.max(closedIdx, 0), remaining.length - 1)];
+      setActiveTabId(nextActive.id);
+    }
   };
 
   const send = async () => {
-    if (!sessionId || !cmd.trim()) return;
+    if (!activeTab.sessionId || !activeTab.cmd.trim()) return;
+    const command = activeTab.cmd;
+    const targetId = activeTab.id;
     try {
-      await writeLocalPty(sessionId, `${cmd}\r\n`);
-      setCmd("");
+      await writeLocalPty(activeTab.sessionId, `${command}\r\n`);
+      updateTab(targetId, (tab) => ({ ...tab, cmd: "" }));
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Failed to send command to shell", "bad");
     }
@@ -127,16 +230,16 @@ export function LocalTerminalDrawer({ cwd }: { cwd: string }) {
   };
 
   const clearOutput = () => {
-    setOutput("");
+    updateTab(activeTab.id, (tab) => ({ ...tab, output: "" }));
   };
 
   const copyOutput = async () => {
-    if (!output) {
+    if (!activeTab.output) {
       pushToast("Terminal output is empty", "info");
       return;
     }
     try {
-      await navigator.clipboard.writeText(output);
+      await navigator.clipboard.writeText(activeTab.output);
       pushToast("Copied terminal output", "good");
     } catch {
       pushToast("Could not copy terminal output", "bad");
@@ -194,7 +297,7 @@ export function LocalTerminalDrawer({ cwd }: { cwd: string }) {
           className="btn ghost small"
           type="button"
           aria-label="Clear terminal output"
-          disabled={!output}
+          disabled={!activeTab.output}
           onClick={clearOutput}
         >
           <Eraser size={11} /> Clear
@@ -203,29 +306,70 @@ export function LocalTerminalDrawer({ cwd }: { cwd: string }) {
           className="btn ghost small"
           type="button"
           aria-label="Copy terminal output"
-          disabled={!output}
+          disabled={!activeTab.output}
           onClick={() => void copyOutput()}
         >
           <Copy size={11} /> Copy Output
         </button>
-        {sessionId ? (
-          <button className="btn ghost small" type="button" onClick={() => void stop()}>
+        {activeTab.sessionId ? (
+          <button className="btn ghost small" type="button" onClick={() => void stopTab(activeTab.id)}>
             <Square size={11} /> Stop Shell
           </button>
         ) : (
-          <button className="btn small" type="button" onClick={() => void start()} disabled={busy}>
-            <TerminalIcon size={11} /> {busy ? "Starting..." : "Start Shell"}
+          <button
+            className="btn small"
+            type="button"
+            onClick={() => void startTab(activeTab.id)}
+            disabled={activeTab.busy}
+          >
+            <TerminalIcon size={11} /> {activeTab.busy ? "Starting..." : "Start Shell"}
           </button>
         )}
       </div>
-      {sessionId ? (
+
+      <div className="tabs" role="tablist" aria-label="Terminal shells">
+        {tabs.map((tab) => {
+          const isActive = tab.id === activeTab.id;
+          return (
+            <div key={tab.id} className="row">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                className={isActive ? "active" : ""}
+                onClick={() => setActiveTabId(tab.id)}
+              >
+                {tab.title}
+              </button>
+              <button
+                type="button"
+                className="btn ghost small"
+                aria-label={`Close ${tab.title}`}
+                onClick={() => void closeTab(tab.id)}
+              >
+                <X size={11} />
+              </button>
+            </div>
+          );
+        })}
+        <button
+          type="button"
+          className="btn ghost small"
+          aria-label="New shell tab"
+          onClick={() => void addTab()}
+        >
+          <Plus size={11} />
+        </button>
+      </div>
+
+      {activeTab.sessionId ? (
         <div className="stack">
           <pre
             ref={outputRef}
             className={`ide-terminal ${activeTheme.cssClass} ${fontClass}`}
             aria-label="Integrated terminal output"
           >
-            {output || "Shell ready. Type a command below."}
+            {activeTab.output ? renderTerminalOutput(activeTab.output) : "Shell ready. Type a command below."}
           </pre>
           <div className="row">
             <input
@@ -233,8 +377,8 @@ export function LocalTerminalDrawer({ cwd }: { cwd: string }) {
               name="terminal_cmd"
               aria-label="Local terminal command"
               className="grow"
-              value={cmd}
-              onChange={(e) => setCmd(e.target.value)}
+              value={activeTab.cmd}
+              onChange={(e) => updateTab(activeTab.id, (tab) => ({ ...tab, cmd: e.target.value }))}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();

@@ -219,4 +219,80 @@ describe("CommandPalette", () => {
       window.removeEventListener("loom:open-settings", settingsSpy);
     }
   });
+
+  it("switches mode pill for > commands, : go to line, and ? workspace search", () => {
+    render(<CommandPalette />);
+    pressCtrlK();
+    const input = screen.getByPlaceholderText(/Jump to view/);
+    expect(screen.getByTestId("palette-mode-pill").textContent).toBe("Commands");
+
+    fireEvent.change(input, { target: { value: ">" } });
+    expect(screen.getByTestId("palette-mode-pill").textContent).toBe("Commands");
+
+    fireEvent.change(input, { target: { value: ":42" } });
+    expect(screen.getByTestId("palette-mode-pill").textContent).toBe("Go to Line");
+
+    fireEvent.change(input, { target: { value: "?TODO" } });
+    expect(screen.getByTestId("palette-mode-pill").textContent).toBe("Search");
+  });
+
+  it("dispatches loom:goto-line on Enter for valid :number and guards invalid input", () => {
+    const gotoSpy = vi.fn();
+    window.addEventListener("loom:goto-line", gotoSpy);
+    try {
+      render(<CommandPalette />);
+      pressCtrlP();
+      const input = screen.getByPlaceholderText(/Jump to view/);
+
+      fireEvent.change(input, { target: { value: ":" } });
+      expect(screen.getByText(/Type a line number/)).toBeTruthy();
+      fireEvent.keyDown(input, { key: "Enter" });
+      expect(gotoSpy).not.toHaveBeenCalled();
+      expect(getState().paletteOpen).toBe(true);
+
+      fireEvent.change(input, { target: { value: ":0" } });
+      expect(screen.getByText(/Enter a positive line number/)).toBeTruthy();
+      fireEvent.keyDown(input, { key: "Enter" });
+      expect(gotoSpy).not.toHaveBeenCalled();
+
+      fireEvent.change(input, { target: { value: ":abc" } });
+      expect(screen.getByText(/Enter a positive line number/)).toBeTruthy();
+      fireEvent.keyDown(input, { key: "Enter" });
+      expect(gotoSpy).not.toHaveBeenCalled();
+
+      fireEvent.change(input, { target: { value: ":128" } });
+      expect(screen.getByRole("option", { name: /Go to line 128/ })).toBeTruthy();
+      fireEvent.keyDown(input, { key: "Enter" });
+      expect(gotoSpy).toHaveBeenCalledTimes(1);
+      expect((gotoSpy.mock.calls[0][0] as CustomEvent<{ line: number }>).detail).toEqual({ line: 128 });
+      expect(getState().paletteOpen).toBe(false);
+    } finally {
+      window.removeEventListener("loom:goto-line", gotoSpy);
+    }
+  });
+
+  it("dispatches loom:search-workspace on Enter for ?query and guards empty query", () => {
+    const searchSpy = vi.fn();
+    window.addEventListener("loom:search-workspace", searchSpy);
+    try {
+      render(<CommandPalette />);
+      pressCtrlP();
+      const input = screen.getByPlaceholderText(/Jump to view/);
+
+      fireEvent.change(input, { target: { value: "?" } });
+      expect(screen.getByText(/Type text to search across the workspace/)).toBeTruthy();
+      fireEvent.keyDown(input, { key: "Enter" });
+      expect(searchSpy).not.toHaveBeenCalled();
+      expect(getState().paletteOpen).toBe(true);
+
+      fireEvent.change(input, { target: { value: "?useEffect" } });
+      expect(screen.getByRole("option", { name: /Search workspace for "useEffect"/ })).toBeTruthy();
+      fireEvent.keyDown(input, { key: "Enter" });
+      expect(searchSpy).toHaveBeenCalledTimes(1);
+      expect((searchSpy.mock.calls[0][0] as CustomEvent<{ query: string }>).detail).toEqual({ query: "useEffect" });
+      expect(getState().paletteOpen).toBe(false);
+    } finally {
+      window.removeEventListener("loom:search-workspace", searchSpy);
+    }
+  });
 });

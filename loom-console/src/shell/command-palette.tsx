@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Command, FileCode2 } from "lucide-react";
+import { Command, FileCode2, Hash, Search } from "lucide-react";
 import { ROUTES, navigate } from "../routes.ts";
 import { api } from "../core/api-client.ts";
 import { isDesktopApp, workspaceListDir, workspacePickFolder, workspaceReadFile } from "../core/desktop-bridge.ts";
@@ -143,17 +143,103 @@ function buildNavigationEntries(
   return [...routeItems, ...projectItems, ...themeItems];
 }
 
-function filterPaletteEntries(entries: PaletteEntry[], query: string): PaletteEntry[] {
+type PaletteMode = "commands" | "goto-line" | "search";
+
+interface ParsedQuery {
+  mode: PaletteMode;
+  isCommandPrefix: boolean;
+  arg: string;
+}
+
+const MODE_LABELS: Record<PaletteMode, string> = {
+  commands: "Commands",
+  "goto-line": "Go to Line",
+  search: "Search",
+};
+
+function parsePaletteQuery(query: string): ParsedQuery {
   const raw = query.trim();
-  const isCommandMode = raw.startsWith(">");
-  const q = (isCommandMode ? raw.slice(1).trim() : raw).toLowerCase();
-  const pool = isCommandMode
+  if (raw.startsWith(":")) {
+    return { mode: "goto-line", isCommandPrefix: false, arg: raw.slice(1).trim() };
+  }
+  if (raw.startsWith("?")) {
+    return { mode: "search", isCommandPrefix: false, arg: raw.slice(1).trim() };
+  }
+  const isCommandPrefix = raw.startsWith(">");
+  return {
+    mode: "commands",
+    isCommandPrefix,
+    arg: isCommandPrefix ? raw.slice(1).trim() : raw,
+  };
+}
+
+function buildSpecialEntries(parsed: ParsedQuery): PaletteEntry[] {
+  if (parsed.mode === "goto-line") {
+    if (!/^\d+$/.test(parsed.arg)) return [];
+    const line = Number.parseInt(parsed.arg, 10);
+    if (!Number.isFinite(line) || line < 1) return [];
+    return [
+      {
+        id: "mode:goto-line",
+        label: `Go to line ${line}`,
+        meta: "Jump to line in active editor",
+        keywords: `line ${line}`,
+        run: () => window.dispatchEvent(new CustomEvent("loom:goto-line", { detail: { line } })),
+      },
+    ];
+  }
+  if (parsed.mode === "search") {
+    if (!parsed.arg) return [];
+    const searchQuery = parsed.arg;
+    return [
+      {
+        id: "mode:search-workspace",
+        label: `Search workspace for "${searchQuery}"`,
+        meta: "Workspace text search",
+        keywords: `search ${searchQuery}`,
+        run: () =>
+          window.dispatchEvent(
+            new CustomEvent("loom:search-workspace", { detail: { query: searchQuery } }),
+          ),
+      },
+    ];
+  }
+  return [];
+}
+
+function filterPaletteEntries(entries: PaletteEntry[], parsed: ParsedQuery): PaletteEntry[] {
+  if (parsed.mode !== "commands") {
+    return buildSpecialEntries(parsed);
+  }
+  const q = parsed.arg.toLowerCase();
+  const pool = parsed.isCommandPrefix
     ? entries.filter((item) => !item.id.startsWith("file:") && !item.id.startsWith("tab:"))
     : entries;
   if (!q) return pool.slice(0, 12);
   return pool
     .filter((item) => item.label.toLowerCase().includes(q) || item.keywords.toLowerCase().includes(q))
     .slice(0, 12);
+}
+
+function getEmptyMessage(parsed: ParsedQuery): string {
+  if (parsed.mode === "goto-line") {
+    return parsed.arg
+      ? "Enter a positive line number (e.g. :42)"
+      : "Type a line number (e.g. :42)";
+  }
+  if (parsed.mode === "search") {
+    return "Type text to search across the workspace (e.g. ?TODO)";
+  }
+  return "No matching commands";
+}
+
+function renderEntryIcon(id: string) {
+  if (id === "mode:goto-line") return <Hash size={14} aria-hidden="true" />;
+  if (id === "mode:search-workspace") return <Search size={14} aria-hidden="true" />;
+  if (id.startsWith("file:") || id.startsWith("tab:")) {
+    return <FileCode2 size={14} aria-hidden="true" />;
+  }
+  return <Command size={14} aria-hidden="true" />;
 }
 
 export function CommandPalette() {
@@ -234,7 +320,8 @@ export function CommandPalette() {
     return [...fileEntries, ...workbenchEntries, ...navigationEntries];
   }, [projects, projectId, theme, tabs, fileCandidates, localWorkspaceRoot]);
 
-  const filtered = useMemo(() => filterPaletteEntries(entries, query), [entries, query]);
+  const parsedQuery = useMemo(() => parsePaletteQuery(query), [query]);
+  const filtered = useMemo(() => filterPaletteEntries(entries, parsedQuery), [entries, parsedQuery]);
 
   if (!paletteOpen) return null;
 
@@ -247,11 +334,17 @@ export function CommandPalette() {
   return (
     <Modal title="Loom Command Palette" onClose={() => setState({ paletteOpen: false })}>
       <div className="cmd-palette">
+        <div className="row between gap-sm">
+          <span className="badge plain" data-testid="palette-mode-pill">
+            {MODE_LABELS[parsedQuery.mode]}
+          </span>
+          <span className="muted small">{"> commands · : line · ? search"}</span>
+        </div>
         <div className="field">
           <input
             ref={focusOnMount}
             type="search"
-            placeholder="Jump to view, workspace, or action... (prefix > for commands)"
+            placeholder="Jump to view, workspace, or action... (> commands, : line, ? search)"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -282,17 +375,13 @@ export function CommandPalette() {
               onClick={() => runEntry(item)}
             >
               <span className="row gap-sm">
-                {item.id.startsWith("file:") || item.id.startsWith("tab:") ? (
-                  <FileCode2 size={14} aria-hidden="true" />
-                ) : (
-                  <Command size={14} aria-hidden="true" />
-                )}
+                {renderEntryIcon(item.id)}
                 <strong>{item.label}</strong>
               </span>
               <span className="muted small">{item.meta}</span>
             </button>
           ))}
-          {filtered.length === 0 ? <div className="empty">No matching commands</div> : null}
+          {filtered.length === 0 ? <div className="empty">{getEmptyMessage(parsedQuery)}</div> : null}
         </div>
       </div>
     </Modal>

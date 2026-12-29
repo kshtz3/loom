@@ -21,6 +21,97 @@ export interface TerminalThemePreset {
 export const TERMINAL_THEME_STORAGE_KEY = "loom_terminal_theme";
 export const TERMINAL_FONT_SIZE_STORAGE_KEY = "loom_terminal_font_size";
 export const TERMINAL_PREFS_EVENT = "loom:terminal-prefs-change";
+export const OPEN_LOCAL_FILE_EVENT = "loom:open-local-file";
+
+export interface TerminalFileRef {
+  path: string;
+  line: number;
+  col?: number;
+  raw: string;
+}
+
+export type TerminalOutputSegment =
+  | { kind: "text"; text: string }
+  | { kind: "file-ref"; ref: TerminalFileRef };
+
+const FILE_REF_RE =
+  /(?<![A-Za-z0-9_./\\-])((?:\.\/)?[A-Za-z0-9_.\-/\\]+\.[A-Za-z0-9]+):(\d+)(?::(\d+))?(?![A-Za-z0-9_])/g;
+
+const URL_SCHEME_PREFIX_RE = /[A-Za-z][A-Za-z0-9+.-]*:\/\/\S*$/;
+
+export function isSafeRelativeFilePath(candidate: string): boolean {
+  if (!candidate || candidate.length > 260) return false;
+  if (candidate.startsWith("/") || candidate.startsWith("\\")) return false;
+  if (/^[A-Za-z]:/.test(candidate)) return false;
+  if (/^[A-Za-z][A-Za-z0-9+.-]*:\/\//.test(candidate)) return false;
+  if (/[<>|?*"\s\u0000-\u001f]/.test(candidate)) return false;
+
+  const normalized = candidate.replace(/\\/g, "/").replace(/^\.\//, "");
+  if (!normalized || normalized.startsWith("/")) return false;
+  const parts = normalized.split("/");
+  if (parts.some((seg) => !seg || seg === "..")) return false;
+
+  const fileName = parts[parts.length - 1];
+  const dot = fileName.lastIndexOf(".");
+  if (dot <= 0 || dot === fileName.length - 1) return false;
+  return true;
+}
+
+export function parseTerminalLineSegments(line: string): TerminalOutputSegment[] {
+  if (!line || !line.includes(":")) {
+    return [{ kind: "text", text: line }];
+  }
+
+  const segments: TerminalOutputSegment[] = [];
+  let cursor = 0;
+  FILE_REF_RE.lastIndex = 0;
+
+  let match: RegExpExecArray | null;
+  while ((match = FILE_REF_RE.exec(line)) !== null) {
+    const start = match.index;
+    const raw = match[0];
+    const rawPath = match[1];
+    const lineNum = Number(match[2]);
+    const colNum = match[3] ? Number(match[3]) : undefined;
+    const before = line.slice(0, start);
+
+    const isInsideUrl = URL_SCHEME_PREFIX_RE.test(before);
+    if (isInsideUrl || !isSafeRelativeFilePath(rawPath) || !Number.isInteger(lineNum) || lineNum < 1) {
+      continue;
+    }
+
+    if (start > cursor) {
+      segments.push({ kind: "text", text: line.slice(cursor, start) });
+    }
+
+    const normalizedPath = rawPath.replace(/\\/g, "/").replace(/^\.\//, "");
+    segments.push({
+      kind: "file-ref",
+      ref: {
+        path: normalizedPath,
+        line: lineNum,
+        col: colNum && Number.isInteger(colNum) && colNum >= 1 ? colNum : undefined,
+        raw,
+      },
+    });
+    cursor = start + raw.length;
+  }
+
+  if (cursor < line.length) {
+    segments.push({ kind: "text", text: line.slice(cursor) });
+  }
+
+  return segments.length > 0 ? segments : [{ kind: "text", text: line }];
+}
+
+export function dispatchOpenLocalFile(ref: { path: string; line?: number }): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent(OPEN_LOCAL_FILE_EVENT, {
+      detail: { path: ref.path, line: ref.line },
+    }),
+  );
+}
 
 export const MIN_TERMINAL_FONT_SIZE = 11;
 export const MAX_TERMINAL_FONT_SIZE = 20;

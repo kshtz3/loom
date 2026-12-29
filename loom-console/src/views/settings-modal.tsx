@@ -26,6 +26,7 @@ export interface EditorPrefs {
   minimap: boolean;
   lineNumbers: boolean;
   formatOnSave: boolean;
+  stickyScroll: boolean;
 }
 
 export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
@@ -35,6 +36,7 @@ export const DEFAULT_EDITOR_PREFS: EditorPrefs = {
   minimap: false,
   lineNumbers: true,
   formatOnSave: true,
+  stickyScroll: true,
 };
 
 export interface TerminalThemeOption {
@@ -83,6 +85,7 @@ function loadEditorPrefs(): EditorPrefs {
       minimap: typeof parsed.minimap === "boolean" ? parsed.minimap : DEFAULT_EDITOR_PREFS.minimap,
       lineNumbers: typeof parsed.lineNumbers === "boolean" ? parsed.lineNumbers : DEFAULT_EDITOR_PREFS.lineNumbers,
       formatOnSave: typeof parsed.formatOnSave === "boolean" ? parsed.formatOnSave : DEFAULT_EDITOR_PREFS.formatOnSave,
+      stickyScroll: typeof parsed.stickyScroll === "boolean" ? parsed.stickyScroll : DEFAULT_EDITOR_PREFS.stickyScroll,
     };
   } catch {
     return DEFAULT_EDITOR_PREFS;
@@ -177,6 +180,15 @@ function EditorCategory({
             <span className="sm-setting-desc">Show the condensed code overview on the right edge.</span>
           </div>
           <input type="checkbox" className="switch" checked={prefs.minimap} onChange={(e) => onChange({ ...prefs, minimap: e.target.checked })} />
+        </label>
+      ) : null}
+      {show("sticky scroll") ? (
+        <label className="sm-setting-row">
+          <div className="sm-setting-info">
+            <span className="sm-setting-label">Sticky Scroll</span>
+            <span className="sm-setting-desc">Pin enclosing scopes at the top of the editor viewport.</span>
+          </div>
+          <input type="checkbox" className="switch" checked={prefs.stickyScroll} onChange={(e) => onChange({ ...prefs, stickyScroll: e.target.checked })} />
         </label>
       ) : null}
       {show("format on save") ? (

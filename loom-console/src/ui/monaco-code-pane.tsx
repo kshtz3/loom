@@ -63,6 +63,7 @@ export interface MonacoCodePaneProps {
   tabSize?: number;
   wordWrap?: boolean;
   minimap?: boolean;
+  stickyScroll?: boolean;
   revealLine?: number;
   revealNonce?: number;
   onChange?: (next: string) => void;
@@ -81,6 +82,7 @@ export function MonacoCodePane({
   tabSize = 2,
   wordWrap = false,
   minimap = false,
+  stickyScroll = true,
   revealLine,
   revealNonce,
   onChange,
@@ -144,6 +146,7 @@ export function MonacoCodePane({
         options={{
           readOnly,
           minimap: { enabled: minimap },
+          stickyScroll: { enabled: stickyScroll },
           fontSize,
           tabSize,
           wordWrap: wordWrap ? "on" : "off",

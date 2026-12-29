@@ -8,6 +8,7 @@ mod keychain;
 mod local_store;
 mod proxy;
 mod pty;
+mod search_local;
 mod workspace_fs;
 
 use proxy::{SessionState, SseState};
@@ -82,6 +83,7 @@ fn main() {
             cli_detect::probe_local_ollama,
             git_local::workspace_git_status,
             git_local::workspace_git_diff,
+            search_local::workspace_search_text,
             workspace_fs::workspace_pick_folder,
             workspace_fs::workspace_list_dir,
             workspace_fs::workspace_read_file,
