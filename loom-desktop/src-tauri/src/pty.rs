@@ -112,12 +112,25 @@ pub(crate) fn validate_cwd(cwd: Option<String>) -> Result<Option<PathBuf>, Strin
     if raw.contains('\0') {
         return Err("working directory contains NUL byte".to_string());
     }
-    let canonical = std::fs::canonicalize(raw.trim())
-        .map_err(|e| format!("invalid working directory: {e}"))?;
-    if !canonical.is_dir() {
+    let trimmed = raw.trim();
+    if let Ok(canonical) = std::fs::canonicalize(trimmed) {
+        if canonical.is_dir() {
+            return Ok(Some(canonical));
+        }
         return Err("working directory is not a directory".to_string());
     }
-    Ok(Some(canonical))
+    // Docker container paths (e.g. /projects/loom) do not exist on Windows host.
+    if cfg!(windows) && trimmed.starts_with("/projects/") {
+        if let Ok(home) = std::env::var("USERPROFILE") {
+            if let Ok(canon_home) = std::fs::canonicalize(&home) {
+                if canon_home.is_dir() {
+                    return Ok(Some(canon_home));
+                }
+            }
+        }
+        return Ok(None);
+    }
+    Err(format!("invalid working directory: path not found ({trimmed})"))
 }
 
 pub(crate) fn validate_session_id(session_id: &str) -> Result<(), String> {

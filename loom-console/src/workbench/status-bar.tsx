@@ -142,6 +142,16 @@ export function StatusBar() {
           <Radio size={11} aria-hidden="true" />
           <span>{sseConnected ? "Stream Live" : "Polling"}</span>
         </span>
+        <span
+          className="wb-status-item"
+          title={store.health ? (store.health.database === true || store.health.status === "ok" ? "System: Healthy" : "System: Degraded") : "System: Connecting..."}
+          aria-label={store.health ? (store.health.database === true || store.health.status === "ok" ? "System: Healthy" : "System: Degraded") : "System: Connecting..."}
+        >
+          <span
+            className={`wb-status-dot ${store.health ? (store.health.database === true || store.health.status === "ok" ? "good" : "bad") : "connecting"}`}
+            aria-hidden="true"
+          />
+        </span>
         <AutonomyModeSelect projectId={projectId || undefined} enabled={authed} />
       </div>
 

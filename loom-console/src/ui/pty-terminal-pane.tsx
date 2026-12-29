@@ -172,8 +172,8 @@ export function PtyTerminalPane({ cwd }: { cwd?: string }) {
       title="Integrated Terminal"
       sub={
         desktop
-          ? `AIDE Desktop connected (${ptyTabIds.length} persistent tab${ptyTabIds.length === 1 ? "" : "s"})`
-          : "Browser mode: launch AIDE Desktop for desktop shell & Admin elevation"
+          ? `Loom Desktop connected (${ptyTabIds.length} persistent tab${ptyTabIds.length === 1 ? "" : "s"})`
+          : "Browser mode: launch Loom Desktop for desktop shell & Admin elevation"
       }
       actions={
         <div className="row gap-sm">

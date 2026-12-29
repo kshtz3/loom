@@ -324,9 +324,13 @@ body:has(.wb-ide-shell) {
   border: 0;
 }
 
-@media (min-width: 900px) {
-  .wb-mobile-nav-btn {
-    display: none;
+.wb-tb-icon-btn.wb-mobile-nav-btn {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  .wb-tb-icon-btn.wb-mobile-nav-btn {
+    display: inline-flex;
   }
 }
 

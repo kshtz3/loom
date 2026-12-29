@@ -206,6 +206,17 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
   }, []);
 
   useEffect(() => {
+    const onGlobalCtx = (ev: MouseEvent) => {
+      if (ev.defaultPrevented) return;
+      const target = ev.target as HTMLElement | null;
+      if (target && (target.closest("input, textarea, [contenteditable='true']"))) return;
+      ev.preventDefault();
+    };
+    document.addEventListener("contextmenu", onGlobalCtx);
+    return () => document.removeEventListener("contextmenu", onGlobalCtx);
+  }, []);
+
+  useEffect(() => {
     if (!openMenu) return;
     const onDocClick = (ev: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(ev.target as Node)) {
@@ -531,7 +542,7 @@ export function AppShell({ activePath, children, renderRoute }: AppShellProps) {
         </div>
 
         <div className="wb-titlebar-right">
-          <SystemStatusPill health={store.health} />
+          {!desktop ? <SystemStatusPill health={store.health} /> : null}
 
           <button
             className="wb-tb-icon-btn wb-mobile-nav-btn"
